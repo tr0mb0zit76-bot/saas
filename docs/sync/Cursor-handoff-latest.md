@@ -1,6 +1,23 @@
 # Cursor handoff — Traklo Pro SaaS
 
-**Обновлено:** 2026-11-25 · **Фаза:** Phase 4 + isolation hardening · **Ветка:** `cursor/traklo-session-integrate-9d42` · **Prod HEAD:** `9756a43`
+**Обновлено:** 2026-11-30 · **Фаза:** Phase 4 + isolation hardening · **Ветка:** `cursor/traklo-session-integrate-9d42` · **Prod HEAD:** `9756a43`
+
+## Load Board grid → паритет с Заказами (2026-11-30)
+
+На `/load-board`: кнопки **Колонки** (hide/show + drag reorder) и **плотность** (компактно/нормально/свободно), `theme: 'legacy'`, стабильный `localStorage` ключ колонок `…_v2_` (раньше revision ломал persist), persist быстрого поиска, ПКМ по пустой панели → «Выставить груз». Паттерн как у `OrdersGrid`. **Не закоммичено.**
+
+## Port — CRM Work Area (модульные вкладки) из v5 (2026-11-30)
+
+**Проблема:** в SaaS клик по меню всегда делал полный Inertia visit; CUBA-like вкладки модулей из v5 не переехали — повторный вход в Заказы/Лиды/… каждый раз «перезагружал» грид.
+
+**Порт:**
+- `resources/js/support/crmWorkArea.js` + `CrmWorkAreaTabs.vue` + `CrmWorkAreaPageHost.vue`
+- wiring в `CrmLayout.vue` (полоска вкладок, soft-switch, live stack до 3, poll ~45 с)
+- SaaS keys: `finance-working-capital` / `finance-balance`; reset cache при смене `tenant.slug`
+- Биржа: `openLoadBoardCase` (карточка + dblclick/context menu)
+- Self-check: `npm run test:work-area` → `scripts/self-check-crm-work-area.mjs`
+
+**Smoke:** Заказы → Лиды → Заказы без progress bar; кейс борда отдельной вкладкой; Ctrl+click меню = вкладка браузера. **Не закоммичено / не задеплоено.**
 
 ## Fix — пустой «Отчёт по статьям» у пилотных тенантов (2026-11-25)
 

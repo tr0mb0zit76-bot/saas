@@ -179,13 +179,17 @@
 
             <main
                 class="min-h-0 flex-1 bg-zinc-50 px-4 pt-1.5 pb-28 dark:bg-zinc-950"
-                :class="mainFill ? 'flex h-0 flex-col overflow-hidden' : 'overflow-y-auto'"
+                :class="effectiveMainFill ? 'flex h-0 flex-col overflow-hidden' : 'overflow-y-auto'"
                 scroll-region
             >
-                <div v-if="mainFill" class="flex min-h-0 flex-1 flex-col overflow-hidden">
-                    <slot />
+                <div v-if="effectiveMainFill" class="flex min-h-0 flex-1 flex-col overflow-hidden">
+                    <CrmWorkAreaPageHost>
+                        <slot />
+                    </CrmWorkAreaPageHost>
                 </div>
-                <slot v-else />
+                <CrmWorkAreaPageHost v-else>
+                    <slot />
+                </CrmWorkAreaPageHost>
             </main>
 
             <nav class="fixed bottom-0 left-0 right-0 z-50 border-t border-zinc-200 bg-white/95 px-2 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95">
@@ -259,7 +263,7 @@
                         <button
                             type="button"
                             class="crm-nav-link relative flex min-w-0 flex-1 items-center gap-3 px-3 py-2"
-                            :class="activeKey === item.key ? 'crm-nav-link--active' : ''"
+                            :class="effectiveActiveKey === item.key ? 'crm-nav-link--active' : ''"
                             :title="collapsed ? item.label : false"
                             @click="handleMenuSelect(item.key, $event)"
                         >
@@ -308,12 +312,12 @@
                     >
                         <div v-for="child in item.children" :key="child.key" class="space-y-1">
                             <div class="flex items-center gap-1">
-                                <Link
+                                <a
                                     v-if="child.href && !child.disabled"
                                     :href="child.href"
                                     class="crm-nav-link flex min-w-0 flex-1 items-center px-3 py-2 text-left"
                                     :class="isMenuChildActive(child) ? 'crm-nav-link--active' : ''"
-                                    @click="mobileMenuOpen = false"
+                                    @click="onMenuLinkClick(child.key, $event)"
                                 >
                                     <span v-if="!collapsed" class="min-w-0 flex-1">
                                         <span class="block truncate">{{ child.label }}</span>
@@ -325,7 +329,7 @@
                                         </span>
                                     </span>
                                     <span v-else class="truncate">{{ child.label }}</span>
-                                </Link>
+                                </a>
                                 <button
                                     v-else
                                     class="crm-nav-link flex min-w-0 flex-1 items-center px-3 py-2 text-left"
@@ -378,10 +382,21 @@
                                     :key="grandChild.key"
                                     class="flex items-center gap-1"
                                 >
-                                    <button
+                                    <a
+                                        v-if="menuHrefFor(grandChild.key)"
+                                        :href="menuHrefFor(grandChild.key)"
                                         class="crm-nav-link flex min-w-0 flex-1 items-center px-3 py-2 text-left"
                                         :class="(activeSubKey === grandChild.key || activeLeafKey === grandChild.key) ? 'crm-nav-link--active' : ''"
-                                        @click="handleMenuSelect(grandChild.key)"
+                                        @click="onMenuLinkClick(grandChild.key, $event)"
+                                    >
+                                        {{ grandChild.label }}
+                                    </a>
+                                    <button
+                                        v-else
+                                        type="button"
+                                        class="crm-nav-link flex min-w-0 flex-1 items-center px-3 py-2 text-left"
+                                        :class="(activeSubKey === grandChild.key || activeLeafKey === grandChild.key) ? 'crm-nav-link--active' : ''"
+                                        @click="handleMenuSelect(grandChild.key, $event)"
                                     >
                                         {{ grandChild.label }}
                                     </button>
@@ -475,19 +490,19 @@
                 :style="{ top: `${collapsedFlyout.top}px`, left: `${collapsedFlyout.left}px` }"
                 role="menu"
             >
-                <button
+                <a
                     v-for="row in collapsedFlyout.items"
                     :key="row.key"
-                    type="button"
                     role="menuitem"
+                    :href="menuHrefFor(row.key) || '#'"
                     class="flex w-full px-3 py-2 text-left text-sm transition-colors"
                     :class="isFlyoutNavKeyActive(row)
                         ? 'bg-zinc-100 font-medium text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100'
                         : 'text-zinc-700 hover:bg-zinc-50 dark:text-zinc-200 dark:hover:bg-zinc-800/80'"
-                    @click="selectFlyoutNav(row)"
+                    @click="selectFlyoutNav(row, $event)"
                 >
                     {{ row.label }}
-                </button>
+                </a>
             </div>
         </Teleport>
 
@@ -516,10 +531,11 @@
 
             <main
                 class="crm-layout-main min-h-0 min-w-0 flex-1 bg-zinc-50 px-3 pt-0.5 dark:bg-zinc-950 md:px-4 md:pt-1.5"
-                :class="mainFill
+                :class="effectiveMainFill
                     ? 'flex h-0 flex-col overflow-hidden pb-[88px] md:pb-[96px]'
                     : 'overflow-y-auto pb-[88px] lg:flex lg:h-0 lg:flex-col lg:overflow-hidden md:pb-[96px]'"
             >
+                <CrmWorkAreaTabs v-if="!showMobileAppShell" />
                 <div
                     v-if="flashBanner"
                     class="mb-3 shrink-0 rounded-lg border px-3 py-2 text-sm"
@@ -537,10 +553,14 @@
                 >
                     Арендатор приостановлен — доступен только просмотр. Для возобновления свяжитесь с поддержкой Traklo Pro.
                 </div>
-                <div v-if="mainFill" class="flex min-h-0 flex-1 flex-col overflow-hidden">
-                    <slot />
+                <div v-if="effectiveMainFill" class="flex min-h-0 flex-1 flex-col overflow-hidden">
+                    <CrmWorkAreaPageHost>
+                        <slot />
+                    </CrmWorkAreaPageHost>
                 </div>
-                <slot v-else />
+                <CrmWorkAreaPageHost v-else>
+                    <slot />
+                </CrmWorkAreaPageHost>
             </main>
 
             <footer
@@ -590,7 +610,7 @@
 <script setup>
 import { computed, onBeforeMount, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue';
 import { hasSalesAssistantSubmoduleAccess } from '@/support/crmVisibility.js';
-import { Link, router, usePage } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 import {
     BarChart3,
@@ -626,6 +646,8 @@ import {
 } from 'lucide-vue-next';
 import CrmAgentPanel from '@/Components/Layout/CrmAgentPanel.vue';
 import CrmCommandBar from '@/Components/Layout/CrmCommandBar.vue';
+import CrmWorkAreaPageHost from '@/Components/Layout/CrmWorkAreaPageHost.vue';
+import CrmWorkAreaTabs from '@/Components/Layout/CrmWorkAreaTabs.vue';
 import ThemeToggle from '@/Components/Layout/ThemeToggle.vue';
 import CrmAppearanceModal from '@/Components/Crm/CrmAppearanceModal.vue';
 import DocumentUploadOptimizeModal from '@/Components/Documents/DocumentUploadOptimizeModal.vue';
@@ -636,6 +658,15 @@ import {
     resolveCrmAppearance,
 } from '@/support/crmAppearance.js';
 import { crmNavIconWrapClass } from '@/support/crmNavIconStyle.js';
+import {
+    __crmWorkAreaReset,
+    bindCrmWorkAreaVisit,
+    ensureCrmWorkAreaInertiaBridge,
+    isWorkAreaMenuKey,
+    openOrActivate,
+    softActivateForUrl,
+    useCrmWorkArea,
+} from '@/support/crmWorkArea.js';
 import { visitInertiaPath } from '@/support/inertiaHttpsVisit.js';
 import { postLogout } from '@/support/sessionLogout.js';
 import {
@@ -673,6 +704,12 @@ const props = defineProps({
 });
 
 const page = usePage();
+const {
+    liveVisibleKey,
+    liveVisibleMenuKey,
+} = useCrmWorkArea();
+const effectiveMainFill = computed(() => props.mainFill || !!liveVisibleKey.value);
+const effectiveActiveKey = computed(() => liveVisibleMenuKey.value || props.activeKey);
 const {
     modalOpen: documentUploadModalOpen,
     modalState: documentUploadModalState,
@@ -1629,11 +1666,27 @@ onMounted(() => {
     allowMobileBrowserCabinet.value = readMobileBrowserBypassFromStorage();
     updateMobileEnvironment();
     document.documentElement.classList.add('crm-layout-scroll-lock');
+    bindCrmWorkAreaVisit((href) => {
+        if (softActivateForUrl(href)) {
+            return;
+        }
+        visitInertiaPath(href);
+    });
+    ensureCrmWorkAreaInertiaBridge(router);
 
     window.addEventListener('resize', updateMobileEnvironment);
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
     window.addEventListener('appinstalled', handleAppInstalled);
 });
+
+watch(
+    () => page.props.tenant?.slug,
+    (slug, prev) => {
+        if (prev != null && slug !== prev) {
+            __crmWorkAreaReset();
+        }
+    },
+);
 
 onUnmounted(() => {
     document.body.classList.remove('overflow-hidden');
@@ -1679,7 +1732,7 @@ function toggleMenuGroup(key) {
 }
 
 function isMenuChildActive(child) {
-    if (props.activeKey === child.key || props.activeSubKey === child.key || props.activeLeafKey === child.key) {
+    if (effectiveActiveKey.value === child.key || props.activeSubKey === child.key || props.activeLeafKey === child.key) {
         return true;
     }
 
@@ -1726,30 +1779,59 @@ function openCollapsedFlyout(item, event) {
 }
 
 function isFlyoutNavKeyActive(row) {
-    return row.key === props.activeSubKey || row.key === props.activeLeafKey || row.key === props.activeKey;
+    return row.key === props.activeSubKey || row.key === props.activeLeafKey || row.key === effectiveActiveKey.value;
 }
 
-function selectFlyoutNav(row) {
-    closeCollapsedFlyout();
+function menuHrefFor(key) {
+    return MENU_ROUTES[key] ?? null;
+}
 
-    if (row.href) {
+function isModifiedMenuClick(event) {
+    if (!event || typeof event !== 'object') {
+        return false;
+    }
+
+    return event.ctrlKey
+        || event.metaKey
+        || event.shiftKey
+        || event.altKey
+        || event.button === 1;
+}
+
+/**
+ * Link click: Ctrl/Cmd/middle → native browser tab; else work area / Inertia.
+ */
+function onMenuLinkClick(key, event) {
+    if (isModifiedMenuClick(event)) {
         mobileMenuOpen.value = false;
-        visitInertiaPath(row.href);
-
         return;
     }
 
-    handleMenuSelect(row.key);
+    event.preventDefault();
+    handleMenuSelect(key, event);
+}
+
+function selectFlyoutNav(row, event) {
+    closeCollapsedFlyout();
+    mobileMenuOpen.value = false;
+
+    if (isModifiedMenuClick(event)) {
+        // Let the browser open the native tab from <a href>.
+        return;
+    }
+
+    event?.preventDefault?.();
+    handleMenuSelect(row.key, event);
 }
 
 function isMobileNavItemActive(key) {
     if (key === 'trainer') {
-        return props.activeKey === 'sales-assistant'
+        return effectiveActiveKey.value === 'sales-assistant'
             && (props.activeSubKey === 'sales-assistant-trainer'
                 || props.activeSubKey === 'sales-assistant-trainer-analytics');
     }
 
-    return props.activeKey === key;
+    return effectiveActiveKey.value === key;
 }
 
 function handleMenuSelect(key, event) {
@@ -1766,14 +1848,26 @@ function handleMenuSelect(key, event) {
 
     closeCollapsedFlyout();
 
-    if (['settings', 'administration', 'configuration', 'motivation', 'finance', 'fleet', 'sales-assistant', 'planning', 'modules', 'favorites'].includes(key)) {
+    if (['settings', 'administration', 'configuration', 'motivation', 'finance', 'fleet', 'sales-assistant', 'planning', 'modules', 'favorites', 'own-fleet', 'reports'].includes(key)) {
         toggleMenuGroup(key);
     }
 
-    if (MENU_ROUTES[key]) {
-        mobileMenuOpen.value = false;
-        visitInertiaPath(MENU_ROUTES[key]);
+    const href = MENU_ROUTES[key]
+        ?? (typeof event?.currentTarget?.getAttribute === 'function'
+            ? event.currentTarget.getAttribute('href')
+            : null);
+    if (!href) {
+        return;
     }
+
+    mobileMenuOpen.value = false;
+
+    if (isWorkAreaMenuKey(key)) {
+        openOrActivate(key, href);
+        return;
+    }
+
+    visitInertiaPath(href);
 }
 
 const agentPanelOpen = ref(false);
