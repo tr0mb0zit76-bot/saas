@@ -1,10 +1,63 @@
 # Cursor handoff — Traklo Pro SaaS
 
-**Обновлено:** 2026-11-30 · **Фаза:** Phase 4 + isolation hardening · **Ветка:** `cursor/traklo-session-integrate-9d42` · **Prod HEAD:** `9756a43`
+**Обновлено:** 2026-12-06 · **Фаза:** Phase 4 + isolation hardening · **Ветка:** `cursor/traklo-session-integrate-9d42`
+
+## Module defaults: скрипты / тренажёр / BP / книга (2026-12-06)
+
+**Проблема:** в «Скриптах» empty-state подсказывал `php artisan db:seed --class=SalesScriptsDemoSeeder` — тенант-админ это выполнить не может.
+
+**Решение:**
+- `TenantModuleDefaultsInstaller` + вызов из `TenantProvisioner::provision`
+- Pro/Enterprise (`sales_scripts` / `sales_trainer`): демо-скрипты AA (включая графы тренажёра)
+- Все тенанты: воронки `transport-intake` + `contract-signing` + playbooks
+- Orientum (slug): class A — полная книга (`crm-user-guide` + `admin-guide` + `sales-playbook`) + verification ON + модули выше
+- Tip в `SalesScripts/Index.vue` убран
+- Unique → `(tenant_id, key|code|slug)` для reaction/capture/BP; `TenantContext::runAs` сбрасывает sticky bypass
+- Migrations `2026_12_06_180000`…`180200`; tests `TenantModuleDefaultsInstallerTest`
+
+**Smoke после deploy:** `orientum.traklo.pro` → Скрипты (не пусто), БП в настройках, Книга (3 пакета), тренажёр видит published versions.
+
+## ECC / Replica (знания на ноутбук)
+
+| Цель | Skill |
+| --- | --- |
+| Clean-room клон продукта с публичных экранов | **replica** → `replica-recon` → architect → design → build → … |
+| Бинарный/CLI RE (PE, asar, SQLite, бандлы) | **leanrea** (ECC) — не Replica |
+| Что есть в ECC / какой skill взять | **ecc-guide** (читать каталог с диска, не из памяти) |
+
+Артефакты Replica живут в `replica/` проекта. Не путать с v5→SaaS миграцией (`saas-migration-orchestrator`).
+
+Vault: `Exchange/saas/Cursor-handoff-latest.md` + заметка `Exchange/saas/ECC-Replica-notes.md`.
+
+## Меню «Помощник руководителя» (2026-11-30)
+
+Новый раздел сайдбара + область видимости `executive_assistant` (дети: `disposition`, `pipeline`, `company_planning`, `sales_assistant_book_analytics`). Перенесены из Планирования/Отчётов: План компании, Диспозиция, Pipeline, Статистика тестов. Планирование осталось Задачи+Канбан.
+
+## Sidebar group DnD + settings icon + WC layout (2026-11-30)
+
+1. DnD детей внутри разделов сайдбара (Финансы/Планирование/…) — `crm-sidebar-group-order-v1_{userId}`; алфасорт детей отключён.  
+2. Иконка **Настройки** для «Цвет по разделу» — violet (раньше zinc ≈ монохром).  
+3. **Оборотный капитал / Баланс:** layout был `(page) => h(...)` вместо `(h, page) =>` — в слот попадал `createElement` → сырой JS на экране.
+
+## Settings DnD + appearance CSRF + «Печатные формы» (2026-11-30)
+
+1. **Настройки:** DnD разделов и пунктов (grip), порядок в `localStorage` `crm-sidebar-settings-order-v1_{userId}`; алфасорт settings отключён.  
+2. **419 при сохранении темы (прямые углы):** больше не копируем encrypted `XSRF-TOKEN` cookie в `meta`/`X-CSRF-TOKEN` (`app.js` + `persistCrmAppearance` → axios + meta CSRF).  
+3. Меню/страница **Конфигурация → Шаблоны** → **Печатные формы**.
+
+## Sidebar menu drag-and-drop (2026-11-30)
+
+Верхний уровень сайдбара: grip ⋮⋮ → порядок в `localStorage` (`crm-sidebar-menu-order-v1_{userId}`). **Избранное:** DnD детей сохраняет порядок через `profile.sidebar-favorites` (алфавитная сортировка избранного убрана).
+
+## Sidebar Settings + radius sync (2026-11-30)
+
+1. **Настройки** вынесены из основного списка меню вниз — над кнопками внешнего вида/темы.  
+2. Убрана группа «Системные»; **Автонумератор** и **Бизнес-процессы** перенесены в **Конфигурация**.  
+3. `button_radius` / `data-crm-radius` теперь обнуляет `--crm-radius-md|lg|xl` и панели/модалки/кнопки (не только controls). Sharp pills → `--crm-radius-control`.
 
 ## Load Board grid → паритет с Заказами (2026-11-30)
 
-На `/load-board`: кнопки **Колонки** (hide/show + drag reorder) и **плотность** (компактно/нормально/свободно), `theme: 'legacy'`, стабильный `localStorage` ключ колонок `…_v2_` (раньше revision ломал persist), persist быстрого поиска, ПКМ по пустой панели → «Выставить груз». Паттерн как у `OrdersGrid`. **Не закоммичено.**
+На `/load-board`: кнопки **Колонки** (hide/show + drag reorder) и **плотность** (компактно/нормально/свободно), `theme: 'legacy'`, стабильный `localStorage` ключ колонок `…_v2_` (раньше revision ломал persist), persist быстрого поиска, ПКМ по пустой панели → «Выставить груз». Паттерн как у `OrdersGrid`.
 
 ## Port — CRM Work Area (модульные вкладки) из v5 (2026-11-30)
 
@@ -17,8 +70,7 @@
 - Биржа: `openLoadBoardCase` (карточка + dblclick/context menu)
 - Self-check: `npm run test:work-area` → `scripts/self-check-crm-work-area.mjs`
 
-**Smoke:** Заказы → Лиды → Заказы без progress bar; кейс борда отдельной вкладкой; Ctrl+click меню = вкладка браузера. **Не закоммичено / не задеплоено.**
-
+**Smoke:** Заказы → Лиды → Заказы без progress bar; кейс борда отдельной вкладкой; Ctrl+click меню = вкладка браузера.
 ## Fix — пустой «Отчёт по статьям» у пилотных тенантов (2026-11-25)
 
 **Симптом prod:** только «Валовая маржа» / «Прибыль». **Локально:** полное дерево Доходы/Расходы/….

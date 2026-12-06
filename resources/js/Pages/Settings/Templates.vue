@@ -2,7 +2,7 @@
     <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden lg:min-h-0">
         <CrmPageHeader
             lead="Жесткие системные формы и внешние DOCX-шаблоны заказчиков и перевозчиков."
-            title="Шаблоны"
+            title="Печатные формы"
             :title-class="crmPageTitleSm"
         >
             <template #actions>

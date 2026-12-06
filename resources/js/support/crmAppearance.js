@@ -388,27 +388,22 @@ export function applyCrmAppearanceToDocument(appearance) {
     }
 }
 
-function syncCsrfHeaderFromCookie() {
-    if (typeof document === 'undefined') {
-        return;
-    }
+/**
+ * Prefer plain session CSRF from meta for X-CSRF-TOKEN.
+ * Do NOT copy the encrypted XSRF-TOKEN cookie into X-CSRF-TOKEN/meta —
+ * Laravel treats X-CSRF-TOKEN as the raw session token and rejects the cookie blob (419).
+ * Axios still auto-sends X-XSRF-TOKEN from the cookie when X-CSRF-TOKEN is absent.
+ *
+ * @returns {Record<string, string>}
+ */
+function csrfRequestHeaders() {
+    const meta = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
 
-    const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
-
-    if (!match?.[1]) {
-        return;
-    }
-
-    const token = decodeURIComponent(match[1]);
-    const meta = document.querySelector('meta[name="csrf-token"]');
-
-    if (meta) {
-        meta.setAttribute('content', token);
-    }
-
-    if (window.axios?.defaults?.headers?.common) {
-        window.axios.defaults.headers.common['X-CSRF-TOKEN'] = token;
-    }
+    return {
+        ...(meta ? { 'X-CSRF-TOKEN': meta } : {}),
+        Accept: 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+    };
 }
 
 /**
@@ -420,22 +415,67 @@ export function persistCrmAppearance(payload, callbacks = {}) {
         return;
     }
 
-    syncCsrfHeaderFromCookie();
+    // Relative path — avoid Ziggy APP_URL scheme drift on lab http.
+    const url = '/profile/ui-preferences';
 
-    router.patch('/profile/ui-preferences', payload, {
-        preserveScroll: true,
-        onSuccess: () => {
-            callbacks.onSuccess?.();
-        },
-        onError: () => {
-            syncCsrfHeaderFromCookie();
-            router.patch('/profile/ui-preferences', payload, {
-                preserveScroll: true,
-                onSuccess: () => callbacks.onSuccess?.(),
-                onError: () => callbacks.onError?.(),
-            });
-        },
+    const patchOnce = () => window.axios.patch(url, payload, {
+        headers: csrfRequestHeaders(),
     });
+
+    const finishOk = () => {
+        // Refresh auth.ui_preferences without a full visit; local preview already applied.
+        router.reload({
+            only: ['auth'],
+            preserveScroll: true,
+            onFinish: () => callbacks.onSuccess?.(),
+        });
+    };
+
+    if (!window.axios) {
+        callbacks.onError?.(new Error('axios unavailable'));
+
+        return;
+    }
+
+    // Drop a stale default that may have been overwritten with the encrypted cookie blob.
+    if (window.axios.defaults?.headers?.common?.['X-CSRF-TOKEN']) {
+        const meta = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+        if (meta) {
+            window.axios.defaults.headers.common['X-CSRF-TOKEN'] = meta;
+        } else {
+            delete window.axios.defaults.headers.common['X-CSRF-TOKEN'];
+        }
+    }
+
+    patchOnce()
+        .then(() => {
+            finishOk();
+        })
+        .catch(async (error) => {
+            const status = error?.response?.status;
+            if (status !== 419) {
+                callbacks.onError?.(error);
+
+                return;
+            }
+
+            // One retry: clear bad X-CSRF-TOKEN default so axios uses X-XSRF-TOKEN cookie decrypt path.
+            if (window.axios.defaults?.headers?.common) {
+                delete window.axios.defaults.headers.common['X-CSRF-TOKEN'];
+            }
+
+            try {
+                await window.axios.patch(url, payload, {
+                    headers: {
+                        Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                });
+                finishOk();
+            } catch (retryError) {
+                callbacks.onError?.(retryError);
+            }
+        });
 }
 
 export function schedulePersistCrmAppearance(payload) {

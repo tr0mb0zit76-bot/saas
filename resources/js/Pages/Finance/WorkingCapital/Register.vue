@@ -1,6 +1,6 @@
 <script setup>
 import { Link } from '@inertiajs/vue3';
-import { computed, h } from 'vue';
+import { computed } from 'vue';
 import CrmLayout from '@/Layouts/CrmLayout.vue';
 import {
     crmPageLead,
@@ -11,7 +11,7 @@ import {
 } from '@/support/crmUi';
 
 defineOptions({
-    layout: (page) =>
+    layout: (h, page) =>
         h(CrmLayout, { activeKey: 'finance', activeSubKey: 'finance-working-capital' }, () => page),
 });
 

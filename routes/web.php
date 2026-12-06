@@ -370,7 +370,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             });
         });
 
-        Route::middleware(['visibility.area:sales_assistant_book', 'feature:sales_book'])->group(function () {
+        Route::middleware(['visibility.area.any:sales_assistant_book_analytics|executive_assistant', 'feature:sales_book'])->group(function () {
             Route::controller(SalesAssistantController::class)->group(function () {
                 Route::get('/book/quiz-analytics', 'bookQuizAnalytics')->name('book.quiz-analytics');
             });
@@ -431,8 +431,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('/{post}/status', [LoadBoardController::class, 'updateStatus'])->name('status.update');
         Route::post('/{post}/ati/prepare', [LoadBoardController::class, 'prepareAti'])->name('ati.prepare');
     });
-    Route::get('/disposition', [DispositionController::class, 'index'])->middleware(['visibility.area:orders', 'feature:disposition'])->name('disposition.index');
-    Route::post('/disposition/entries', [DispositionController::class, 'upsert'])->middleware(['visibility.area:orders', 'feature:disposition'])->name('disposition.entries.upsert');
+    Route::get('/disposition', [DispositionController::class, 'index'])->middleware(['visibility.area.any:disposition|orders|executive_assistant', 'feature:disposition'])->name('disposition.index');
+    Route::post('/disposition/entries', [DispositionController::class, 'upsert'])->middleware(['visibility.area.any:disposition|orders|executive_assistant', 'feature:disposition'])->name('disposition.entries.upsert');
 
     Route::prefix('company-planning')->name('company-planning.')->middleware(['company.planning', 'feature:company_planning'])->group(function () {
         Route::get('/', [CompanyPlanningController::class, 'index'])->name('index');

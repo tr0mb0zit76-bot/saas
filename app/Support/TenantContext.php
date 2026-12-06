@@ -93,12 +93,16 @@ final class TenantContext
     public static function runAs(Tenant $tenant, callable $callback): mixed
     {
         $previousTenant = self::$tenant;
+        $previousBypass = self::$bypass;
         self::$tenant = $tenant;
+        // Same as set(): tenant-scoped work must not inherit sticky platform bypass.
+        self::$bypass = false;
 
         try {
             return $callback();
         } finally {
             self::$tenant = $previousTenant;
+            self::$bypass = $previousBypass;
         }
     }
 }

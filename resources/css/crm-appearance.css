@@ -77,7 +77,7 @@ html.dark[data-crm-accent='sky'] .crm-btn-create:hover {
 .crm-btn-script-choice {
     display: block;
     width: 100%;
-    border-radius: 0.75rem;
+    border-radius: var(--crm-radius-control);
     border: 1px solid rgb(56 189 248 / 0.55);
     background-color: rgb(14 165 233 / 0.82);
     padding: 0.875rem 1.25rem;
@@ -110,10 +110,16 @@ html.dark[data-crm-accent='sky'] .crm-btn-create:hover {
 :root,
 html[data-crm-radius='rounded'] {
     --crm-radius-control: 0.75rem;
+    --crm-radius-md: 0.75rem;
+    --crm-radius-lg: 1rem;
+    --crm-radius-xl: 1.5rem;
 }
 
 html[data-crm-radius='sharp'] {
     --crm-radius-control: 0;
+    --crm-radius-md: 0;
+    --crm-radius-lg: 0;
+    --crm-radius-xl: 0;
 }
 
 html[data-crm-radius='sharp'] .rounded,
@@ -126,8 +132,34 @@ html[data-crm-radius='sharp'] .rounded-3xl {
     border-radius: 0 !important;
 }
 
+/* Avatars / notification dots stay circular. */
 html[data-crm-radius='sharp'] .rounded-full {
     border-radius: 9999px !important;
+}
+
+/* Filter/toggle chips that used rounded-full for a pill look follow theme radius. */
+html[data-crm-radius='sharp'] button.rounded-full.border,
+html[data-crm-radius='sharp'] a.rounded-full.border {
+    border-radius: 0 !important;
+}
+
+/* Panels/modals/shells/controls use token radii — keep them in sync with button_radius. */
+html[data-crm-radius='sharp'] .crm-panel,
+html[data-crm-radius='sharp'] .crm-modal-panel,
+html[data-crm-radius='sharp'] .crm-modal-form-shell,
+html[data-crm-radius='sharp'] .crm-modal-entity-shell,
+html[data-crm-radius='sharp'] .crm-wizard-shell,
+html[data-crm-radius='sharp'] .crm-grid-panel,
+html[data-crm-radius='sharp'] .crm-btn-primary,
+html[data-crm-radius='sharp'] .crm-btn-secondary,
+html[data-crm-radius='sharp'] .crm-btn-create,
+html[data-crm-radius='sharp'] .crm-btn-neutral,
+html[data-crm-radius='sharp'] .crm-btn-danger-muted,
+html[data-crm-radius='sharp'] .crm-btn-secondary-outline,
+html[data-crm-radius='sharp'] .crm-btn-script-choice,
+html[data-crm-radius='sharp'] .crm-nav-link,
+html[data-crm-radius='sharp'] .crm-pill {
+    border-radius: 0 !important;
 }
 
 .crm-tab-btn {

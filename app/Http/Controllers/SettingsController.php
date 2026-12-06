@@ -54,7 +54,7 @@ class SettingsController extends Controller
             ],
             [
                 'key' => 'templates',
-                'title' => 'Шаблоны',
+                'title' => 'Печатные формы',
                 'description' => 'Печатные формы, шаблоны документов и управление внешними DOCX-формами.',
                 'href' => route('settings.templates.index'),
                 'group' => 'Конфигурация',

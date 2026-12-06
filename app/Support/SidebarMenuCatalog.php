@@ -125,7 +125,7 @@ final class SidebarMenuCatalog
             'business-processes' => 'Бизнес-процессы',
             'table-presets' => 'Управление таблицами',
             'dictionaries' => 'Справочники',
-            'templates' => 'Шаблоны',
+            'templates' => 'Печатные формы',
             'mcp-integrations' => 'Связи MCP',
             'integrations' => 'Интеграция',
             'motivation' => 'Мотивация',
@@ -193,12 +193,15 @@ final class SidebarMenuCatalog
         return match ($key) {
             'dashboard' => isset($areaSet['dashboard']),
             'leads' => isset($areaSet['leads']),
-            'orders', 'disposition', 'orders-create' => isset($areaSet['orders']),
+            'orders', 'orders-create' => isset($areaSet['orders']),
+            'disposition' => RoleAccess::hasExecutiveAssistantSubmoduleAccess($areas, 'disposition')
+                || isset($areaSet['orders']),
             'load-board' => isset($areaSet['load_board']),
             'tasks' => isset($areaSet['tasks']),
             'kanban' => isset($areaSet['kanban']) || isset($areaSet['tasks']),
-            'pipeline' => isset($areaSet['pipeline']),
-            'company-planning' => isset($areaSet['company_planning']) && $user->belongsToManagement(),
+            'pipeline' => RoleAccess::hasExecutiveAssistantSubmoduleAccess($areas, 'pipeline'),
+            'company-planning' => RoleAccess::hasExecutiveAssistantSubmoduleAccess($areas, 'company_planning')
+                && $user->belongsToManagement(),
             'contractors' => isset($areaSet['contractors']),
             'fleet-vehicles', 'fleet-containers', 'fleet-drivers' => isset($areaSet['drivers']),
             'fleet-trips' => RoleAccess::hasOwnFleetSubmoduleAccess($areas, 'fleet_trips'),
@@ -217,7 +220,7 @@ final class SidebarMenuCatalog
             'reports-overview' => isset($areaSet['reports']),
             'ai-analytics' => self::hasSettingsSystemAccess($areas),
             'sales-assistant-trainer-analytics' => RoleAccess::hasSalesAssistantSubmoduleAccess($areas, 'sales_assistant_trainer_analytics'),
-            'sales-assistant-book-quiz-analytics' => RoleAccess::hasSalesAssistantSubmoduleAccess($areas, 'sales_assistant_book_analytics'),
+            'sales-assistant-book-quiz-analytics' => RoleAccess::hasExecutiveAssistantSubmoduleAccess($areas, 'sales_assistant_book_analytics'),
             'trainer', 'sales-assistant-trainer' => RoleAccess::hasSalesAssistantSubmoduleAccess($areas, 'sales_assistant_trainer'),
             'sales-assistant-scripts' => RoleAccess::hasSalesAssistantSubmoduleAccess($areas, 'sales_assistant_scripts'),
             'sales-assistant-book' => RoleAccess::hasSalesAssistantSubmoduleAccess($areas, 'sales_assistant_book'),
@@ -281,8 +284,7 @@ final class SidebarMenuCatalog
     {
         return self::isKeyAccessibleForAreas('reports-overview', $areas, $user)
             || self::isKeyAccessibleForAreas('ai-analytics', $areas, $user)
-            || self::isKeyAccessibleForAreas('sales-assistant-trainer-analytics', $areas, $user)
-            || self::isKeyAccessibleForAreas('sales-assistant-book-quiz-analytics', $areas, $user);
+            || self::isKeyAccessibleForAreas('sales-assistant-trainer-analytics', $areas, $user);
     }
 
     /**

@@ -6,6 +6,7 @@ use App\Models\Role;
 use App\Models\Tenant;
 use App\Models\TenantSubscription;
 use App\Services\ContentPacks\SalesBookContentPackInstaller;
+use App\Services\ContentPacks\TenantModuleDefaultsInstaller;
 use App\Support\RoleAccess;
 use App\Support\TenantContext;
 use App\Support\TenantStorage;
@@ -14,6 +15,7 @@ final class TenantProvisioner
 {
     public function __construct(
         private readonly SalesBookContentPackInstaller $salesBookPacks,
+        private readonly TenantModuleDefaultsInstaller $moduleDefaults,
     ) {}
 
     /**
@@ -54,6 +56,7 @@ final class TenantProvisioner
 
         $this->syncSubscription($tenant);
         $this->applyClassBDefaults($tenant);
+        $this->moduleDefaults->installFor($tenant->fresh() ?? $tenant);
 
         return $tenant->fresh(['subscription']);
     }

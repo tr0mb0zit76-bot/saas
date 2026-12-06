@@ -258,8 +258,29 @@
                 >
                     {{ sidebarFavoriteError }}
                 </p>
-                <div v-for="item in menuItems" :key="item.key" class="space-y-1">
-                    <div class="flex items-center gap-1">
+                <div
+                    v-for="item in primaryMenuItems"
+                    :key="item.key"
+                    class="space-y-1"
+                    @dragover.prevent
+                    @drop="onSidebarTopDrop(item.key, $event)"
+                >
+                    <div
+                        class="flex items-center gap-1"
+                        :class="draggingMenuKey === item.key ? 'opacity-60' : ''"
+                    >
+                        <button
+                            v-if="!collapsed"
+                            type="button"
+                            class="flex h-9 w-6 shrink-0 cursor-grab items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 active:cursor-grabbing dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                            title="Перетащить пункт меню"
+                            draggable="true"
+                            @dragstart="onSidebarTopDragStart(item.key, $event)"
+                            @dragend="draggingMenuKey = null"
+                            @click.prevent
+                        >
+                            <GripVertical class="h-3.5 w-3.5" />
+                        </button>
                         <button
                             type="button"
                             class="crm-nav-link relative flex min-w-0 flex-1 items-center gap-3 px-3 py-2"
@@ -310,8 +331,48 @@
                         v-if="!collapsed && item.children?.length && isMenuGroupOpen(item.key)"
                         class="crm-nav-submenu-border ml-4 space-y-1 border-l border-zinc-200 pl-3 dark:border-zinc-800"
                     >
-                        <div v-for="child in item.children" :key="child.key" class="space-y-1">
-                            <div class="flex items-center gap-1">
+                        <div
+                            v-for="child in item.children"
+                            :key="child.key"
+                            class="space-y-1"
+                            @dragover.prevent
+                            @drop="item.key === 'favorites' && !child.disabled
+                                ? onFavoriteDrop(child.key, $event)
+                                : (item.key !== 'favorites' && !child.disabled ? onGroupChildDrop(item.key, child.key, $event) : undefined)"
+                        >
+                            <div
+                                class="flex items-center gap-1"
+                                :class="(
+                                    (item.key === 'favorites' && draggingFavoriteKey === child.key)
+                                    || (draggingGroupChild?.groupKey === item.key && draggingGroupChild?.key === child.key)
+                                ) ? 'opacity-60' : ''"
+                            >
+                                <span
+                                    v-if="item.key === 'favorites' && !child.disabled"
+                                    role="button"
+                                    tabindex="0"
+                                    class="flex h-8 w-6 shrink-0 cursor-grab items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 active:cursor-grabbing dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                                    title="Перетащить в избранном"
+                                    draggable="true"
+                                    @dragstart="onFavoriteDragStart(child.key, $event)"
+                                    @dragend="draggingFavoriteKey = null"
+                                    @click.prevent
+                                >
+                                    <GripVertical class="h-3.5 w-3.5" />
+                                </span>
+                                <span
+                                    v-else-if="!child.disabled"
+                                    role="button"
+                                    tabindex="0"
+                                    class="flex h-8 w-6 shrink-0 cursor-grab items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 active:cursor-grabbing dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                                    title="Перетащить в разделе"
+                                    draggable="true"
+                                    @dragstart="onGroupChildDragStart(item.key, child.key, $event)"
+                                    @dragend="draggingGroupChild = null"
+                                    @click.prevent
+                                >
+                                    <GripVertical class="h-3.5 w-3.5" />
+                                </span>
                                 <a
                                     v-if="child.href && !child.disabled"
                                     :href="child.href"
@@ -421,6 +482,152 @@
             </nav>
 
             <div class="shrink-0 border-t border-zinc-200 p-3 dark:border-zinc-800 sm:p-4">
+                <div
+                    v-if="settingsMenuItem"
+                    class="mb-3 space-y-1 border-b border-zinc-200 pb-3 dark:border-zinc-800"
+                >
+                    <div class="flex items-center gap-1">
+                        <button
+                            type="button"
+                            class="crm-nav-link relative flex min-w-0 flex-1 items-center gap-3 px-3 py-2"
+                            :class="effectiveActiveKey === settingsMenuItem.key || props.activeKey === 'settings' ? 'crm-nav-link--active' : ''"
+                            :title="collapsed ? settingsMenuItem.label : false"
+                            @click="handleMenuSelect(settingsMenuItem.key, $event)"
+                        >
+                            <span
+                                class="relative inline-flex shrink-0"
+                                :class="crmNavIconWrapClass(settingsMenuItem.key)"
+                            >
+                                <component :is="settingsMenuItem.icon" class="h-5 w-5" />
+                            </span>
+                            <span v-if="!collapsed" class="truncate text-sm font-medium">{{ settingsMenuItem.label }}</span>
+                        </button>
+
+                        <button
+                            v-if="!collapsed && settingsMenuItem.children?.length"
+                            type="button"
+                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                            @click="toggleMenuGroup(settingsMenuItem.key)"
+                        >
+                            <ChevronDown
+                                class="h-4 w-4 transition-transform"
+                                :class="isMenuGroupOpen(settingsMenuItem.key) ? 'rotate-180' : ''"
+                            />
+                        </button>
+                    </div>
+
+                    <div
+                        v-if="!collapsed && settingsMenuItem.children?.length && isMenuGroupOpen(settingsMenuItem.key)"
+                        class="crm-nav-submenu-border ml-4 space-y-1 border-l border-zinc-200 pl-3 dark:border-zinc-800"
+                    >
+                        <div
+                            v-for="child in settingsMenuItem.children"
+                            :key="child.key"
+                            class="space-y-1"
+                            @dragover.prevent
+                            @drop="onSettingsGroupDrop(child.key, $event)"
+                        >
+                            <div
+                                class="flex items-center gap-1"
+                                :class="draggingSettingsKey?.scope === 'groups' && draggingSettingsKey.key === child.key ? 'opacity-60' : ''"
+                            >
+                                <span
+                                    role="button"
+                                    tabindex="0"
+                                    class="flex h-8 w-6 shrink-0 cursor-grab items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 active:cursor-grabbing dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                                    title="Перетащить раздел настроек"
+                                    draggable="true"
+                                    @dragstart="onSettingsGroupDragStart(child.key, $event)"
+                                    @dragend="draggingSettingsKey = null"
+                                    @click.prevent
+                                >
+                                    <GripVertical class="h-3.5 w-3.5" />
+                                </span>
+                                <a
+                                    v-if="child.href && !child.disabled"
+                                    :href="child.href"
+                                    class="crm-nav-link flex min-w-0 flex-1 items-center px-3 py-2 text-left"
+                                    :class="isMenuChildActive(child) ? 'crm-nav-link--active' : ''"
+                                    @click="onMenuLinkClick(child.key, $event)"
+                                >
+                                    <span class="min-w-0 flex-1">
+                                        <span class="block truncate">{{ child.label }}</span>
+                                    </span>
+                                </a>
+                                <button
+                                    v-else
+                                    type="button"
+                                    class="crm-nav-link flex min-w-0 flex-1 items-center px-3 py-2 text-left"
+                                    :class="isMenuChildActive(child) ? 'crm-nav-link--active' : ''"
+                                    :disabled="child.disabled"
+                                    @click="child.disabled ? undefined : handleMenuSelect(child.key, $event)"
+                                >
+                                    <span class="min-w-0 flex-1">
+                                        <span class="block truncate">{{ child.label }}</span>
+                                    </span>
+                                </button>
+
+                                <button
+                                    v-if="child.children?.length"
+                                    type="button"
+                                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                                    @click="toggleMenuGroup(child.key)"
+                                >
+                                    <ChevronDown
+                                        class="h-4 w-4 transition-transform"
+                                        :class="isMenuGroupOpen(child.key) ? 'rotate-180' : ''"
+                                    />
+                                </button>
+                            </div>
+
+                            <div
+                                v-if="child.children?.length && isMenuGroupOpen(child.key)"
+                                class="crm-nav-submenu-border ml-3 space-y-1 border-l border-zinc-200 pl-3 dark:border-zinc-800"
+                            >
+                                <div
+                                    v-for="grandChild in child.children"
+                                    :key="grandChild.key"
+                                    class="flex items-center gap-1"
+                                    :class="draggingSettingsKey?.scope === 'child' && draggingSettingsKey.groupKey === child.key && draggingSettingsKey.key === grandChild.key ? 'opacity-60' : ''"
+                                    @dragover.prevent
+                                    @drop="onSettingsChildDrop(child.key, grandChild.key, $event)"
+                                >
+                                    <span
+                                        role="button"
+                                        tabindex="0"
+                                        class="flex h-8 w-6 shrink-0 cursor-grab items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 active:cursor-grabbing dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                                        title="Перетащить пункт настроек"
+                                        draggable="true"
+                                        @dragstart="onSettingsChildDragStart(child.key, grandChild.key, $event)"
+                                        @dragend="draggingSettingsKey = null"
+                                        @click.prevent
+                                    >
+                                        <GripVertical class="h-3.5 w-3.5" />
+                                    </span>
+                                    <a
+                                        v-if="menuHrefFor(grandChild.key)"
+                                        :href="menuHrefFor(grandChild.key)"
+                                        class="crm-nav-link flex min-w-0 flex-1 items-center px-3 py-2 text-left"
+                                        :class="(activeSubKey === grandChild.key || activeLeafKey === grandChild.key) ? 'crm-nav-link--active' : ''"
+                                        @click="onMenuLinkClick(grandChild.key, $event)"
+                                    >
+                                        {{ grandChild.label }}
+                                    </a>
+                                    <button
+                                        v-else
+                                        type="button"
+                                        class="crm-nav-link flex min-w-0 flex-1 items-center px-3 py-2 text-left"
+                                        :class="(activeSubKey === grandChild.key || activeLeafKey === grandChild.key) ? 'crm-nav-link--active' : ''"
+                                        @click="handleMenuSelect(grandChild.key, $event)"
+                                    >
+                                        {{ grandChild.label }}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <div
                     class="mb-3 flex gap-1"
                     :class="collapsed
@@ -609,18 +816,23 @@
 
 <script setup>
 import { computed, onBeforeMount, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue';
-import { hasSalesAssistantSubmoduleAccess } from '@/support/crmVisibility.js';
+import {
+    hasExecutiveAssistantSubmoduleAccess,
+    hasSalesAssistantSubmoduleAccess,
+} from '@/support/crmVisibility.js';
 import { router, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 import {
     BarChart3,
     Bookmark,
+    Briefcase,
     CalendarRange,
     ChevronDown,
     ClipboardList,
     Download,
     FileText,
     Gavel,
+    GripVertical,
     House,
     Kanban,
     LayoutDashboard,
@@ -770,13 +982,10 @@ function requiredExpandedGroupKeys(activeKey, activeSubKey, activeLeafKey) {
     if (activeKey === 'settings') {
         keys.push('settings');
         const leaf = activeLeafKey ?? activeSubKey ?? '';
-        if (['users', 'roles', 'business-processes'].includes(leaf)) {
+        if (['users', 'roles'].includes(leaf)) {
             keys.push('administration');
         }
-        if (['system', 'order-numbering'].includes(leaf)) {
-            keys.push('system');
-        }
-        if (['table-presets', 'dictionaries', 'templates', 'mcp-integrations', 'integrations'].includes(leaf)) {
+        if (['table-presets', 'dictionaries', 'templates', 'mcp-integrations', 'integrations', 'business-processes', 'order-numbering', 'system'].includes(leaf)) {
             keys.push('configuration');
         }
         if (activeSubKey === 'motivation' || ['kpi-settings', 'salary-settings'].includes(leaf)) {
@@ -795,6 +1004,9 @@ function requiredExpandedGroupKeys(activeKey, activeSubKey, activeLeafKey) {
     if (activeKey === 'planning') {
         keys.push('planning');
     }
+    if (activeKey === 'executive-assistant') {
+        keys.push('executive-assistant');
+    }
     if (activeKey === 'sales-assistant') {
         keys.push('sales-assistant');
     }
@@ -804,20 +1016,19 @@ function requiredExpandedGroupKeys(activeKey, activeSubKey, activeLeafKey) {
     return keys;
 }
 
-function sortMenuByLabel(items) {
-    return [...items].sort((a, b) => String(a.label).localeCompare(String(b.label), 'ru'));
-}
-
 function withSortedChildren(item) {
     if (!item?.children?.length) {
         return item;
     }
 
+    // Group children order is user-controlled (DnD) — keep definition / favorites order.
     return {
         ...item,
-        children: sortMenuByLabel(item.children.map((child) => (
-            child.children?.length ? withSortedChildren(child) : child
-        ))),
+        children: item.children.map((child) => (
+            child.children?.length
+                ? { ...child, children: [...child.children] }
+                : child
+        )),
     };
 }
 
@@ -847,6 +1058,16 @@ const sidebarFavoriteKeys = computed(() => sidebarFavorites.value?.keys ?? []);
 const sidebarFavoriteMax = computed(() => sidebarFavorites.value?.max ?? 5);
 const sidebarFavoriteSaving = ref(false);
 const sidebarFavoriteError = ref('');
+const sidebarMenuOrderStorageKey = 'crm-sidebar-menu-order-v1';
+const sidebarMenuOrder = ref(readSidebarMenuOrderFromStorage());
+const sidebarGroupOrderStorageKey = 'crm-sidebar-group-order-v1';
+const sidebarGroupOrder = ref(readSidebarGroupOrderFromStorage());
+const settingsMenuOrderStorageKey = 'crm-sidebar-settings-order-v1';
+const settingsMenuOrder = ref(readSettingsMenuOrderFromStorage());
+const draggingMenuKey = ref(null);
+const draggingFavoriteKey = ref(null);
+const draggingGroupChild = ref(null);
+const draggingSettingsKey = ref(null);
 const appearanceModalOpen = ref(false);
 const dynamicCabinetBadges = ref(null);
 const cabinetBadges = computed(
@@ -958,6 +1179,104 @@ function isSidebarFavoritePinned(key) {
     return sidebarFavoriteKeys.value.includes(key);
 }
 
+function sidebarMenuOrderStorageKeyForUser() {
+    const userId = authUser.value?.id ?? 'guest';
+
+    return `${sidebarMenuOrderStorageKey}_${userId}`;
+}
+
+function readSidebarMenuOrderFromStorage() {
+    if (typeof window === 'undefined') {
+        return [];
+    }
+
+    try {
+        const raw = window.localStorage.getItem(sidebarMenuOrderStorageKeyForUser());
+        const parsed = raw ? JSON.parse(raw) : [];
+
+        return Array.isArray(parsed)
+            ? parsed.filter((key) => typeof key === 'string' && key !== '')
+            : [];
+    } catch {
+        return [];
+    }
+}
+
+function writeSidebarMenuOrderToStorage(keys) {
+    if (typeof window === 'undefined') {
+        return;
+    }
+
+    try {
+        window.localStorage.setItem(sidebarMenuOrderStorageKeyForUser(), JSON.stringify(keys));
+    } catch {
+        /* ignore */
+    }
+}
+
+function applySidebarMenuOrder(items, orderKeys) {
+    if (!Array.isArray(items) || items.length === 0 || !Array.isArray(orderKeys) || orderKeys.length === 0) {
+        return items;
+    }
+
+    const byKey = new Map(items.map((item) => [item.key, item]));
+    const ordered = [];
+
+    for (const key of orderKeys) {
+        const item = byKey.get(key);
+        if (!item) {
+            continue;
+        }
+        ordered.push(item);
+        byKey.delete(key);
+    }
+
+    for (const item of items) {
+        if (byKey.has(item.key)) {
+            ordered.push(item);
+        }
+    }
+
+    return ordered;
+}
+
+function reorderKeyList(keys, dragKey, targetKey) {
+    if (!dragKey || !targetKey || dragKey === targetKey) {
+        return keys;
+    }
+
+    const next = [...keys];
+    const from = next.indexOf(dragKey);
+    const to = next.indexOf(targetKey);
+
+    if (from < 0 || to < 0) {
+        return keys;
+    }
+
+    next.splice(from, 1);
+    next.splice(to, 0, dragKey);
+
+    return next;
+}
+
+function persistSidebarFavoriteKeys(next) {
+    sidebarFavoriteError.value = '';
+    sidebarFavoriteSaving.value = true;
+
+    router.patch(route('profile.sidebar-favorites'), { sidebar_favorite_keys: next }, {
+        preserveScroll: true,
+        onError: (errors) => {
+            const messages = Object.values(errors ?? {}).flat().filter(Boolean);
+            sidebarFavoriteError.value = messages.length
+                ? messages.join(' ')
+                : 'Не удалось обновить избранное.';
+        },
+        onFinish: () => {
+            sidebarFavoriteSaving.value = false;
+        },
+    });
+}
+
 function toggleSidebarFavorite(key) {
     if (!canPinMenuKey(key) || sidebarFavoriteSaving.value) {
         return;
@@ -978,21 +1297,311 @@ function toggleSidebarFavorite(key) {
         next = [...current, key];
     }
 
-    sidebarFavoriteError.value = '';
-    sidebarFavoriteSaving.value = true;
+    persistSidebarFavoriteKeys(next);
+}
 
-    router.patch(route('profile.sidebar-favorites'), { sidebar_favorite_keys: next }, {
-        preserveScroll: true,
-        onError: (errors) => {
-            const messages = Object.values(errors ?? {}).flat().filter(Boolean);
-            sidebarFavoriteError.value = messages.length
-                ? messages.join(' ')
-                : 'Не удалось обновить избранное.';
-        },
-        onFinish: () => {
-            sidebarFavoriteSaving.value = false;
-        },
+function sidebarGroupOrderStorageKeyForUser() {
+    const userId = authUser.value?.id ?? 'guest';
+
+    return `${sidebarGroupOrderStorageKey}_${userId}`;
+}
+
+function readSidebarGroupOrderFromStorage() {
+    if (typeof window === 'undefined') {
+        return {};
+    }
+
+    try {
+        const raw = window.localStorage.getItem(sidebarGroupOrderStorageKeyForUser());
+        const parsed = raw ? JSON.parse(raw) : null;
+
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            return {};
+        }
+
+        const next = {};
+        for (const [groupKey, keys] of Object.entries(parsed)) {
+            if (typeof groupKey !== 'string' || !Array.isArray(keys)) {
+                continue;
+            }
+            next[groupKey] = keys.filter((key) => typeof key === 'string' && key !== '');
+        }
+
+        return next;
+    } catch {
+        return {};
+    }
+}
+
+function writeSidebarGroupOrderToStorage(order) {
+    if (typeof window === 'undefined') {
+        return;
+    }
+
+    try {
+        window.localStorage.setItem(sidebarGroupOrderStorageKeyForUser(), JSON.stringify(order));
+    } catch {
+        /* ignore */
+    }
+}
+
+function applySidebarGroupOrders(items, orderByGroup) {
+    if (!Array.isArray(items) || items.length === 0) {
+        return items;
+    }
+
+    return items.map((item) => {
+        if (!item.children?.length || item.key === 'favorites') {
+            return item;
+        }
+
+        return {
+            ...item,
+            children: applySidebarMenuOrder(item.children, orderByGroup?.[item.key] ?? []),
+        };
     });
+}
+
+function onGroupChildDragStart(groupKey, key, event) {
+    draggingGroupChild.value = { groupKey, key };
+    draggingMenuKey.value = null;
+    draggingFavoriteKey.value = null;
+    draggingSettingsKey.value = null;
+    if (event?.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', key);
+    }
+}
+
+function onGroupChildDrop(groupKey, targetKey, event) {
+    event?.preventDefault?.();
+    event?.stopPropagation?.();
+    const drag = draggingGroupChild.value;
+
+    if (!drag || drag.groupKey !== groupKey || !drag.key || drag.key === targetKey) {
+        return;
+    }
+
+    draggingGroupChild.value = null;
+
+    const group = primaryMenuItems.value.find((item) => item.key === groupKey);
+    const keys = (group?.children ?? []).map((item) => item.key);
+    const nextChildren = reorderKeyList(keys, drag.key, targetKey);
+    if (nextChildren.join('|') === keys.join('|')) {
+        return;
+    }
+
+    const next = {
+        ...sidebarGroupOrder.value,
+        [groupKey]: nextChildren,
+    };
+    sidebarGroupOrder.value = next;
+    writeSidebarGroupOrderToStorage(next);
+}
+
+function onSidebarTopDragStart(key, event) {
+    draggingMenuKey.value = key;
+    draggingFavoriteKey.value = null;
+    draggingGroupChild.value = null;
+    draggingSettingsKey.value = null;
+    if (event?.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', key);
+    }
+}
+
+function onSidebarTopDrop(targetKey, event) {
+    event?.preventDefault?.();
+    const dragKey = draggingMenuKey.value;
+    draggingMenuKey.value = null;
+
+    if (!dragKey || dragKey === targetKey) {
+        return;
+    }
+
+    const keys = primaryMenuItems.value.map((item) => item.key);
+    const next = reorderKeyList(keys, dragKey, targetKey);
+    sidebarMenuOrder.value = next;
+    writeSidebarMenuOrderToStorage(next);
+}
+
+function onFavoriteDragStart(key, event) {
+    draggingFavoriteKey.value = key;
+    draggingMenuKey.value = null;
+    draggingGroupChild.value = null;
+    draggingSettingsKey.value = null;
+    if (event?.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', key);
+    }
+}
+
+function onFavoriteDrop(targetKey, event) {
+    event?.preventDefault?.();
+    const dragKey = draggingFavoriteKey.value;
+    draggingFavoriteKey.value = null;
+
+    if (!dragKey || dragKey === targetKey || sidebarFavoriteSaving.value) {
+        return;
+    }
+
+    const next = reorderKeyList(sidebarFavoriteKeys.value, dragKey, targetKey);
+    if (next === sidebarFavoriteKeys.value || next.join('|') === sidebarFavoriteKeys.value.join('|')) {
+        return;
+    }
+
+    persistSidebarFavoriteKeys(next);
+}
+
+function emptySettingsMenuOrder() {
+    return { groups: [], byGroup: {} };
+}
+
+function settingsMenuOrderStorageKeyForUser() {
+    const userId = authUser.value?.id ?? 'guest';
+
+    return `${settingsMenuOrderStorageKey}_${userId}`;
+}
+
+function readSettingsMenuOrderFromStorage() {
+    if (typeof window === 'undefined') {
+        return emptySettingsMenuOrder();
+    }
+
+    try {
+        const raw = window.localStorage.getItem(settingsMenuOrderStorageKeyForUser());
+        const parsed = raw ? JSON.parse(raw) : null;
+
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            return emptySettingsMenuOrder();
+        }
+
+        const groups = Array.isArray(parsed.groups)
+            ? parsed.groups.filter((key) => typeof key === 'string' && key !== '')
+            : [];
+        const byGroup = {};
+
+        if (parsed.byGroup && typeof parsed.byGroup === 'object' && !Array.isArray(parsed.byGroup)) {
+            for (const [groupKey, keys] of Object.entries(parsed.byGroup)) {
+                if (typeof groupKey !== 'string' || !Array.isArray(keys)) {
+                    continue;
+                }
+                byGroup[groupKey] = keys.filter((key) => typeof key === 'string' && key !== '');
+            }
+        }
+
+        return { groups, byGroup };
+    } catch {
+        return emptySettingsMenuOrder();
+    }
+}
+
+function writeSettingsMenuOrderToStorage(order) {
+    if (typeof window === 'undefined') {
+        return;
+    }
+
+    try {
+        window.localStorage.setItem(settingsMenuOrderStorageKeyForUser(), JSON.stringify(order));
+    } catch {
+        /* ignore */
+    }
+}
+
+function applySettingsMenuOrder(settingsItem, order) {
+    if (!settingsItem?.children?.length) {
+        return settingsItem;
+    }
+
+    const groups = applySidebarMenuOrder(settingsItem.children, order?.groups ?? []);
+
+    return {
+        ...settingsItem,
+        children: groups.map((group) => {
+            if (!group.children?.length) {
+                return group;
+            }
+
+            return {
+                ...group,
+                children: applySidebarMenuOrder(group.children, order?.byGroup?.[group.key] ?? []),
+            };
+        }),
+    };
+}
+
+function onSettingsGroupDragStart(key, event) {
+    draggingSettingsKey.value = { scope: 'groups', key };
+    draggingMenuKey.value = null;
+    draggingFavoriteKey.value = null;
+    if (event?.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', key);
+    }
+}
+
+function onSettingsGroupDrop(targetKey, event) {
+    event?.preventDefault?.();
+    event?.stopPropagation?.();
+    const drag = draggingSettingsKey.value;
+
+    if (!drag || drag.scope !== 'groups' || !drag.key || drag.key === targetKey) {
+        return;
+    }
+
+    draggingSettingsKey.value = null;
+
+    const keys = (settingsMenuItem.value?.children ?? []).map((item) => item.key);
+    const nextGroups = reorderKeyList(keys, drag.key, targetKey);
+    if (nextGroups.join('|') === keys.join('|')) {
+        return;
+    }
+
+    const next = {
+        groups: nextGroups,
+        byGroup: { ...(settingsMenuOrder.value.byGroup ?? {}) },
+    };
+    settingsMenuOrder.value = next;
+    writeSettingsMenuOrderToStorage(next);
+}
+
+function onSettingsChildDragStart(groupKey, key, event) {
+    draggingSettingsKey.value = { scope: 'child', groupKey, key };
+    draggingMenuKey.value = null;
+    draggingFavoriteKey.value = null;
+    if (event?.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', key);
+    }
+}
+
+function onSettingsChildDrop(groupKey, targetKey, event) {
+    event?.preventDefault?.();
+    event?.stopPropagation?.();
+    const drag = draggingSettingsKey.value;
+
+    if (!drag || drag.scope !== 'child' || drag.groupKey !== groupKey || !drag.key || drag.key === targetKey) {
+        return;
+    }
+
+    draggingSettingsKey.value = null;
+
+    const group = (settingsMenuItem.value?.children ?? []).find((item) => item.key === groupKey);
+    const keys = (group?.children ?? []).map((item) => item.key);
+    const nextChildren = reorderKeyList(keys, drag.key, targetKey);
+    if (nextChildren.join('|') === keys.join('|')) {
+        return;
+    }
+
+    const next = {
+        groups: [...(settingsMenuOrder.value.groups ?? [])],
+        byGroup: {
+            ...(settingsMenuOrder.value.byGroup ?? {}),
+            [groupKey]: nextChildren,
+        },
+    };
+    settingsMenuOrder.value = next;
+    writeSettingsMenuOrderToStorage(next);
 }
 
 const MENU_ROUTES = {
@@ -1287,15 +1896,6 @@ const menuItems = computed(() => {
     if (isAdmin || areas.includes('kanban') || areas.includes('tasks')) {
         planningChildren.push({ key: 'kanban', label: 'Канбан' });
     }
-    if (isAdmin || areas.includes('orders')) {
-        planningChildren.push({ key: 'disposition', label: 'Диспозиция' });
-    }
-    if (isAdmin || areas.includes('pipeline')) {
-        planningChildren.push({ key: 'pipeline', label: 'Pipeline' });
-    }
-    if (hasCompanyPlanningAccess.value) {
-        planningChildren.push({ key: 'company-planning', label: 'План компании' });
-    }
     const planningItem =
         planningChildren.length > 0
             ? {
@@ -1305,6 +1905,44 @@ const menuItems = computed(() => {
                 children: planningChildren,
             }
             : null;
+
+    const executiveParts = [
+        {
+            key: 'company-planning',
+            label: 'План компании',
+            visible: hasCompanyPlanningAccess.value,
+        },
+        {
+            key: 'disposition',
+            label: 'Диспозиция',
+            visible: isAdmin
+                || hasExecutiveAssistantSubmoduleAccess(areas, 'disposition')
+                || areas.includes('orders'),
+        },
+        {
+            key: 'pipeline',
+            label: 'Pipeline',
+            visible: isAdmin || hasExecutiveAssistantSubmoduleAccess(areas, 'pipeline'),
+        },
+        {
+            key: 'sales-assistant-book-quiz-analytics',
+            label: 'Статистика тестов',
+            visible: isAdmin || hasExecutiveAssistantSubmoduleAccess(areas, 'sales_assistant_book_analytics'),
+        },
+    ];
+    const executiveChildren = executiveParts
+        .filter((part) => part.visible)
+        .map(({ key, label }) => ({ key, label }));
+    const executiveAssistantItem =
+        executiveChildren.length > 0
+            ? {
+                key: 'executive-assistant',
+                label: 'Помощник руководителя',
+                icon: Briefcase,
+                children: executiveChildren,
+            }
+            : null;
+
     const assistantParts = [
         { area: 'sales_assistant_scripts', key: 'sales-assistant-scripts', label: 'Скрипты' },
         { area: 'sales_assistant_book', key: 'sales-assistant-book', label: 'Книга продаж' },
@@ -1324,13 +1962,12 @@ const menuItems = computed(() => {
             }
             : null;
 
-    const favoriteMenuItems = sortMenuByLabel(
-        (sidebarFavorites.value?.items ?? []).map((entry) => ({
-            key: entry.key,
-            label: entry.label,
-            href: entry.href,
-        })),
-    );
+    // Keep saved favorite order (DnD); do not alphabetize.
+    const favoriteMenuItems = (sidebarFavorites.value?.items ?? []).map((entry) => ({
+        key: entry.key,
+        label: entry.label,
+        href: entry.href,
+    }));
 
     const favoritesItem = authUser.value
         ? {
@@ -1411,6 +2048,7 @@ const menuItems = computed(() => {
             })(),
         },
         ...(planningItem ? [planningItem] : []),
+        ...(executiveAssistantItem ? [executiveAssistantItem] : []),
         ...(salesAssistantItem ? [salesAssistantItem] : []),
         ...(() => {
             const reportChildren = [];
@@ -1425,10 +2063,6 @@ const menuItems = computed(() => {
 
             if (isAdmin || hasSalesAssistantSubmoduleAccess(areas, 'sales_assistant_trainer_analytics')) {
                 reportChildren.push({ key: 'sales-assistant-trainer-analytics', label: 'Аналитика тренажёра' });
-            }
-
-            if (isAdmin || hasSalesAssistantSubmoduleAccess(areas, 'sales_assistant_book_analytics')) {
-                reportChildren.push({ key: 'sales-assistant-book-quiz-analytics', label: 'Статистика тестов' });
             }
 
             return reportChildren.length > 0
@@ -1486,9 +2120,6 @@ const menuItems = computed(() => {
                 if (isAdminUser.value) {
                     administrationChildren.push({ key: 'roles', label: 'Роли' });
                 }
-                if (hasSettingsSystemAccess.value) {
-                    administrationChildren.push({ key: 'business-processes', label: 'Бизнес-процессы' });
-                }
                 if (administrationChildren.length > 0) {
                     children.push({
                         key: 'administration',
@@ -1503,18 +2134,11 @@ const menuItems = computed(() => {
                         children: [
                             { key: 'table-presets', label: 'Управление таблицами' },
                             { key: 'dictionaries', label: 'Справочники' },
-                            { key: 'templates', label: 'Шаблоны' },
+                            { key: 'templates', label: 'Печатные формы' },
+                            { key: 'business-processes', label: 'Бизнес-процессы' },
+                            { key: 'order-numbering', label: 'Автонумератор' },
                             { key: 'mcp-integrations', label: 'Связи MCP' },
                             { key: 'integrations', label: 'Интеграция' },
-                        ],
-                    });
-                }
-                if (hasSettingsSystemAccess.value) {
-                    children.push({
-                        key: 'system',
-                        label: 'Системные',
-                        children: [
-                            { key: 'order-numbering', label: 'Автонумератор' },
                         ],
                     });
                 }
@@ -1533,7 +2157,7 @@ const menuItems = computed(() => {
         },
     ];
 
-    return items.filter((item) => {
+    const filtered = items.filter((item) => {
         if (isAdminUser.value) {
             return true;
         }
@@ -1569,15 +2193,15 @@ const menuItems = computed(() => {
             return (item.children?.length ?? 0) > 0;
         }
 
+        if (item.key === 'executive-assistant') {
+            return (item.children?.length ?? 0) > 0;
+        }
+
         if (item.key === 'sales-assistant') {
             return (item.children?.length ?? 0) > 0;
         }
 
         if (item.key === 'modules') {
-            return (item.children?.length ?? 0) > 0;
-        }
-
-        if (item.key === 'finance') {
             return (item.children?.length ?? 0) > 0;
         }
 
@@ -1588,8 +2212,30 @@ const menuItems = computed(() => {
         return visibleAreas.value.includes(item.visibilityArea);
     });
 
-    return filterMenuTreeByTenantFeatures(items.map(withSortedChildren));
+    return filterMenuTreeByTenantFeatures(filtered.map(withSortedChildren));
 });
+
+const settingsMenuItem = computed(() => {
+    const raw = menuItems.value.find((item) => item.key === 'settings') ?? null;
+
+    return raw ? applySettingsMenuOrder(raw, settingsMenuOrder.value) : null;
+});
+const primaryMenuItems = computed(() => applySidebarGroupOrders(
+    applySidebarMenuOrder(
+        menuItems.value.filter((item) => item.key !== 'settings'),
+        sidebarMenuOrder.value,
+    ),
+    sidebarGroupOrder.value,
+));
+
+watch(
+    () => authUser.value?.id,
+    () => {
+        sidebarMenuOrder.value = readSidebarMenuOrderFromStorage();
+        sidebarGroupOrder.value = readSidebarGroupOrderFromStorage();
+        settingsMenuOrder.value = readSettingsMenuOrderFromStorage();
+    },
+);
 
 watch(
     () => [props.activeKey, props.activeSubKey, props.activeLeafKey],
@@ -1848,7 +2494,7 @@ function handleMenuSelect(key, event) {
 
     closeCollapsedFlyout();
 
-    if (['settings', 'administration', 'configuration', 'motivation', 'finance', 'fleet', 'sales-assistant', 'planning', 'modules', 'favorites', 'own-fleet', 'reports'].includes(key)) {
+    if (['settings', 'administration', 'configuration', 'motivation', 'finance', 'fleet', 'sales-assistant', 'executive-assistant', 'planning', 'modules', 'favorites', 'own-fleet', 'reports'].includes(key)) {
         toggleMenuGroup(key);
     }
 

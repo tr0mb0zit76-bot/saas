@@ -123,8 +123,8 @@ function save() {
 }
 
 const radiusOptions = [
-    { value: 'rounded', label: 'Скруглённые', hint: 'Кнопки и поля с мягкими углами' },
-    { value: 'sharp', label: 'Прямые углы', hint: 'Строгий вид, как в таблицах' },
+    { value: 'rounded', label: 'Скруглённые', hint: 'Кнопки, поля, панели и окна с мягкими углами' },
+    { value: 'sharp', label: 'Прямые углы', hint: 'Строгий вид для кнопок, полей, панелей и окон' },
 ];
 
 const tabOptions = [
