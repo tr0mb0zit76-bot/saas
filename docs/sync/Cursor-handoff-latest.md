@@ -1,6 +1,8 @@
 # Cursor handoff — Traklo Pro SaaS
 
-**Обновлено:** 2026-12-06 · **Фаза:** Phase 4 + isolation hardening · **Ветка:** `cursor/traklo-session-integrate-9d42`
+**Обновлено:** 2026-12-06 · **Фаза:** Phase 4 + isolation hardening · **Ветка:** `cursor/traklo-session-integrate-9d42` · **Prod HEAD:** `4b7ddae`
+
+**Prod Orientum seed check:** scripts=15, bp=2, book=9, packs class A + demo scripts + AA BP, verification=true.
 
 ## Module defaults: скрипты / тренажёр / BP / книга (2026-12-06)
 
