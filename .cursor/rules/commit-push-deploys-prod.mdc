@@ -1,0 +1,24 @@
+---
+description: After Commit & Push on this repo, also deploy to prod unless opted out.
+alwaysApply: true
+---
+
+# Commit & Push → prod deploy
+
+When the user (or Cursor UI) asks to **commit and push** / **Commit & Push** for this `saas.local` repo:
+
+1. Follow the usual Git Safety Protocol (stage only relevant files, commit, push).
+2. **After a successful push**, also deploy production:
+   ```powershell
+   pwsh -File scripts/deploy-prod.ps1
+   ```
+   - Default: **no** `artisan down` (script already skips maintenance unless `WITH_MAINTENANCE=1`).
+   - Report deploy HEAD / smoke briefly when done.
+
+**Do not deploy** if any of these apply:
+
+- User says not to deploy (`без деплоя`, `не выкатывай`, `commit only`, `push only`).
+- Commit or push failed.
+- There was nothing to commit/push (empty).
+
+Standalone «выкатывай» / «задеплой» without a new commit still means deploy-only, as before.

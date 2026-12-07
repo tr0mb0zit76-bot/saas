@@ -4,9 +4,11 @@ import '../css/app.css';
 import '../css/crm-sky-theme.css';
 import '../css/crm-workspace-skin.css';
 import '../css/crm-appearance.css';
+import '../css/mobile-shell-theme.css';
 import {
     applyCrmAppearanceToDocument,
     CRM_APPEARANCE_CHANGED,
+    CRM_APPEARANCE_DEFAULTS,
     readLocalCrmAppearance,
     resolveCrmAppearance,
 } from './support/crmAppearance.js';
@@ -32,11 +34,14 @@ const shouldUseDarkTheme = savedTheme === 'dark' || (savedTheme === null && pref
 document.documentElement.classList.toggle('dark', shouldUseDarkTheme);
 document.documentElement.classList.remove('light');
 
-applyCrmAppearanceToDocument(resolveCrmAppearance({ ui_preferences: readLocalCrmAppearance() }));
+// First paint = product default (Sky). Do not let a stale localStorage
+// "classic" from older modal defaults override before Inertia auth loads.
+applyCrmAppearanceToDocument(CRM_APPEARANCE_DEFAULTS);
 
 window.addEventListener(CRM_APPEARANCE_CHANGED, (event) => {
     applyCrmAppearanceToDocument(resolveCrmAppearance({
         ui_preferences: {
+            ...CRM_APPEARANCE_DEFAULTS,
             ...readLocalCrmAppearance(),
             ...(event.detail ?? {}),
         },
@@ -115,3 +120,6 @@ router.on('success', (event) => {
         applyCrmAppearanceToDocument(resolveCrmAppearance(user));
     }
 });
+
+// Do not copy encrypted XSRF-TOKEN cookie into meta / X-CSRF-TOKEN (that causes 419).
+// Axios decrypts the cookie via X-XSRF-TOKEN; Inertia does the same for visits.

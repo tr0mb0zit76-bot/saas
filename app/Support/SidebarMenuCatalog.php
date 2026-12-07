@@ -37,6 +37,8 @@ final class SidebarMenuCatalog
             'mail' => '/mail',
             'finance' => '/finance',
             'finance-cashflow' => '/finance?section=cashflow',
+            'finance-working-capital' => '/finance/working-capital',
+            'finance-balance' => '/finance/balance',
             'finance-reconciliation' => '/finance/reconciliation',
             'finance-salary' => '/finance/salary',
             'finance-budgeting' => '/budgeting',
@@ -62,6 +64,7 @@ final class SidebarMenuCatalog
             'dictionaries' => '/settings/dictionaries',
             'templates' => '/settings/templates',
             'mcp-integrations' => '/settings/mcp-integrations',
+            'integrations' => '/settings/integrations',
             'motivation' => '/settings/motivation',
             'kpi-settings' => '/settings/motivation/kpi',
             'salary-settings' => '/settings/motivation/salary',
@@ -97,6 +100,8 @@ final class SidebarMenuCatalog
             'mail' => 'Почта',
             'finance' => 'Финансы',
             'finance-cashflow' => 'График оплат',
+            'finance-working-capital' => 'Оборотный капитал',
+            'finance-balance' => 'Баланс',
             'finance-reconciliation' => 'Акты сверок',
             'finance-salary' => 'Зарплата',
             'finance-budgeting' => 'Бюджетирование',
@@ -120,8 +125,9 @@ final class SidebarMenuCatalog
             'business-processes' => 'Бизнес-процессы',
             'table-presets' => 'Управление таблицами',
             'dictionaries' => 'Справочники',
-            'templates' => 'Шаблоны',
+            'templates' => 'Печатные формы',
             'mcp-integrations' => 'Связи MCP',
+            'integrations' => 'Интеграция',
             'motivation' => 'Мотивация',
             'kpi-settings' => 'Настройки вычетов',
             'salary-settings' => 'Персональные условия',
@@ -187,12 +193,15 @@ final class SidebarMenuCatalog
         return match ($key) {
             'dashboard' => isset($areaSet['dashboard']),
             'leads' => isset($areaSet['leads']),
-            'orders', 'disposition', 'orders-create' => isset($areaSet['orders']),
+            'orders', 'orders-create' => isset($areaSet['orders']),
+            'disposition' => RoleAccess::hasExecutiveAssistantSubmoduleAccess($areas, 'disposition')
+                || isset($areaSet['orders']),
             'load-board' => isset($areaSet['load_board']),
             'tasks' => isset($areaSet['tasks']),
             'kanban' => isset($areaSet['kanban']) || isset($areaSet['tasks']),
-            'pipeline' => isset($areaSet['pipeline']),
-            'company-planning' => isset($areaSet['company_planning']) && $user->belongsToManagement(),
+            'pipeline' => RoleAccess::hasExecutiveAssistantSubmoduleAccess($areas, 'pipeline'),
+            'company-planning' => RoleAccess::hasExecutiveAssistantSubmoduleAccess($areas, 'company_planning')
+                && $user->belongsToManagement(),
             'contractors' => isset($areaSet['contractors']),
             'fleet-vehicles', 'fleet-containers', 'fleet-drivers' => isset($areaSet['drivers']),
             'fleet-trips' => RoleAccess::hasOwnFleetSubmoduleAccess($areas, 'fleet_trips'),
@@ -201,6 +210,9 @@ final class SidebarMenuCatalog
             'mail' => isset($areaSet['mail']),
             'finance' => self::hasAnyFinanceRoute($areas, $user),
             'finance-cashflow', 'finance-reconciliation' => isset($areaSet['documents']) || isset($areaSet['payment_schedules']),
+            'finance-working-capital' => (isset($areaSet['documents']) || isset($areaSet['payment_schedules']) || isset($areaSet['finance_salary']))
+                && $user->canManagementAccounting(),
+            'finance-balance' => $user->canManagementAccounting(),
             'finance-salary' => isset($areaSet['finance_salary']),
             'finance-budgeting' => $user->belongsToManagement(),
             'finance-management-accounting' => $user->canManagementAccounting(),
@@ -208,7 +220,7 @@ final class SidebarMenuCatalog
             'reports-overview' => isset($areaSet['reports']),
             'ai-analytics' => self::hasSettingsSystemAccess($areas),
             'sales-assistant-trainer-analytics' => RoleAccess::hasSalesAssistantSubmoduleAccess($areas, 'sales_assistant_trainer_analytics'),
-            'sales-assistant-book-quiz-analytics' => RoleAccess::hasSalesAssistantSubmoduleAccess($areas, 'sales_assistant_book_analytics'),
+            'sales-assistant-book-quiz-analytics' => RoleAccess::hasExecutiveAssistantSubmoduleAccess($areas, 'sales_assistant_book_analytics'),
             'trainer', 'sales-assistant-trainer' => RoleAccess::hasSalesAssistantSubmoduleAccess($areas, 'sales_assistant_trainer'),
             'sales-assistant-scripts' => RoleAccess::hasSalesAssistantSubmoduleAccess($areas, 'sales_assistant_scripts'),
             'sales-assistant-book' => RoleAccess::hasSalesAssistantSubmoduleAccess($areas, 'sales_assistant_book'),
@@ -218,7 +230,7 @@ final class SidebarMenuCatalog
             'modules-how-much-costs' => isset($areaSet['modules']) || isset($areaSet['modules_how_much_costs']),
             'modules-import-cost' => isset($areaSet['modules']) || isset($areaSet['modules_import_cost']),
             'settings' => self::hasSettingsSystemAccess($areas) || self::hasSettingsMotivationAccess($areas),
-            'users', 'business-processes', 'table-presets', 'dictionaries', 'templates', 'mcp-integrations', 'system', 'order-numbering', 'ai-analytics' => self::hasSettingsSystemAccess($areas),
+            'users', 'business-processes', 'table-presets', 'dictionaries', 'templates', 'mcp-integrations', 'integrations', 'system', 'order-numbering', 'ai-analytics' => self::hasSettingsSystemAccess($areas),
             'roles' => false,
             'motivation', 'kpi-settings', 'salary-settings' => self::hasSettingsMotivationAccess($areas),
             default => false,
@@ -257,6 +269,8 @@ final class SidebarMenuCatalog
     private static function hasAnyFinanceRoute(array $areas, User $user): bool
     {
         return self::isKeyAccessibleForAreas('finance-cashflow', $areas, $user)
+            || self::isKeyAccessibleForAreas('finance-working-capital', $areas, $user)
+            || self::isKeyAccessibleForAreas('finance-balance', $areas, $user)
             || self::isKeyAccessibleForAreas('finance-reconciliation', $areas, $user)
             || self::isKeyAccessibleForAreas('finance-salary', $areas, $user)
             || self::isKeyAccessibleForAreas('finance-budgeting', $areas, $user)
@@ -270,8 +284,7 @@ final class SidebarMenuCatalog
     {
         return self::isKeyAccessibleForAreas('reports-overview', $areas, $user)
             || self::isKeyAccessibleForAreas('ai-analytics', $areas, $user)
-            || self::isKeyAccessibleForAreas('sales-assistant-trainer-analytics', $areas, $user)
-            || self::isKeyAccessibleForAreas('sales-assistant-book-quiz-analytics', $areas, $user);
+            || self::isKeyAccessibleForAreas('sales-assistant-trainer-analytics', $areas, $user);
     }
 
     /**
