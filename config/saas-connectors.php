@@ -69,14 +69,14 @@ return [
         ],
         'vtb_bank' => [
             'label' => 'ВТБ ИБК (Host-to-Host)',
-            'description' => 'Интеграционный Банк-Клиент: SOAP + ГОСТ TLS + CryptoPro УНЭП (спеки после подключения ИБК)',
+            'description' => 'ИБК: выписки через Windows-шлюз с КриптоПро (ГОСТ mTLS). Платежки — позже.',
             'vendor' => 'VTB',
             'category' => 'bank',
             'tenant_self_serve' => true,
-            'runtime_status' => 'stub',
+            'runtime_status' => 'gateway_required',
             'auth_model' => 'ibk_soap_gost',
-            'docs_open' => false,
-            'docs_url' => 'https://www.vtb.ru/malyj-biznes/otkryt-schet/distancionnoe-obsluzhivanie/integracionniy-bank-klient/',
+            'docs_open' => true,
+            'docs_url' => 'https://db.vtb.ru/faq/answers/vtb-api-kak-rabotaet-servis/',
             'catalog_slug' => 'vtb_bank',
             'onboarding_checklist' => [
                 'settlement_account_opened',

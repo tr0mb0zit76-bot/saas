@@ -43,12 +43,16 @@ class StoreTenantIntegrationConnectorRequest extends FormRequest
                 },
             ],
             'mapping' => ['sometimes', 'array'],
+            'endpoints.cust_id' => ['nullable', 'string', 'max:64'],
+            'endpoints.onboarding' => ['sometimes', 'array'],
             'secrets' => ['sometimes', 'array'],
             'secrets.token' => ['nullable', 'string', 'max:2000'],
             'secrets.username' => ['nullable', 'string', 'max:255'],
+            'secrets.login' => ['nullable', 'string', 'max:255'],
             'secrets.password' => ['nullable', 'string', 'max:255'],
             'secrets.client_id' => ['nullable', 'string', 'max:255'],
             'secrets.client_secret' => ['nullable', 'string', 'max:2000'],
+            'secrets.cust_id' => ['nullable', 'string', 'max:64'],
         ];
     }
 }

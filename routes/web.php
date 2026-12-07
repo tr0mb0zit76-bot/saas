@@ -572,6 +572,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put('/settings/integrations/{connector}', 'update')->middleware('feature:integrations')->name('settings.integrations.update');
         Route::delete('/settings/integrations/{connector}', 'destroy')->middleware('feature:integrations')->name('settings.integrations.destroy');
         Route::post('/settings/integrations/{connector}/test', 'test')->middleware('feature:integrations')->name('settings.integrations.test');
+        Route::post('/settings/integrations/{connector}/sync', 'sync')->middleware('feature:integrations')->name('settings.integrations.sync');
+        Route::get('/settings/integrations/{connector}/gateway-token', 'revealGatewayToken')->middleware('feature:integrations')->name('settings.integrations.gateway-token');
     });
 
     Route::controller(SettingsTemplateController::class)->middleware(['visibility.area:settings', 'feature:print'])->group(function () {

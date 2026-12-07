@@ -41,11 +41,32 @@
                                 · {{ row.runtime_status }}
                                 · {{ row.managed_by === 'platform' ? 'платформа' : 'тенант' }}
                                 · секреты: {{ row.has_secrets ? 'заданы' : 'нет' }}
+                                <template v-if="row.adapter_key === 'vtb_bank'">
+                                    · шлюз: {{ gatewaySeenLabel(row) }}
+                                </template>
                             </div>
                         </div>
                     </div>
                     <div v-if="can_manage && row.managed_by !== 'platform'" class="flex flex-wrap gap-1.5">
                         <button type="button" :class="crmBtnSecondary" class="!px-2 !py-1 text-xs" @click="runTest(row)">Проверить</button>
+                        <button
+                            v-if="row.adapter_key === 'vtb_bank'"
+                            type="button"
+                            :class="crmBtnSecondary"
+                            class="!px-2 !py-1 text-xs"
+                            @click="runSync(row)"
+                        >
+                            Синхронизировать
+                        </button>
+                        <button
+                            v-if="row.adapter_key === 'vtb_bank'"
+                            type="button"
+                            :class="crmBtnSecondary"
+                            class="!px-2 !py-1 text-xs"
+                            @click="copyGatewayToken(row)"
+                        >
+                            Токен шлюза
+                        </button>
                         <button type="button" :class="crmBtnSecondary" class="!px-2 !py-1 text-xs" @click="toggleEnabled(row)">
                             {{ row.enabled ? 'Выключить' : 'Включить' }}
                         </button>
@@ -123,7 +144,13 @@
                 </div>
 
                 <div v-else-if="draft.key === 'vtb_bank'" class="space-y-2 text-sm text-zinc-600 dark:text-zinc-300">
-                    <p>ВТБ ИБК: после открытия счёта подключите ИБК, ГОСТ TLS и CryptoPro УНЭП. Живой обмен — после спеки банка.</p>
+                    <p>Нужны CustId из ЛК ВТБ, логин/пароль ДБО и Windows-шлюз с КриптоПро. Токен шлюза выдастся после сохранения.</p>
+                    <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">CustId организации</label>
+                    <input v-model="form.endpoints.cust_id" type="text" :class="crmFieldFluid" required placeholder="из блока Идентификатор организации">
+                    <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Логин ДБО</label>
+                    <input v-model="form.secrets.login" type="text" :class="crmFieldFluid" autocomplete="off" required>
+                    <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Пароль ДБО</label>
+                    <input v-model="form.secrets.password" type="password" :class="crmFieldFluid" autocomplete="new-password" required>
                     <label class="flex items-center gap-2">
                         <input v-model="form.endpoints.onboarding.settlement_account_opened" type="checkbox">
                         Расчётный счёт открыт
@@ -181,16 +208,16 @@ const lastTestMessage = ref('');
 const form = useForm({
     adapter_key: '',
     enabled: true,
-    endpoints: { base_url: '', onboarding: { settlement_account_opened: false, ibk_service_enabled: false } },
+    endpoints: { base_url: '', cust_id: '', onboarding: { settlement_account_opened: false, ibk_service_enabled: false } },
     mapping: {},
-    secrets: { token: '', username: '', password: '', client_id: '', client_secret: '' },
+    secrets: { token: '', username: '', login: '', password: '', client_id: '', client_secret: '' },
 });
 
 function openAdd(item) {
     draft.value = item;
     form.adapter_key = item.key;
-    form.endpoints = { base_url: '', onboarding: { settlement_account_opened: false, ibk_service_enabled: false } };
-    form.secrets = { token: '', username: '', password: '', client_id: '', client_secret: '' };
+    form.endpoints = { base_url: '', cust_id: '', onboarding: { settlement_account_opened: false, ibk_service_enabled: false } };
+    form.secrets = { token: '', username: '', login: '', password: '', client_id: '', client_secret: '' };
     form.clearErrors();
 }
 
@@ -199,7 +226,10 @@ function submitAdd() {
         adapter_key: form.adapter_key,
         enabled: true,
         endpoints: form.adapter_key === 'vtb_bank'
-            ? { onboarding: { ...form.endpoints.onboarding } }
+            ? {
+                cust_id: form.endpoints.cust_id,
+                onboarding: { ...form.endpoints.onboarding },
+            }
             : (form.endpoints.base_url ? { base_url: form.endpoints.base_url } : {}),
         secrets: Object.fromEntries(
             Object.entries(form.secrets).filter(([, value]) => String(value || '').trim() !== ''),
@@ -236,5 +266,49 @@ function runTest(row) {
             lastTestMessage.value = 'Не удалось выполнить проверку';
         },
     });
+}
+
+function runSync(row) {
+    lastTestMessage.value = 'Ставим синхронизацию…';
+    router.post(route('settings.integrations.sync', row.id), {}, {
+        preserveScroll: true,
+        onSuccess: (page) => {
+            lastTestMessage.value = page.props.flash?.message || 'В очереди';
+        },
+        onError: () => {
+            lastTestMessage.value = 'Не удалось поставить синхронизацию';
+        },
+    });
+}
+
+async function copyGatewayToken(row) {
+    lastTestMessage.value = 'Загружаем токен…';
+    try {
+        const response = await fetch(route('settings.integrations.gateway-token', row.id), {
+            headers: { Accept: 'application/json' },
+            credentials: 'same-origin',
+        });
+        const data = await response.json();
+        if (!response.ok || !data.gateway_token) {
+            lastTestMessage.value = 'Токен недоступен';
+            return;
+        }
+        await navigator.clipboard.writeText(data.gateway_token);
+        lastTestMessage.value = 'Токен шлюза скопирован в буфер.';
+    } catch {
+        lastTestMessage.value = 'Не удалось скопировать токен.';
+    }
+}
+
+function gatewaySeenLabel(row) {
+    const seen = row.gateway?.last_seen_at;
+    if (!seen) {
+        return 'не был на связи';
+    }
+    try {
+        return `был ${new Date(seen).toLocaleString('ru-RU')}`;
+    } catch {
+        return String(seen);
+    }
 }
 </script>

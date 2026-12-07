@@ -2,7 +2,10 @@
 
 namespace App\Services\Saas;
 
+use App\Models\IntegrationVtbGateway;
 use App\Models\Tenant;
+use App\Services\Integrations\Vtb\VtbBankAdapter;
+use App\Services\Integrations\Vtb\VtbGatewayRegistry;
 use App\Support\IntegrationConnectorRegistry;
 use App\Support\IntegrationEndpointUrl;
 use Illuminate\Support\Facades\Crypt;
@@ -60,13 +63,13 @@ final class TenantConnectorService
             }
         }
 
-        return array_map(function (array $row) use ($catalog, $metaByKey): array {
+        return array_map(function (array $row) use ($catalog, $metaByKey, $tenant): array {
             $secrets = is_array($row['secrets'] ?? null) ? $row['secrets'] : [];
             $adapterKey = (string) ($row['adapter_key'] ?? '');
             $meta = $metaByKey[$adapterKey] ?? [];
-
-            return [
-                'id' => (string) ($row['id'] ?? ''),
+            $id = (string) ($row['id'] ?? '');
+            $dto = [
+                'id' => $id,
                 'adapter_key' => $adapterKey,
                 'label' => (string) ($catalog[$adapterKey]['label'] ?? $adapterKey),
                 'enabled' => (bool) ($row['enabled'] ?? false),
@@ -77,6 +80,13 @@ final class TenantConnectorService
                 'has_secrets' => $secrets !== [],
                 'secret_keys' => array_values(array_filter(array_keys($secrets), 'is_string')),
             ];
+
+            if ($adapterKey === 'vtb_bank' && $id !== '') {
+                $dto['gateway'] = $this->vtbGatewayMeta($tenant, $id);
+                $dto['has_gateway_token'] = isset($secrets['gateway_token']);
+            }
+
+            return $dto;
         }, $this->rawList($tenant));
     }
 
@@ -132,6 +142,12 @@ final class TenantConnectorService
             $mergedSecrets[$key] = $this->encrypt($plain);
         }
 
+        $issuedGatewayToken = null;
+        if ($adapterKey === 'vtb_bank' && ! isset($mergedSecrets['gateway_token'])) {
+            $issuedGatewayToken = app(VtbGatewayRegistry::class)->issueToken();
+            $mergedSecrets['gateway_token'] = $this->encrypt($issuedGatewayToken);
+        }
+
         $existingManagedBy = $index !== null
             ? (string) ($list[$index]['managed_by'] ?? $managedBy)
             : $managedBy;
@@ -154,21 +170,37 @@ final class TenantConnectorService
 
         $this->persist($tenant, $list);
 
+        if ($adapterKey === 'vtb_bank') {
+            $tokenPlain = $issuedGatewayToken
+                ?? $this->decrypt((string) ($mergedSecrets['gateway_token'] ?? ''));
+            if ($tokenPlain !== '') {
+                app(VtbGatewayRegistry::class)->upsert($tenant->fresh() ?? $tenant, $id, $tokenPlain);
+            }
+        }
+
         $safe = collect($this->listSafe($tenant->fresh()))
             ->first(fn (array $item): bool => $item['id'] === $id);
 
-        return is_array($safe) ? $safe : [
-            'id' => $id,
-            'adapter_key' => $adapterKey,
-            'label' => $adapterKey,
-            'enabled' => $enabled,
-            'managed_by' => $row['managed_by'],
-            'runtime_status' => 'stub',
-            'endpoints' => $endpoints,
-            'mapping' => $mapping,
-            'has_secrets' => $mergedSecrets !== [],
-            'secret_keys' => array_values(array_filter(array_keys($mergedSecrets), 'is_string')),
-        ];
+        if (! is_array($safe)) {
+            return [
+                'id' => $id,
+                'adapter_key' => $adapterKey,
+                'label' => $adapterKey,
+                'enabled' => $enabled,
+                'managed_by' => $row['managed_by'],
+                'runtime_status' => 'stub',
+                'endpoints' => $endpoints,
+                'mapping' => $mapping,
+                'has_secrets' => $mergedSecrets !== [],
+                'secret_keys' => array_values(array_filter(array_keys($mergedSecrets), 'is_string')),
+            ];
+        }
+
+        if ($issuedGatewayToken !== null) {
+            $safe['gateway_token_once'] = $issuedGatewayToken;
+        }
+
+        return $safe;
     }
 
     public function setEnabled(Tenant $tenant, string $connectorId, bool $enabled, bool $tenantSelfServe = false): array
@@ -216,8 +248,13 @@ final class TenantConnectorService
             throw new RuntimeException('Connector is managed by platform and cannot be changed by the tenant.');
         }
 
+        $adapterKey = (string) ($list[$index]['adapter_key'] ?? '');
         array_splice($list, $index, 1);
         $this->persist($tenant, $list);
+
+        if ($adapterKey === 'vtb_bank') {
+            app(VtbGatewayRegistry::class)->forget($tenant, $connectorId);
+        }
     }
 
     /**
@@ -254,10 +291,7 @@ final class TenantConnectorService
         }
 
         if ($adapterKey === 'vtb_bank') {
-            $checklist = data_get($endpoints, 'onboarding', []);
-            if (! is_array($checklist) || $checklist === []) {
-                return ['status' => 'config_incomplete', 'message' => 'Заполните чеклист онбординга ИБК.'];
-            }
+            return app(VtbBankAdapter::class)->health($tenant, $connectorId);
         }
 
         if ($runtime === 'stub') {
@@ -268,6 +302,31 @@ final class TenantConnectorService
         }
 
         return ['status' => 'config_ok', 'message' => 'Конфигурация выглядит полной.'];
+    }
+
+    /**
+     * Reveal gateway token for admin UI copy (VTB only).
+     */
+    public function revealGatewayToken(Tenant $tenant, string $connectorId): ?string
+    {
+        $secrets = $this->decryptedSecrets($tenant, $connectorId);
+
+        return filled($secrets['gateway_token'] ?? null) ? (string) $secrets['gateway_token'] : null;
+    }
+
+    /**
+     * @return array{last_seen_at: ?string}
+     */
+    public function vtbGatewayMeta(Tenant $tenant, string $connectorId): array
+    {
+        $gateway = IntegrationVtbGateway::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('connector_id', $connectorId)
+            ->first();
+
+        return [
+            'last_seen_at' => $gateway?->last_seen_at?->toIso8601String(),
+        ];
     }
 
     /**

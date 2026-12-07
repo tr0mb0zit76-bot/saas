@@ -1,0 +1,9 @@
+{
+  "crm_base_url": "https://orientum.traklo.pro",
+  "gateway_token": "vtb_PASTE_TOKEN_FROM_CRM",
+  "mock": true,
+  "poll_interval_seconds": 20,
+  "cryptopro_curl": "C:\\\\Program Files\\\\Crypto Pro\\\\CSP\\\\curl.exe",
+  "cert_thumbprint": "SHA1_THUMBPRINT_OF_UNEP_CERT",
+  "log_file": "gateway.log"
+}

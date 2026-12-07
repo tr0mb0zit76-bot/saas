@@ -1,7 +1,16 @@
 <?php
 
+use App\Http\Controllers\Integrations\VtbGatewayController;
 use App\Http\Controllers\MessengerController;
 use Illuminate\Support\Facades\Route;
+
+Route::prefix('integrations/vtb/gateway')
+    ->middleware('throttle:60,1')
+    ->group(function (): void {
+        Route::post('/poll', [VtbGatewayController::class, 'poll'])->name('integrations.vtb.gateway.poll');
+        Route::post('/complete', [VtbGatewayController::class, 'complete'])->name('integrations.vtb.gateway.complete');
+        Route::post('/ingest', [VtbGatewayController::class, 'ingest'])->name('integrations.vtb.gateway.ingest');
+    });
 
 Route::middleware(['auth:sanctum', 'throttle:api'])
     ->prefix('mobile/messenger')

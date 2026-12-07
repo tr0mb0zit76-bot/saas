@@ -25,8 +25,9 @@ class IntegrationConnectorRegistryTest extends TestCase
         $this->assertTrue($byKey['tochka']['docs_open']);
         $this->assertTrue($byKey['sber']['docs_open']);
         $this->assertTrue($byKey['alfa']['docs_open']);
-        $this->assertFalse($byKey['vtb_bank']['docs_open']);
+        $this->assertTrue($byKey['vtb_bank']['docs_open']);
         $this->assertSame('ibk_soap_gost', $byKey['vtb_bank']['auth_model']);
+        $this->assertSame('gateway_required', $byKey['vtb_bank']['runtime_status']);
         $this->assertSame('bearer_token', $byKey['t_bank']['auth_model']);
     }
 
