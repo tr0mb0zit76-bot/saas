@@ -16,6 +16,7 @@ use App\Models\SalesBookArticle;
 use App\Models\Tenant;
 use App\Services\SalesBookParentChildLinksService;
 use App\Support\TenantContext;
+use Illuminate\Support\Facades\Storage;
 
 require __DIR__.'/../vendor/autoload.php';
 $app = require __DIR__.'/../bootstrap/app.php';
@@ -153,4 +154,28 @@ TenantContext::runAs($tenant, function () use ($entries, $src, $dryRun, &$create
     }
 });
 
-echo "tenant={$tenantSlug} created={$created} updated={$updated} unchanged={$unchanged} dry_run=".($dryRun ? '1' : '0').PHP_EOL;
+$assetsCopied = 0;
+$assetsDir = rtrim($src, '/\\').DIRECTORY_SEPARATOR.'assets';
+if (is_dir($assetsDir)) {
+    foreach (scandir($assetsDir) ?: [] as $name) {
+        if ($name === '.' || $name === '..' || str_starts_with($name, '.')) {
+            continue;
+        }
+        $from = $assetsDir.DIRECTORY_SEPARATOR.$name;
+        if (! is_file($from)) {
+            continue;
+        }
+        if ($dryRun) {
+            $assetsCopied++;
+            continue;
+        }
+        $binary = file_get_contents($from);
+        if ($binary === false) {
+            continue;
+        }
+        Storage::disk('local')->put('sales-book-assets/'.$name, $binary);
+        $assetsCopied++;
+    }
+}
+
+echo "tenant={$tenantSlug} created={$created} updated={$updated} unchanged={$unchanged} assets={$assetsCopied} dry_run=".($dryRun ? '1' : '0').PHP_EOL;

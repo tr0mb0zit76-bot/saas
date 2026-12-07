@@ -10,6 +10,7 @@ declare(strict_types=1);
  */
 
 use App\Models\SalesBookArticle;
+use Illuminate\Support\Facades\Storage;
 
 require __DIR__.'/../vendor/autoload.php';
 $app = require __DIR__.'/../bootstrap/app.php';
@@ -26,8 +27,13 @@ foreach ($argv as $arg) {
 }
 
 $pagesDir = $outDir.DIRECTORY_SEPARATOR.'pages';
+$assetsDir = $outDir.DIRECTORY_SEPARATOR.'assets';
 if (! is_dir($pagesDir) && ! mkdir($pagesDir, 0777, true) && ! is_dir($pagesDir)) {
     fwrite(STDERR, "Cannot create {$pagesDir}\n");
+    exit(1);
+}
+if (! is_dir($assetsDir) && ! mkdir($assetsDir, 0777, true) && ! is_dir($assetsDir)) {
+    fwrite(STDERR, "Cannot create {$assetsDir}\n");
     exit(1);
 }
 
@@ -84,4 +90,34 @@ file_put_contents(
     json_encode($manifest, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)."\n"
 );
 
-echo 'exported='.count($manifest)." out={$outDir}\n";
+$assetNames = [];
+foreach ($manifest as $entry) {
+    $markdownPath = $outDir.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, (string) $entry['markdown_path']);
+    if (! is_readable($markdownPath)) {
+        continue;
+    }
+    $markdown = (string) file_get_contents($markdownPath);
+    if (preg_match_all('#sales-book-assets(?:%2F|/)([A-Za-z0-9._-]+)#', $markdown, $matches) > 0) {
+        foreach ($matches[1] as $name) {
+            $assetNames[$name] = true;
+        }
+    }
+    if (is_string($entry['cover_image_path'] ?? null) && str_starts_with((string) $entry['cover_image_path'], 'sales-book-')) {
+        $assetNames[basename((string) $entry['cover_image_path'])] = true;
+    }
+}
+
+$assetsCopied = 0;
+foreach (array_keys($assetNames) as $name) {
+    $storagePath = 'sales-book-assets/'.$name;
+    if (! Storage::disk('local')->exists($storagePath)) {
+        continue;
+    }
+    file_put_contents(
+        $assetsDir.DIRECTORY_SEPARATOR.$name,
+        Storage::disk('local')->get($storagePath)
+    );
+    $assetsCopied++;
+}
+
+echo 'exported='.count($manifest)." assets={$assetsCopied} out={$outDir}\n";

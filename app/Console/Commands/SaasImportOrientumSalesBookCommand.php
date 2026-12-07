@@ -8,6 +8,7 @@ use App\Models\Tenant;
 use App\Services\SalesBookParentChildLinksService;
 use App\Support\TenantContext;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Storage;
 
 class SaasImportOrientumSalesBookCommand extends Command
 {
@@ -149,8 +150,52 @@ class SaasImportOrientumSalesBookCommand extends Command
             }
         });
 
-        $this->info("tenant={$tenantSlug} created={$created} updated={$updated} unchanged={$unchanged} dry_run=".($dryRun ? '1' : '0'));
+        $assetsCopied = $this->copyBookAssets(rtrim($src, '/\\').DIRECTORY_SEPARATOR.'assets', $dryRun);
+
+        $this->info(
+            "tenant={$tenantSlug} created={$created} updated={$updated} unchanged={$unchanged}"
+            ." assets={$assetsCopied} dry_run=".($dryRun ? '1' : '0')
+        );
 
         return self::SUCCESS;
+    }
+
+    private function copyBookAssets(string $assetsDir, bool $dryRun): int
+    {
+        if (! is_dir($assetsDir)) {
+            return 0;
+        }
+
+        $copied = 0;
+        $iterator = new \DirectoryIterator($assetsDir);
+        foreach ($iterator as $file) {
+            if (! $file->isFile()) {
+                continue;
+            }
+
+            $name = $file->getFilename();
+            if ($name === '.gitkeep' || str_starts_with($name, '.')) {
+                continue;
+            }
+
+            $target = 'sales-book-assets/'.$name;
+            if ($dryRun) {
+                $copied++;
+
+                continue;
+            }
+
+            $binary = file_get_contents($file->getPathname());
+            if ($binary === false) {
+                $this->warn("Skip unreadable asset: {$name}");
+
+                continue;
+            }
+
+            Storage::disk('local')->put($target, $binary);
+            $copied++;
+        }
+
+        return $copied;
     }
 }

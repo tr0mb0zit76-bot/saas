@@ -145,12 +145,14 @@ ORIENTUM_BOOK_MARKER="database/seeders/data/orientum-aa-sales-book/.import-on-de
 if [[ -f "$ORIENTUM_BOOK_MARKER" ]]; then
   echo "==> import Orientum AA sales book cutover"
   "$PHP_BIN" artisan saas:import-orientum-sales-book --tenant=orientum
+  rm -f "$ORIENTUM_BOOK_MARKER"
 fi
 
 GUIDE_PACKS_MARKER="database/content-packs/sales_book/.reinstall-guides-on-deploy"
 if [[ -f "$GUIDE_PACKS_MARKER" ]]; then
   echo "==> reinstall user/admin guide content packs"
   "$PHP_BIN" artisan saas:reinstall-guide-packs --reset
+  rm -f "$GUIDE_PACKS_MARKER"
 fi
 
 echo "==> health"

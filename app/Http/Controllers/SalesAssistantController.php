@@ -130,8 +130,12 @@ class SalesAssistantController extends Controller
         }
 
         if ($selectedArticle !== null) {
-            $childLinksService->ensureChildLinksSynced($selectedArticle);
-            $selectedArticle->refresh();
+            try {
+                $childLinksService->ensureChildLinksSynced($selectedArticle);
+                $selectedArticle->refresh();
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
         }
 
         $directChildPages = $selectedArticle === null

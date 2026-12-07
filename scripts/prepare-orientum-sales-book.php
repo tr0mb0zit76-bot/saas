@@ -145,4 +145,28 @@ file_put_contents(
     json_encode($outManifest, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)."\n"
 );
 
-echo "prepared=".count($outManifest)." skipped_drafts={$skippedDrafts} brand_touched={$brandHits} out={$out}\n";
+$assetsCopied = 0;
+$assetsSrc = $src.'/assets';
+$assetsOut = $out.'/assets';
+if (is_dir($assetsSrc)) {
+    if (! is_dir($assetsOut) && ! mkdir($assetsOut, 0777, true) && ! is_dir($assetsOut)) {
+        fwrite(STDERR, "Cannot create {$assetsOut}\n");
+        exit(1);
+    }
+    foreach (scandir($assetsSrc) ?: [] as $name) {
+        if ($name === '.' || $name === '..' || str_starts_with($name, '.')) {
+            continue;
+        }
+        $from = $assetsSrc.'/'.$name;
+        if (! is_file($from)) {
+            continue;
+        }
+        if (! copy($from, $assetsOut.'/'.$name)) {
+            fwrite(STDERR, "Failed to copy asset {$name}\n");
+            exit(1);
+        }
+        $assetsCopied++;
+    }
+}
+
+echo "prepared=".count($outManifest)." skipped_drafts={$skippedDrafts} brand_touched={$brandHits} assets={$assetsCopied} out={$out}\n";
