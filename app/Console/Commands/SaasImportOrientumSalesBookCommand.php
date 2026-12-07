@@ -58,6 +58,14 @@ class SaasImportOrientumSalesBookCommand extends Command
                             ->orWhereJsonContains('tags', 'source:aa-cutover-probe');
                     })
                     ->delete();
+
+                // Neutralized brand titles: rename before match-by-title so reimport updates in place.
+                $titleRenames = [
+                    'CRM «Ориентум» — полное руководство пользователя' => 'CRM компании — полное руководство пользователя',
+                ];
+                foreach ($titleRenames as $from => $to) {
+                    SalesBookArticle::query()->where('title', $from)->update(['title' => $to]);
+                }
             }
 
             $idByTitle = [];
