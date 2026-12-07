@@ -1,3 +1,0 @@
-# Presence of this file makes scripts/deploy-prod.sh run:
-#   php artisan saas:import-orientum-sales-book --tenant=orientum
-# Remove after the cutover is verified to keep routine deploys fast.

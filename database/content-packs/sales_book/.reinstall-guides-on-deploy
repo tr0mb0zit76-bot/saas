@@ -1,3 +1,0 @@
-# Presence makes scripts/deploy-prod.sh run:
-#   php artisan saas:reinstall-guide-packs --reset
-# Remove after guides are verified on all tenants.
