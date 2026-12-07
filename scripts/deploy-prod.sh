@@ -144,15 +144,19 @@ fi
 ORIENTUM_BOOK_ASSETS_SRC="database/seeders/data/orientum-aa-sales-book/assets"
 if [[ -d "$ORIENTUM_BOOK_ASSETS_SRC" ]]; then
   echo "==> sync Orientum AA sales-book assets"
-  # Resolve real local-disk root the same way Laravel does (storage/app/private).
-  ORIENTUM_BOOK_ASSETS_DST="storage/app/private/sales-book-assets"
-  mkdir -p "$ORIENTUM_BOOK_ASSETS_DST"
-  cp -f "$ORIENTUM_BOOK_ASSETS_SRC"/* "$ORIENTUM_BOOK_ASSETS_DST"/ || true
-  chmod -R a+rX "$ORIENTUM_BOOK_ASSETS_DST" || true
-  # Best-effort ownership for php-fpm; never fail the release on chown.
-  chown -R www-root:www-root "$ORIENTUM_BOOK_ASSETS_DST" >/dev/null 2>&1 || true
-  chown -R www-data:www-data "$ORIENTUM_BOOK_ASSETS_DST" >/dev/null 2>&1 || true
-  echo "assets_dst=$ORIENTUM_BOOK_ASSETS_DST count=$(ls -1 \"$ORIENTUM_BOOK_ASSETS_DST\" 2>/dev/null | wc -l)"
+  for ORIENTUM_BOOK_ASSETS_DST in \
+    "storage/app/private/sales-book-assets" \
+    "storage/app/sales-book-assets"
+  do
+    mkdir -p "$ORIENTUM_BOOK_ASSETS_DST" || true
+    cp -f "$ORIENTUM_BOOK_ASSETS_SRC"/* "$ORIENTUM_BOOK_ASSETS_DST"/ || true
+    chmod -R a+rX "$ORIENTUM_BOOK_ASSETS_DST" || true
+    chown -R www-root:www-root "$ORIENTUM_BOOK_ASSETS_DST" >/dev/null 2>&1 || true
+    asset_count="$(ls -1 "$ORIENTUM_BOOK_ASSETS_DST" 2>/dev/null | wc -l | tr -d ' ')"
+    echo "assets_dst=${ORIENTUM_BOOK_ASSETS_DST} count=${asset_count}"
+  done
+  # Ensure files are visible through the same disk abstraction as HTTP upload/download.
+  "$PHP_BIN" artisan tinker --execute="foreach (glob(database_path('seeders/data/orientum-aa-sales-book/assets/*')) as \$f) { if (!is_file(\$f)) continue; Illuminate\Support\Facades\Storage::disk('local')->put('sales-book-assets/'.basename(\$f), file_get_contents(\$f)); } echo 'storage_local_count='.count(Illuminate\Support\Facades\Storage::disk('local')->files('sales-book-assets')).PHP_EOL;" || echo "WARNING: tinker asset sync failed"
 fi
 
 ORIENTUM_BOOK_MARKER="database/seeders/data/orientum-aa-sales-book/.import-on-deploy"
