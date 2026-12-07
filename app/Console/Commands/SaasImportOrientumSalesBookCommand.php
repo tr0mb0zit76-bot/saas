@@ -144,6 +144,8 @@ class SaasImportOrientumSalesBookCommand extends Command
             }
 
             if (! $dryRun) {
+                $this->mergeDuplicateCrmGuideRoots($childLinks);
+
                 foreach (SalesBookArticle::query()->whereNull('parent_id')->pluck('id') as $parentId) {
                     try {
                         $childLinks->syncParentById((int) $parentId);
@@ -163,6 +165,83 @@ class SaasImportOrientumSalesBookCommand extends Command
         );
 
         return self::SUCCESS;
+    }
+
+    /**
+     * AA cutover historically shipped both «🧮Руководство по CRM» and «Руководство по CRM»
+     * as root sections. Collapse them into one published root and keep pack guides untouched.
+     */
+    private function mergeDuplicateCrmGuideRoots(SalesBookParentChildLinksService $childLinks): void
+    {
+        $roots = SalesBookArticle::query()
+            ->whereNull('parent_id')
+            ->where(function ($query): void {
+                $query->where('title', 'Руководство по CRM')
+                    ->orWhere('title', '🧮Руководство по CRM');
+            })
+            ->orderBy('id')
+            ->get();
+
+        if ($roots->count() <= 1) {
+            $keep = $roots->first();
+            if ($keep !== null && $keep->title !== 'Руководство по CRM') {
+                $keep->forceFill(['title' => 'Руководство по CRM'])->save();
+                $this->info("Normalized CRM guide title for #{$keep->id}");
+            }
+
+            return;
+        }
+
+        $keep = $roots
+            ->sort(function (SalesBookArticle $a, SalesBookArticle $b): int {
+                $childDiff = $b->children()->count() <=> $a->children()->count();
+
+                return $childDiff !== 0 ? $childDiff : $a->id <=> $b->id;
+            })
+            ->first();
+
+        if ($keep === null) {
+            return;
+        }
+
+        foreach ($roots as $root) {
+            if ($root->id === $keep->id) {
+                continue;
+            }
+
+            $moved = 0;
+            foreach ($root->children()->get() as $child) {
+                $duplicate = SalesBookArticle::query()
+                    ->where('parent_id', $keep->id)
+                    ->where('title', $child->title)
+                    ->first();
+
+                if ($duplicate !== null) {
+                    $this->warn("Skip duplicate child «{$child->title}» (#{$child->id}) under CRM guide #{$keep->id}");
+
+                    continue;
+                }
+
+                $child->forceFill(['parent_id' => $keep->id])->save();
+                $moved++;
+            }
+
+            $root->refresh();
+            if ($root->children()->exists()) {
+                $this->warn("Left CRM guide duplicate #{$root->id}: still has children after merge");
+
+                continue;
+            }
+
+            $root->delete();
+            $this->info("Merged CRM guide #{$root->id} into #{$keep->id} (moved={$moved})");
+        }
+
+        if ($keep->title !== 'Руководство по CRM') {
+            $keep->forceFill(['title' => 'Руководство по CRM'])->save();
+        }
+
+        $childLinks->syncParentById((int) $keep->id);
     }
 
     private function copyBookAssets(string $assetsDir, bool $dryRun): int
