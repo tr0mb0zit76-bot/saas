@@ -7,9 +7,7 @@ use Illuminate\Support\Facades\Storage;
 
 class SaasSyncOrientumSalesBookAssetsCommand extends Command
 {
-    protected $signature = 'saas:sync-orientum-sales-book-assets
-        {--src= : Assets directory (default: database/seeders/data/orientum-aa-sales-book/assets)}
-        {--dry-run : Count files without writing}';
+    protected $signature = 'saas:sync-orientum-sales-book-assets {--src=} {--dry-run}';
 
     protected $description = 'Copy bundled Orientum AA sales-book image assets into local private storage';
 
