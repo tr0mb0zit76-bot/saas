@@ -146,17 +146,22 @@ if [[ -d "$ORIENTUM_BOOK_ASSETS_SRC" ]]; then
   echo "==> sync Orientum AA sales-book assets"
   # Never let listing/chown failures trip set -e.
   set +e
+  seed_count="$(ls -1 "$ORIENTUM_BOOK_ASSETS_SRC" 2>/dev/null | wc -l | tr -d ' ')"
+  echo "seed_assets=${seed_count}"
   for ORIENTUM_BOOK_ASSETS_DST in \
     "storage/app/private/sales-book-assets" \
-    "storage/app/sales-book-assets"
+    "storage/app/sales-book-assets" \
+    "public/content-packs/orientum-aa-assets"
   do
     mkdir -p "$ORIENTUM_BOOK_ASSETS_DST"
     cp -f "$ORIENTUM_BOOK_ASSETS_SRC"/* "$ORIENTUM_BOOK_ASSETS_DST"/
     chmod -R a+rX "$ORIENTUM_BOOK_ASSETS_DST"
     chown -R www-root:www-root "$ORIENTUM_BOOK_ASSETS_DST"
-    echo "assets_dst=${ORIENTUM_BOOK_ASSETS_DST}"
+    dst_count="$(ls -1 "$ORIENTUM_BOOK_ASSETS_DST" 2>/dev/null | wc -l | tr -d ' ')"
+    echo "assets_dst=${ORIENTUM_BOOK_ASSETS_DST} count=${dst_count}"
   done
   "$PHP_BIN" artisan saas:sync-orientum-sales-book-assets
+  "$PHP_BIN" artisan tinker --execute='echo "disk_root=".Storage::disk("local")->path("").PHP_EOL; echo "sample=".(Storage::disk("local")->exists("sales-book-assets/OmqkA73oTZruQ38pJKR7RMiebPPujV3bTfdDgnym.png") ? "yes" : "no").PHP_EOL; echo "files=".count(Storage::disk("local")->files("sales-book-assets")).PHP_EOL;'
   set -e
 fi
 
