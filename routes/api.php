@@ -8,6 +8,7 @@ Route::prefix('integrations/vtb/gateway')
     ->middleware('throttle:60,1')
     ->group(function (): void {
         Route::post('/poll', [VtbGatewayController::class, 'poll'])->name('integrations.vtb.gateway.poll');
+        Route::post('/credentials', [VtbGatewayController::class, 'credentials'])->name('integrations.vtb.gateway.credentials');
         Route::post('/complete', [VtbGatewayController::class, 'complete'])->name('integrations.vtb.gateway.complete');
         Route::post('/ingest', [VtbGatewayController::class, 'ingest'])->name('integrations.vtb.gateway.ingest');
     });

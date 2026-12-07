@@ -62,6 +62,45 @@ class VtbGatewayController extends Controller
         });
     }
 
+    public function credentials(Request $request): JsonResponse
+    {
+        $gateway = $this->authenticateGateway($request);
+        $tenant = $this->tenantFor($gateway->tenant_id);
+
+        return TenantContext::runAs($tenant, function () use ($gateway, $tenant): JsonResponse {
+            if (! $tenant->featureEnabled('integrations')) {
+                return response()->json(['message' => 'feature:integrations is off'], 403);
+            }
+
+            $this->gateways->touch($gateway);
+
+            try {
+                $credentials = $this->connectors->decryptedSecrets($tenant, (string) $gateway->connector_id);
+            } catch (InvalidArgumentException $e) {
+                return response()->json(['message' => $e->getMessage()], 404);
+            }
+
+            $safe = collect($this->connectors->listSafe($tenant))
+                ->first(fn (array $row): bool => $row['id'] === (string) $gateway->connector_id);
+            $endpoints = is_array($safe['endpoints'] ?? null) ? $safe['endpoints'] : [];
+            if (! filled($credentials['cust_id'] ?? null) && filled($endpoints['cust_id'] ?? null)) {
+                $credentials['cust_id'] = (string) $endpoints['cust_id'];
+            }
+
+            return response()->json([
+                'ok' => true,
+                'credentials' => [
+                    'cust_id' => (string) ($credentials['cust_id'] ?? ''),
+                    'login' => (string) ($credentials['login'] ?? $credentials['username'] ?? ''),
+                    'password' => (string) ($credentials['password'] ?? ''),
+                ],
+                'vtb' => [
+                    'soap_url' => 'https://h2h.db.vtb.ru/bss/s/bsi.dll?soap/',
+                ],
+            ]);
+        });
+    }
+
     public function complete(Request $request): JsonResponse
     {
         $gateway = $this->authenticateGateway($request);

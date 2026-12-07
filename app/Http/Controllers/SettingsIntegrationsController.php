@@ -181,22 +181,22 @@ class SettingsIntegrationsController extends Controller
             ->first(fn (array $row): bool => $row['id'] === $connector);
         abort_if($safe === null, 404);
 
+        if (($safe['adapter_key'] ?? '') === 'vtb_bank') {
+            return back()->with('flash', [
+                'type' => 'error',
+                'message' => 'Выписка ВТБ подписывается сразу на компьютере с сертификатом УНЭП, без очереди. В папке шлюза выполните: php gateway.php listen',
+            ]);
+        }
+
         try {
-            if (($safe['adapter_key'] ?? '') === 'vtb_bank') {
-                $this->vtb->enqueueStatementSync($tenant, $connector, 'manual', [
-                    'date_from' => now()->subDays(3)->toDateString(),
-                    'date_to' => now()->toDateString(),
-                ]);
-            } else {
-                RunTenantConnectorJob::dispatch($tenant->id, $connector);
-            }
+            RunTenantConnectorJob::dispatch($tenant->id, $connector);
         } catch (Throwable $e) {
             return back()->with('flash', ['type' => 'error', 'message' => $e->getMessage()]);
         }
 
         return back()->with('flash', [
             'type' => 'success',
-            'message' => 'Синхронизация поставлена в очередь. Шлюз подхватит задачу при следующем poll.',
+            'message' => 'Синхронизация поставлена в очередь.',
         ]);
     }
 

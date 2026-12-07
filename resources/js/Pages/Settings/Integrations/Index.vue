@@ -53,10 +53,11 @@
                             v-if="row.adapter_key === 'vtb_bank'"
                             type="button"
                             :class="crmBtnSecondary"
-                            class="!px-2 !py-1 text-xs"
+                            class="!px-2 !py-1 text-xs disabled:opacity-60"
+                            :disabled="syncBusy"
                             @click="runSync(row)"
                         >
-                            Синхронизировать
+                            {{ syncBusy ? 'Синхронизация…' : 'Синхронизировать' }}
                         </button>
                         <button
                             v-if="row.adapter_key === 'vtb_bank'"
@@ -76,7 +77,16 @@
                     </div>
                 </div>
             </div>
-            <p v-if="lastTestMessage" class="text-sm text-zinc-600 dark:text-zinc-300">{{ lastTestMessage }}</p>
+            <p v-if="lastTestMessage" class="text-sm text-zinc-600 dark:text-zinc-300">
+                {{ lastTestMessage }}
+                <Link
+                    v-if="syncHref"
+                    :href="syncHref"
+                    class="ml-1 font-medium text-sky-700 underline dark:text-sky-300"
+                >
+                    Открыть сверку выписки
+                </Link>
+            </p>
         </section>
 
         <section :class="`${crmPanel} space-y-2 p-3`">
@@ -179,7 +189,7 @@
 
 <script setup>
 import { Lock } from 'lucide-vue-next';
-import { router, useForm } from '@inertiajs/vue3';
+import { Link, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import CrmPageHeader from '@/Components/Crm/CrmPageHeader.vue';
 import IntegrationBrandMark from '@/Components/Settings/IntegrationBrandMark.vue';
@@ -204,6 +214,12 @@ const props = defineProps({
 
 const draft = ref(null);
 const lastTestMessage = ref('');
+const syncBusy = ref(false);
+const syncHref = ref('');
+let syncTicket = 0;
+
+const localListenUrl = 'http://127.0.0.1:17871/sync';
+const listenHint = 'Синхронизация выполняется только на компьютере с сертификатом УНЭП. В папке шлюза выполните: php gateway.php listen';
 
 const form = useForm({
     adapter_key: '',
@@ -268,16 +284,89 @@ function runTest(row) {
     });
 }
 
-function runSync(row) {
-    lastTestMessage.value = 'Ставим синхронизацию…';
-    router.post(route('settings.integrations.sync', row.id), {}, {
-        preserveScroll: true,
-        onSuccess: (page) => {
-            lastTestMessage.value = page.props.flash?.message || 'В очереди';
+function pluralLines(count) {
+    const n10 = count % 10;
+    const n100 = count % 100;
+    if (n10 === 1 && n100 !== 11) {
+        return 'строка';
+    }
+    if (n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14)) {
+        return 'строки';
+    }
+
+    return 'строк';
+}
+
+function isoDate(date) {
+    const z = (n) => String(n).padStart(2, '0');
+
+    return `${date.getFullYear()}-${z(date.getMonth() + 1)}-${z(date.getDate())}`;
+}
+
+function showLocalSync(data) {
+    const created = Number(data.lines_created) || 0;
+    const skipped = Number(data.lines_skipped) || 0;
+    syncHref.value = data.reconcile_path || '/finance?section=cashflow&cashflow_tab=reconcile';
+
+    if (!data.ok) {
+        lastTestMessage.value = data.error || 'Не удалось подписать запрос и отправить его в банк.';
+        return;
+    }
+
+    if (created > 0) {
+        const skippedNote = skipped > 0 ? ` Пропущено дублей: ${skipped}.` : '';
+        lastTestMessage.value = `Готово: в управленческий учёт добавлено ${created} ${pluralLines(created)}.${skippedNote} Строки в разделе Финансы → Управленческий учёт → сверка выписки.`;
+        router.visit(syncHref.value);
+        return;
+    }
+
+    lastTestMessage.value = data.message
+        || 'Запрос подписан и отправлен в банк. Новых строк для управленческого учёта нет.';
+}
+
+function runSync() {
+    const ticket = ++syncTicket;
+    syncBusy.value = true;
+    syncHref.value = '';
+    lastTestMessage.value = 'Подписываем запрос выписки на этом компьютере и отправляем его в ВТБ…';
+    const today = new Date();
+    const from = new Date(today);
+    from.setDate(today.getDate() - 3);
+
+    fetch(localListenUrl, {
+        method: 'POST',
+        mode: 'cors',
+        headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
         },
-        onError: () => {
-            lastTestMessage.value = 'Не удалось поставить синхронизацию';
-        },
+        body: JSON.stringify({
+            date_from: isoDate(from),
+            date_to: isoDate(today),
+        }),
+    }).then(async (response) => {
+        if (ticket !== syncTicket) {
+            return;
+        }
+        let data = {};
+        try {
+            data = await response.json();
+        } catch {
+            data = {};
+        }
+        if (!response.ok && !data.error) {
+            data = { ok: false, error: `Локальная подпись ответила ошибкой HTTP ${response.status}.` };
+        }
+        showLocalSync(data);
+    }).catch(() => {
+        if (ticket !== syncTicket) {
+            return;
+        }
+        lastTestMessage.value = listenHint;
+    }).finally(() => {
+        if (ticket === syncTicket) {
+            syncBusy.value = false;
+        }
     });
 }
 
