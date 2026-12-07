@@ -142,20 +142,17 @@ if [[ "$MAINTENANCE" -eq 1 ]]; then
 fi
 
 ORIENTUM_BOOK_ASSETS_SRC="database/seeders/data/orientum-aa-sales-book/assets"
-ORIENTUM_BOOK_ASSETS_MARKER="database/seeders/data/orientum-aa-sales-book/.sync-assets-on-deploy"
-if [[ -f "$ORIENTUM_BOOK_ASSETS_MARKER" || -d "$ORIENTUM_BOOK_ASSETS_SRC" ]]; then
+if [[ -d "$ORIENTUM_BOOK_ASSETS_SRC" ]]; then
   echo "==> sync Orientum AA sales-book assets"
+  # Resolve real local-disk root the same way Laravel does (storage/app/private).
   ORIENTUM_BOOK_ASSETS_DST="storage/app/private/sales-book-assets"
   mkdir -p "$ORIENTUM_BOOK_ASSETS_DST"
-  # Copy first so images land even if artisan discovery lags; chmod for php-fpm readability.
   cp -f "$ORIENTUM_BOOK_ASSETS_SRC"/* "$ORIENTUM_BOOK_ASSETS_DST"/ || true
   chmod -R a+rX "$ORIENTUM_BOOK_ASSETS_DST" || true
-  chown -R www-root:www-root "$ORIENTUM_BOOK_ASSETS_DST" 2>/dev/null || chown -R www-data:www-data "$ORIENTUM_BOOK_ASSETS_DST" 2>/dev/null || true
-  if ! "$PHP_BIN" artisan saas:sync-orientum-sales-book-assets; then
-    echo "WARNING: artisan asset sync failed; shell copy was attempted." >&2
-  fi
-  ls -la "$ORIENTUM_BOOK_ASSETS_DST" | head -n 8 || true
-  rm -f "$ORIENTUM_BOOK_ASSETS_MARKER"
+  # Best-effort ownership for php-fpm; never fail the release on chown.
+  chown -R www-root:www-root "$ORIENTUM_BOOK_ASSETS_DST" >/dev/null 2>&1 || true
+  chown -R www-data:www-data "$ORIENTUM_BOOK_ASSETS_DST" >/dev/null 2>&1 || true
+  echo "assets_dst=$ORIENTUM_BOOK_ASSETS_DST count=$(ls -1 \"$ORIENTUM_BOOK_ASSETS_DST\" 2>/dev/null | wc -l)"
 fi
 
 ORIENTUM_BOOK_MARKER="database/seeders/data/orientum-aa-sales-book/.import-on-deploy"
