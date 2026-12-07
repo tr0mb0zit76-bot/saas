@@ -145,7 +145,12 @@ class SaasImportOrientumSalesBookCommand extends Command
 
             if (! $dryRun) {
                 foreach (SalesBookArticle::query()->whereNull('parent_id')->pluck('id') as $parentId) {
-                    $childLinks->syncParentById((int) $parentId);
+                    try {
+                        $childLinks->syncParentById((int) $parentId);
+                    } catch (\Throwable $exception) {
+                        report($exception);
+                        $this->warn('child-links sync failed for parent #'.$parentId.': '.$exception->getMessage());
+                    }
                 }
             }
         });
