@@ -142,11 +142,16 @@ if [[ "$MAINTENANCE" -eq 1 ]]; then
 fi
 
 ORIENTUM_BOOK_ASSETS_SRC="database/seeders/data/orientum-aa-sales-book/assets"
-ORIENTUM_BOOK_ASSETS_DST="storage/app/private/sales-book-assets"
-if [[ -d "$ORIENTUM_BOOK_ASSETS_SRC" ]]; then
-  echo "==> sync Orientum AA sales-book assets"
+ORIENTUM_BOOK_ASSETS_MARKER="database/seeders/data/orientum-aa-sales-book/.sync-assets-on-deploy"
+if [[ -f "$ORIENTUM_BOOK_ASSETS_MARKER" || -d "$ORIENTUM_BOOK_ASSETS_SRC" ]]; then
+  echo "==> sync Orientum AA sales-book assets via artisan"
+  "$PHP_BIN" artisan saas:sync-orientum-sales-book-assets
+  ORIENTUM_BOOK_ASSETS_DST="storage/app/private/sales-book-assets"
   mkdir -p "$ORIENTUM_BOOK_ASSETS_DST"
-  cp -f "$ORIENTUM_BOOK_ASSETS_SRC"/* "$ORIENTUM_BOOK_ASSETS_DST"/
+  cp -f "$ORIENTUM_BOOK_ASSETS_SRC"/* "$ORIENTUM_BOOK_ASSETS_DST"/ || true
+  chmod -R a+rX "$ORIENTUM_BOOK_ASSETS_DST" || true
+  ls -la "$ORIENTUM_BOOK_ASSETS_DST" | head -n 5 || true
+  rm -f "$ORIENTUM_BOOK_ASSETS_MARKER"
 fi
 
 ORIENTUM_BOOK_MARKER="database/seeders/data/orientum-aa-sales-book/.import-on-deploy"
