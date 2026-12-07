@@ -679,6 +679,45 @@ class ContractorManagementTest extends TestCase
         $this->assertSame('customer', $queryParams['type'] ?? null);
     }
 
+    public function test_manager_with_own_scope_sees_own_company_not_owned_by_them(): void
+    {
+        $admin = $this->createAdminUser();
+        $manager = $this->createUserWithRole('manager');
+
+        $ownCompanyId = DB::table('contractors')->insertGetId([
+            'type' => 'customer',
+            'name' => 'ООО Своя Фирма Тенанта',
+            'full_name' => null,
+            'inn' => null,
+            'is_active' => true,
+            'is_own_company' => true,
+            'owner_id' => $admin->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $foreignCustomerId = DB::table('contractors')->insertGetId([
+            'type' => 'customer',
+            'name' => 'ООО Чужой Заказчик',
+            'full_name' => null,
+            'inn' => null,
+            'is_active' => true,
+            'is_own_company' => false,
+            'owner_id' => $admin->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $response = $this->actingAs($manager)->getJson(route('contractors.search', [
+            'q' => 'ООО',
+        ]));
+
+        $response->assertOk();
+        $ids = collect($response->json('contractors'))->pluck('id')->map(fn ($id): int => (int) $id)->all();
+        $this->assertContains($ownCompanyId, $ids);
+        $this->assertNotContains($foreignCustomerId, $ids);
+    }
+
     public function test_contractor_search_with_type_carrier_includes_type_both(): void
     {
         $admin = $this->createAdminUser();
@@ -1127,6 +1166,29 @@ class ContractorManagementTest extends TestCase
 
         return User::factory()->create([
             'role_id' => $adminRoleId,
+        ]);
+    }
+
+    private function createUserWithRole(string $roleName): User
+    {
+        $roleId = DB::table('roles')->where('name', $roleName)->value('id');
+
+        if ($roleId === null) {
+            $roleId = DB::table('roles')->insertGetId([
+                'name' => $roleName,
+                'display_name' => ucfirst($roleName),
+                'visibility_areas' => json_encode(['contractors', 'orders'], JSON_THROW_ON_ERROR),
+                'visibility_scopes' => json_encode([
+                    'contractors' => $roleName === 'manager' ? 'own' : 'all',
+                    'orders' => $roleName === 'manager' ? 'own' : 'all',
+                ], JSON_THROW_ON_ERROR),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        return User::factory()->create([
+            'role_id' => $roleId,
         ]);
     }
 }

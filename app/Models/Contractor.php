@@ -318,6 +318,12 @@ class Contractor extends Model
                 $outer->whereIn('id', $alwaysIncludeIds);
             }
 
+            // «Своя компания» — справочник юрлиц тенанта: видна всем с доступом к контрагентам,
+            // даже при scope «только своё» / «отдел», без привязки к owner_id.
+            if (Schema::hasColumn('contractors', 'is_own_company')) {
+                $outer->orWhere('is_own_company', true);
+            }
+
             $outer->orWhere(function ($visibility) use ($ownerUserIds, $typeFilter): void {
                 if ($typeFilter === 'customer') {
                     $visibility->where(function ($inner) use ($ownerUserIds): void {
