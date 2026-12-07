@@ -141,6 +141,18 @@ if [[ "$MAINTENANCE" -eq 1 ]]; then
   MAINTENANCE=0
 fi
 
+ORIENTUM_BOOK_MARKER="database/seeders/data/orientum-aa-sales-book/.import-on-deploy"
+if [[ -f "$ORIENTUM_BOOK_MARKER" ]]; then
+  echo "==> import Orientum AA sales book cutover"
+  "$PHP_BIN" artisan saas:import-orientum-sales-book --tenant=orientum
+fi
+
+GUIDE_PACKS_MARKER="database/content-packs/sales_book/.reinstall-guides-on-deploy"
+if [[ -f "$GUIDE_PACKS_MARKER" ]]; then
+  echo "==> reinstall user/admin guide content packs"
+  "$PHP_BIN" artisan saas:reinstall-guide-packs --reset
+fi
+
 echo "==> health"
 "$PHP_BIN" artisan --version
 curl -fsS -o /dev/null -w "HTTP %{http_code}\n" "${APP_URL:-https://traklo.pro}/up" || true

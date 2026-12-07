@@ -1,0 +1,1452 @@
+[
+    {
+        "source_id": 2,
+        "parent_title": "",
+        "title": "🧮Руководство по CRM",
+        "sort_order": 0,
+        "status": "published",
+        "tags": [
+            "руководство по CRM",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00002.md"
+    },
+    {
+        "source_id": 12,
+        "parent_title": "",
+        "title": "Регламенты работы",
+        "sort_order": 1,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00012.md"
+    },
+    {
+        "source_id": 14,
+        "parent_title": "",
+        "title": "✈️Экспресс-введении в профессию",
+        "sort_order": 3,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00014.md"
+    },
+    {
+        "source_id": 25,
+        "parent_title": "",
+        "title": "👨‍🎓Глоссарий",
+        "sort_order": 4,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00025.md"
+    },
+    {
+        "source_id": 52,
+        "parent_title": "",
+        "title": "📋 Тесты",
+        "sort_order": 5,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00052.md"
+    },
+    {
+        "source_id": 243,
+        "parent_title": "",
+        "title": "🎯 Работа с возражениями",
+        "sort_order": 6,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00243.md"
+    },
+    {
+        "source_id": 254,
+        "parent_title": "",
+        "title": "Руководство по CRM",
+        "sort_order": 8,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00254.md"
+    },
+    {
+        "source_id": 256,
+        "parent_title": "Руководство по CRM",
+        "title": "CRM «Ориентум» — полное руководство пользователя",
+        "sort_order": 0,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00256.md"
+    },
+    {
+        "source_id": 111,
+        "parent_title": "Мобильное приложение Traklo",
+        "title": "Traklo для менеджера",
+        "sort_order": 0,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00111.md"
+    },
+    {
+        "source_id": 26,
+        "parent_title": "👨‍🎓Глоссарий",
+        "title": "Базовые термины",
+        "sort_order": 0,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00026.md"
+    },
+    {
+        "source_id": 8,
+        "parent_title": "Задачи",
+        "title": "Задачи — инструкция для пользователя",
+        "sort_order": 0,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00008.md"
+    },
+    {
+        "source_id": 19,
+        "parent_title": "Лиды",
+        "title": "Лиды — инструкция для пользователя",
+        "sort_order": 0,
+        "status": "published",
+        "tags": [
+            "лиды",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00019.md"
+    },
+    {
+        "source_id": 4,
+        "parent_title": "Работа с заказами",
+        "title": "Мастер заказов — инструкция для пользователя",
+        "sort_order": 0,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00004.md"
+    },
+    {
+        "source_id": 153,
+        "parent_title": "Почитать",
+        "title": "Про выгорание",
+        "sort_order": 0,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00153.md"
+    },
+    {
+        "source_id": 3,
+        "parent_title": "🧮Руководство по CRM",
+        "title": "Работа с заказами",
+        "sort_order": 0,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00003.md"
+    },
+    {
+        "source_id": 13,
+        "parent_title": "Регламенты работы",
+        "title": "Регламент менеджера: от лида до закрытой перевозки",
+        "sort_order": 0,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00013.md"
+    },
+    {
+        "source_id": 102,
+        "parent_title": "Регламенты работы",
+        "title": "Регламент отработки нового контрагента по задаче",
+        "sort_order": 0,
+        "status": "published",
+        "tags": [
+            "задачи",
+            "лиды",
+            "контрагенты",
+            "гигиена CRM",
+            "воронка",
+            "заказы",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00102.md"
+    },
+    {
+        "source_id": 15,
+        "parent_title": "✈️Экспресс-введении в профессию",
+        "title": "🏃‍♂️Твой старт в продажах экспедирования",
+        "sort_order": 0,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00015.md"
+    },
+    {
+        "source_id": 68,
+        "parent_title": "Базовые термины",
+        "title": "🖨️\"Сканы \/ оригиналы\"",
+        "sort_order": 0,
+        "status": "published",
+        "tags": [
+            "документы",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00068.md"
+    },
+    {
+        "source_id": 16,
+        "parent_title": "🏃‍♂️Твой старт в продажах экспедирования",
+        "title": "1️⃣День 1: Знакомство",
+        "sort_order": 1,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00016.md"
+    },
+    {
+        "source_id": 34,
+        "parent_title": "☄️ Ускоряемся в продажах",
+        "title": "4️⃣День 4: Клиентская база",
+        "sort_order": 1,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00034.md"
+    },
+    {
+        "source_id": 39,
+        "parent_title": "🏔️ Профи",
+        "title": "8️⃣День 8: Вопросы и управление воронкой",
+        "sort_order": 1,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00039.md"
+    },
+    {
+        "source_id": 112,
+        "parent_title": "Мобильное приложение Traklo",
+        "title": "Traklo для контрагента",
+        "sort_order": 1,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00112.md"
+    },
+    {
+        "source_id": 76,
+        "parent_title": "🚦 Автомобильный транспорт",
+        "title": "Бортовой кузов",
+        "sort_order": 1,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00076.md"
+    },
+    {
+        "source_id": 5,
+        "parent_title": "🧮Руководство по CRM",
+        "title": "Водители — инструкция для пользователя",
+        "sort_order": 1,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00005.md"
+    },
+    {
+        "source_id": 89,
+        "parent_title": "📦 Контейнеры",
+        "title": "Классификация контейнеров по размерам",
+        "sort_order": 1,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "контейнеры",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00089.md"
+    },
+    {
+        "source_id": 67,
+        "parent_title": "Лиды",
+        "title": "Польза лидов",
+        "sort_order": 1,
+        "status": "published",
+        "tags": [
+            "лиды",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00067.md"
+    },
+    {
+        "source_id": 18,
+        "parent_title": "2️⃣День 2: Понимание",
+        "title": "Поставщики и продавцы строительной, специальной, карьерной техники.",
+        "sort_order": 1,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00018.md"
+    },
+    {
+        "source_id": 23,
+        "parent_title": "Регламенты работы",
+        "title": "Регламент по ведению диспозиции",
+        "sort_order": 1,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00023.md"
+    },
+    {
+        "source_id": 92,
+        "parent_title": "Виды контейнеров",
+        "title": "Стандартный сухой контейнер",
+        "sort_order": 1,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "контейнеры",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00092.md"
+    },
+    {
+        "source_id": 27,
+        "parent_title": "👨‍🎓Глоссарий",
+        "title": "Типы и режимы перевозок",
+        "sort_order": 1,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00027.md"
+    },
+    {
+        "source_id": 66,
+        "parent_title": "Работа с заказами",
+        "title": "Финансовые условия в мастере заказов",
+        "sort_order": 1,
+        "status": "published",
+        "tags": [
+            "оплаты",
+            "финансы",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00066.md"
+    },
+    {
+        "source_id": 44,
+        "parent_title": "🌪️ Воронка продаж",
+        "title": "⚙️ Алгоритм воронки",
+        "sort_order": 1,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00044.md"
+    },
+    {
+        "source_id": 70,
+        "parent_title": "📦Виды тары",
+        "title": "🈚 Паллеты",
+        "sort_order": 1,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00070.md"
+    },
+    {
+        "source_id": 69,
+        "parent_title": "Базовые термины",
+        "title": "📦Виды тары",
+        "sort_order": 1,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00069.md"
+    },
+    {
+        "source_id": 98,
+        "parent_title": "🚂 Виды перевозок и регламентирующие их документы",
+        "title": "🚅 Железнодорожные перевозки",
+        "sort_order": 1,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "виды перевозок",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00098.md"
+    },
+    {
+        "source_id": 75,
+        "parent_title": "🛣️ Виды транспорта",
+        "title": "🚦 Автомобильный транспорт",
+        "sort_order": 1,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00075.md"
+    },
+    {
+        "source_id": 17,
+        "parent_title": "🏃‍♂️Твой старт в продажах экспедирования",
+        "title": "2️⃣День 2: Понимание",
+        "sort_order": 2,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00017.md"
+    },
+    {
+        "source_id": 35,
+        "parent_title": "☄️ Ускоряемся в продажах",
+        "title": "5️⃣ День 5: Цена",
+        "sort_order": 2,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00035.md"
+    },
+    {
+        "source_id": 40,
+        "parent_title": "🏔️ Профи",
+        "title": "9️⃣ День 9: Возражения",
+        "sort_order": 2,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00040.md"
+    },
+    {
+        "source_id": 108,
+        "parent_title": "Задачи",
+        "title": "Как не надо вести задачи",
+        "sort_order": 2,
+        "status": "published",
+        "tags": [
+            "задачи",
+            "лиды",
+            "гигиена CRM",
+            "воронка",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00108.md"
+    },
+    {
+        "source_id": 6,
+        "parent_title": "🧮Руководство по CRM",
+        "title": "Канбан — инструкция для пользователя",
+        "sort_order": 2,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00006.md"
+    },
+    {
+        "source_id": 90,
+        "parent_title": "📦 Контейнеры",
+        "title": "Маркировки контейнеров",
+        "sort_order": 2,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00090.md"
+    },
+    {
+        "source_id": 109,
+        "parent_title": "Лиды",
+        "title": "Механизм работы лидов в CRM",
+        "sort_order": 2,
+        "status": "published",
+        "tags": [
+            "лиды",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00109.md"
+    },
+    {
+        "source_id": 62,
+        "parent_title": "Регламенты работы",
+        "title": "Регламент работы с документами",
+        "sort_order": 2,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00062.md"
+    },
+    {
+        "source_id": 93,
+        "parent_title": "Виды контейнеров",
+        "title": "Рефрижераторы",
+        "sort_order": 2,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "контейнеры",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00093.md"
+    },
+    {
+        "source_id": 29,
+        "parent_title": "👨‍🎓Глоссарий",
+        "title": "Статусы в CRM",
+        "sort_order": 2,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00029.md"
+    },
+    {
+        "source_id": 77,
+        "parent_title": "🚦 Автомобильный транспорт",
+        "title": "Тентованный кузов",
+        "sort_order": 2,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00077.md"
+    },
+    {
+        "source_id": 88,
+        "parent_title": "🛣️ Виды транспорта",
+        "title": "📦 Контейнеры",
+        "sort_order": 2,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "контейнеры",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00088.md"
+    },
+    {
+        "source_id": 45,
+        "parent_title": "🌪️ Воронка продаж",
+        "title": "🔎 Сбор информации о клиенте",
+        "sort_order": 2,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00045.md"
+    },
+    {
+        "source_id": 97,
+        "parent_title": "Базовые термины",
+        "title": "🚂 Виды перевозок и регламентирующие их документы",
+        "sort_order": 2,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "виды перевозок",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00097.md"
+    },
+    {
+        "source_id": 99,
+        "parent_title": "🚂 Виды перевозок и регламентирующие их документы",
+        "title": "🚚 Автомобильные перевозки",
+        "sort_order": 2,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "виды перевозок",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00099.md"
+    },
+    {
+        "source_id": 71,
+        "parent_title": "📦Виды тары",
+        "title": "🛍️ Биг бэги",
+        "sort_order": 2,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00071.md"
+    },
+    {
+        "source_id": 24,
+        "parent_title": "🏃‍♂️Твой старт в продажах экспедирования",
+        "title": "3️⃣День 3: Начинаем",
+        "sort_order": 3,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00024.md"
+    },
+    {
+        "source_id": 36,
+        "parent_title": "☄️ Ускоряемся в продажах",
+        "title": "6️⃣ День 6: Документация от CMR до инвойса.",
+        "sort_order": 3,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00036.md"
+    },
+    {
+        "source_id": 94,
+        "parent_title": "Виды контейнеров",
+        "title": "Open top (открытые)",
+        "sort_order": 3,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "контейнеры",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00094.md"
+    },
+    {
+        "source_id": 9,
+        "parent_title": "🧮Руководство по CRM",
+        "title": "Авто (транспортные средства) — инструкция для пользователя",
+        "sort_order": 3,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00009.md"
+    },
+    {
+        "source_id": 91,
+        "parent_title": "📦 Контейнеры",
+        "title": "Виды контейнеров",
+        "sort_order": 3,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00091.md"
+    },
+    {
+        "source_id": 28,
+        "parent_title": "👨‍🎓Глоссарий",
+        "title": "Документы",
+        "sort_order": 3,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00028.md"
+    },
+    {
+        "source_id": 64,
+        "parent_title": "Регламенты работы",
+        "title": "Регламент оформления заявки и изменения базовых условий",
+        "sort_order": 3,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00064.md"
+    },
+    {
+        "source_id": 78,
+        "parent_title": "🚦 Автомобильный транспорт",
+        "title": "Цельнометаллический кузов",
+        "sort_order": 3,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00078.md"
+    },
+    {
+        "source_id": 33,
+        "parent_title": "✈️Экспресс-введении в профессию",
+        "title": "☄️ Ускоряемся в продажах",
+        "sort_order": 3,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00033.md"
+    },
+    {
+        "source_id": 100,
+        "parent_title": "🚂 Виды перевозок и регламентирующие их документы",
+        "title": "✈️ Авиа перевозки",
+        "sort_order": 3,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "виды перевозок",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00100.md"
+    },
+    {
+        "source_id": 41,
+        "parent_title": "🏔️ Профи",
+        "title": "🏅 День 10: Стать чемпионом",
+        "sort_order": 3,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00041.md"
+    },
+    {
+        "source_id": 46,
+        "parent_title": "🌪️ Воронка продаж",
+        "title": "🔬 Анализируем клиента",
+        "sort_order": 3,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00046.md"
+    },
+    {
+        "source_id": 72,
+        "parent_title": "📦Виды тары",
+        "title": "🛒 Евро кубы",
+        "sort_order": 3,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00072.md"
+    },
+    {
+        "source_id": 37,
+        "parent_title": "☄️ Ускоряемся в продажах",
+        "title": "7️⃣ День 7: \"Трубопровод\"",
+        "sort_order": 4,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00037.md"
+    },
+    {
+        "source_id": 95,
+        "parent_title": "Виды контейнеров",
+        "title": "Flat rack (контейнер-платформа)",
+        "sort_order": 4,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "контейнеры",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00095.md"
+    },
+    {
+        "source_id": 20,
+        "parent_title": "🧮Руководство по CRM",
+        "title": "Документы",
+        "sort_order": 4,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00020.md"
+    },
+    {
+        "source_id": 79,
+        "parent_title": "🚦 Автомобильный транспорт",
+        "title": "Изотермический кузов",
+        "sort_order": 4,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00079.md"
+    },
+    {
+        "source_id": 103,
+        "parent_title": "Регламенты работы",
+        "title": "Особенности перевозок в страны ЕАЭС (Россия ↔ Казахстан, Беларусь, Киргизия, Армения) с учётом СПОТ",
+        "sort_order": 4,
+        "status": "published",
+        "tags": [
+            "ВЭД",
+            "международка",
+            "ЕврАзЭС",
+            "Казахстан",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00103.md"
+    },
+    {
+        "source_id": 30,
+        "parent_title": "👨‍🎓Глоссарий",
+        "title": "Роли и сотрудники",
+        "sort_order": 4,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00030.md"
+    },
+    {
+        "source_id": 73,
+        "parent_title": "📦Виды тары",
+        "title": "🍶 Бочки",
+        "sort_order": 4,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00073.md"
+    },
+    {
+        "source_id": 38,
+        "parent_title": "✈️Экспресс-введении в профессию",
+        "title": "🏔️ Профи",
+        "sort_order": 4,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00038.md"
+    },
+    {
+        "source_id": 48,
+        "parent_title": "🌪️ Воронка продаж",
+        "title": "🗝️ Техники закрытия",
+        "sort_order": 4,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00048.md"
+    },
+    {
+        "source_id": 101,
+        "parent_title": "🚂 Виды перевозок и регламентирующие их документы",
+        "title": "🚢 Морские перевозки",
+        "sort_order": 4,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "виды перевозок",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00101.md"
+    },
+    {
+        "source_id": 21,
+        "parent_title": "🧮Руководство по CRM",
+        "title": "Диспозиция — инструкция для пользователя",
+        "sort_order": 5,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00021.md"
+    },
+    {
+        "source_id": 80,
+        "parent_title": "🚦 Автомобильный транспорт",
+        "title": "Рефрижератор",
+        "sort_order": 5,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00080.md"
+    },
+    {
+        "source_id": 96,
+        "parent_title": "Виды контейнеров",
+        "title": "Танк контейнеры",
+        "sort_order": 5,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "контейнеры",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00096.md"
+    },
+    {
+        "source_id": 31,
+        "parent_title": "👨‍🎓Глоссарий",
+        "title": "Финансы и KPI",
+        "sort_order": 5,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00031.md"
+    },
+    {
+        "source_id": 49,
+        "parent_title": "🌪️ Воронка продаж",
+        "title": "🏆 Топ-5 возражений клиентов",
+        "sort_order": 5,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00049.md"
+    },
+    {
+        "source_id": 32,
+        "parent_title": "👨‍🎓Глоссарий",
+        "title": "CRM-специфичные",
+        "sort_order": 6,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00032.md"
+    },
+    {
+        "source_id": 42,
+        "parent_title": "🧮Руководство по CRM",
+        "title": "Зачем корректно заполнять результат задачи",
+        "sort_order": 6,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00042.md"
+    },
+    {
+        "source_id": 81,
+        "parent_title": "🚦 Автомобильный транспорт",
+        "title": "Платформы и низкорамные тралы",
+        "sort_order": 6,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00081.md"
+    },
+    {
+        "source_id": 50,
+        "parent_title": "🌪️ Воронка продаж",
+        "title": "🤕 Сложные клиенты",
+        "sort_order": 6,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00050.md"
+    },
+    {
+        "source_id": 63,
+        "parent_title": "🧮Руководство по CRM",
+        "title": "Ассистенты CRM",
+        "sort_order": 7,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00063.md"
+    },
+    {
+        "source_id": 82,
+        "parent_title": "🚦 Автомобильный транспорт",
+        "title": "Цистерны",
+        "sort_order": 7,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00082.md"
+    },
+    {
+        "source_id": 51,
+        "parent_title": "🌪️ Воронка продаж",
+        "title": "🌗 Конкурентный анализ",
+        "sort_order": 7,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00051.md"
+    },
+    {
+        "source_id": 47,
+        "parent_title": "👨‍🎓Глоссарий",
+        "title": "🚹 Активная клиентская база",
+        "sort_order": 7,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00047.md"
+    },
+    {
+        "source_id": 105,
+        "parent_title": "🧮Руководство по CRM",
+        "title": "Лиды",
+        "sort_order": 8,
+        "status": "published",
+        "tags": [
+            "лиды",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00105.md"
+    },
+    {
+        "source_id": 83,
+        "parent_title": "🚦 Автомобильный транспорт",
+        "title": "Стандартная еврофура",
+        "sort_order": 8,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00083.md"
+    },
+    {
+        "source_id": 106,
+        "parent_title": "🧮Руководство по CRM",
+        "title": "Задачи",
+        "sort_order": 9,
+        "status": "published",
+        "tags": [
+            "задачи",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00106.md"
+    },
+    {
+        "source_id": 84,
+        "parent_title": "🚦 Автомобильный транспорт",
+        "title": "Юмба или Джамбо (Jumbo)",
+        "sort_order": 9,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00084.md"
+    },
+    {
+        "source_id": 257,
+        "parent_title": "Руководство по CRM",
+        "title": "CRM: первый вход, навигация и мобильная работа",
+        "sort_order": 10,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00257.md"
+    },
+    {
+        "source_id": 85,
+        "parent_title": "🚦 Автомобильный транспорт",
+        "title": "Мега (Mega)",
+        "sort_order": 10,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00085.md"
+    },
+    {
+        "source_id": 54,
+        "parent_title": "📋 Тесты",
+        "title": "Обработка возражений и анализ",
+        "sort_order": 10,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00054.md"
+    },
+    {
+        "source_id": 86,
+        "parent_title": "🚦 Автомобильный транспорт",
+        "title": "\"Длинномер\"",
+        "sort_order": 11,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00086.md"
+    },
+    {
+        "source_id": 87,
+        "parent_title": "🚦 Автомобильный транспорт",
+        "title": "Автопоезд",
+        "sort_order": 12,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00087.md"
+    },
+    {
+        "source_id": 43,
+        "parent_title": "👨‍🎓Глоссарий",
+        "title": "🌪️ Воронка продаж",
+        "sort_order": 17,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00043.md"
+    },
+    {
+        "source_id": 114,
+        "parent_title": "👨‍🎓Глоссарий",
+        "title": "📑Транспортные документы",
+        "sort_order": 18,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00114.md"
+    },
+    {
+        "source_id": 116,
+        "parent_title": "👨‍🎓Глоссарий",
+        "title": "📚Терминология",
+        "sort_order": 19,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00116.md"
+    },
+    {
+        "source_id": 258,
+        "parent_title": "Руководство по CRM",
+        "title": "Контрагенты: карточка, проверка и условия сотрудничества",
+        "sort_order": 20,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00258.md"
+    },
+    {
+        "source_id": 143,
+        "parent_title": "👨‍🎓Глоссарий",
+        "title": "Финансовые документы",
+        "sort_order": 20,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00143.md"
+    },
+    {
+        "source_id": 125,
+        "parent_title": "📚Терминология",
+        "title": "📒Инкотермс",
+        "sort_order": 20,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00125.md"
+    },
+    {
+        "source_id": 148,
+        "parent_title": "👨‍🎓Глоссарий",
+        "title": "📑Сертификаты и декларации",
+        "sort_order": 21,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00148.md"
+    },
+    {
+        "source_id": 173,
+        "parent_title": "👨‍🎓Глоссарий",
+        "title": "🏗️Типы перевозок",
+        "sort_order": 22,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00173.md"
+    },
+    {
+        "source_id": 74,
+        "parent_title": "👨‍🎓Глоссарий",
+        "title": "🛣️ Виды транспорта",
+        "sort_order": 23,
+        "status": "published",
+        "tags": [
+            "базовые термины",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00074.md"
+    },
+    {
+        "source_id": 259,
+        "parent_title": "Руководство по CRM",
+        "title": "Мессенджер и Traklo: чаты, группы, файлы и ссылки",
+        "sort_order": 30,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00259.md"
+    },
+    {
+        "source_id": 260,
+        "parent_title": "Руководство по CRM",
+        "title": "Финансы: график оплат, сверки и управленческий учёт",
+        "sort_order": 40,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00260.md"
+    },
+    {
+        "source_id": 261,
+        "parent_title": "Руководство по CRM",
+        "title": "Собственный парк: рейсы и эффективность",
+        "sort_order": 50,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00261.md"
+    },
+    {
+        "source_id": 262,
+        "parent_title": "Руководство по CRM",
+        "title": "Помощник продавца и модули CRM",
+        "sort_order": 60,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00262.md"
+    },
+    {
+        "source_id": 263,
+        "parent_title": "Руководство по CRM",
+        "title": "Администратор CRM: пользователи, роли, процессы и настройки",
+        "sort_order": 70,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00263.md"
+    },
+    {
+        "source_id": 53,
+        "parent_title": "🌪️ Воронка продаж",
+        "title": "➗ Конверсия",
+        "sort_order": 101,
+        "status": "published",
+        "tags": [
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00053.md"
+    },
+    {
+        "source_id": 56,
+        "parent_title": "🌪️ Воронка продаж",
+        "title": "🔝 АВС анализ",
+        "sort_order": 102,
+        "status": "published",
+        "tags": [
+            "аналитика",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00056.md"
+    },
+    {
+        "source_id": 57,
+        "parent_title": "🌪️ Воронка продаж",
+        "title": "✖️ XYZ анализ",
+        "sort_order": 103,
+        "status": "published",
+        "tags": [
+            "аналитика",
+            "source:aa-cutover",
+            "brand:orientum"
+        ],
+        "markdown_path": "pages\/00057.md"
+    }
+]

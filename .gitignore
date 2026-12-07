@@ -23,6 +23,9 @@ yarn-error.log
 /.vscode
 /.zed
 
+# Local code intelligence index — never commit
+/.codegraph
+
 # Local HTTP session dumps — never commit
 cookies.txt
 cookies2.txt

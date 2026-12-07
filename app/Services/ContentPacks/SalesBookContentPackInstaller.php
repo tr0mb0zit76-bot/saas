@@ -41,7 +41,10 @@ final class SalesBookContentPackInstaller
      */
     public static function classBDefaultPacks(): array
     {
-        return [self::PACK_CRM_USER_GUIDE];
+        return [
+            self::PACK_CRM_USER_GUIDE,
+            self::PACK_ADMIN_GUIDE,
+        ];
     }
 
     public function install(Tenant $tenant, string $packSlug, bool $reset = false): int
