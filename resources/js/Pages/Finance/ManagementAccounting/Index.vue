@@ -114,77 +114,92 @@
                 Доходы минус себестоимость — валовая маржа; далее ФОТ, АУР и налоги из пула маржи.
             </p>
 
-            <!-- Compact KPI strip (Сводка-inspired): one dense row on xl, not 2×3 cards -->
-            <section :class="`${crmPanel} overflow-hidden`" aria-label="Сводка периода">
-                <div class="grid grid-cols-2 divide-x divide-y divide-zinc-200 dark:divide-zinc-700 sm:grid-cols-3 xl:grid-cols-6 xl:divide-y-0">
-                    <article class="min-w-0 px-3 py-2.5">
-                        <div class="text-[10px] font-medium uppercase leading-tight tracking-wide text-zinc-500">
-                            Доход (факт)
-                        </div>
-                        <div class="mt-1 text-right text-sm font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
-                            {{ formatMoney(analytics.totals.actual_in) }}
-                        </div>
-                    </article>
-                    <article class="min-w-0 px-3 py-2.5">
-                        <div class="text-[10px] font-medium uppercase leading-tight tracking-wide text-zinc-500">
-                            Расход (себест.)
-                        </div>
-                        <div class="mt-1 text-right text-sm font-semibold tabular-nums text-rose-700 dark:text-rose-300">
-                            {{ formatMoney(analytics.totals.actual_out_cost) }}
+            <!-- Fixed layout (no widget settings UI yet): dense Сводка-style KPI strip -->
+            <section
+                class="overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900"
+                aria-label="Сводка периода"
+            >
+                <div class="grid grid-cols-3 divide-x divide-y divide-zinc-200 dark:divide-zinc-700 lg:grid-cols-6 lg:divide-y-0">
+                    <article class="min-w-0 px-2 py-1.5">
+                        <div class="flex items-baseline justify-between gap-2">
+                            <div class="text-[9px] font-medium uppercase leading-none tracking-wide text-zinc-500">
+                                Доход
+                            </div>
+                            <div class="text-right text-xs font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
+                                {{ formatMoney(analytics.totals.actual_in) }}
+                            </div>
                         </div>
                     </article>
-                    <article class="min-w-0 px-3 py-2.5">
-                        <div class="text-[10px] font-medium uppercase leading-tight tracking-wide text-zinc-500">
-                            Расход (бюджет)
+                    <article class="min-w-0 px-2 py-1.5">
+                        <div class="flex items-baseline justify-between gap-2">
+                            <div class="text-[9px] font-medium uppercase leading-none tracking-wide text-zinc-500">
+                                Себест.
+                            </div>
+                            <div class="text-right text-xs font-semibold tabular-nums text-rose-700 dark:text-rose-300">
+                                {{ formatMoney(analytics.totals.actual_out_cost) }}
+                            </div>
                         </div>
-                        <div class="mt-1 text-right text-sm font-semibold tabular-nums text-rose-700 dark:text-rose-300">
-                            {{ formatMoney(analytics.totals.actual_out_budget) }}
+                    </article>
+                    <article class="min-w-0 px-2 py-1.5">
+                        <div class="flex items-baseline justify-between gap-2">
+                            <div class="text-[9px] font-medium uppercase leading-none tracking-wide text-zinc-500">
+                                Расход бюдж.
+                            </div>
+                            <div class="text-right text-xs font-semibold tabular-nums text-rose-700 dark:text-rose-300">
+                                {{ formatMoney(analytics.totals.actual_out_budget) }}
+                            </div>
                         </div>
                         <div
                             v-if="analytics.plan_available && analytics.totals.plan_out > 0"
-                            class="mt-0.5 text-right text-[10px] leading-tight tabular-nums"
+                            class="mt-0.5 text-right text-[9px] leading-none tabular-nums"
                             :class="(analytics.totals.budget_variance ?? 0) <= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-300'"
                         >
                             план {{ formatMoney(analytics.totals.plan_out) }}
                             · {{ formatSignedMoney(analytics.totals.budget_variance) }}
                         </div>
                     </article>
-                    <article class="min-w-0 px-3 py-2.5">
-                        <div class="text-[10px] font-medium uppercase leading-tight tracking-wide text-zinc-500">
-                            Расходы (план)
-                        </div>
-                        <div class="mt-1 text-right text-sm font-semibold tabular-nums text-sky-700 dark:text-sky-300">
-                            {{ formatMoney(analytics.totals.plan_out) }}
+                    <article class="min-w-0 px-2 py-1.5">
+                        <div class="flex items-baseline justify-between gap-2">
+                            <div class="text-[9px] font-medium uppercase leading-none tracking-wide text-zinc-500">
+                                План
+                            </div>
+                            <div class="text-right text-xs font-semibold tabular-nums text-sky-700 dark:text-sky-300">
+                                {{ formatMoney(analytics.totals.plan_out) }}
+                            </div>
                         </div>
                         <div
                             v-if="analytics.plan_available && analytics.totals.budget_execution_percent !== null"
-                            class="mt-0.5 text-right text-[10px] leading-tight text-zinc-500"
+                            class="mt-0.5 text-right text-[9px] leading-none text-zinc-500"
                         >
                             исп. {{ formatBusinessMarginPercent(analytics.totals.budget_execution_percent) }}
                         </div>
                     </article>
-                    <article class="min-w-0 px-3 py-2.5">
-                        <div class="text-[10px] font-medium uppercase leading-tight tracking-wide text-zinc-500">
-                            Чистый поток
-                        </div>
-                        <div
-                            class="mt-1 text-right text-sm font-semibold tabular-nums"
-                            :class="analytics.totals.net >= 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'"
-                        >
-                            {{ formatMoney(analytics.totals.net) }}
+                    <article class="min-w-0 px-2 py-1.5">
+                        <div class="flex items-baseline justify-between gap-2">
+                            <div class="text-[9px] font-medium uppercase leading-none tracking-wide text-zinc-500">
+                                Чистый
+                            </div>
+                            <div
+                                class="text-right text-xs font-semibold tabular-nums"
+                                :class="analytics.totals.net >= 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'"
+                            >
+                                {{ formatMoney(analytics.totals.net) }}
+                            </div>
                         </div>
                     </article>
-                    <article class="min-w-0 px-3 py-2.5">
-                        <div class="text-[10px] font-medium uppercase leading-tight tracking-wide text-zinc-500">
-                            Валовая маржа
+                    <article class="min-w-0 px-2 py-1.5">
+                        <div class="flex items-baseline justify-between gap-2">
+                            <div class="text-[9px] font-medium uppercase leading-none tracking-wide text-zinc-500">
+                                Маржа
+                            </div>
+                            <div
+                                class="text-right text-xs font-semibold tabular-nums"
+                                :class="(analytics.totals.gross_margin_percent ?? 0) >= 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'"
+                            >
+                                {{ formatBusinessMarginPercent(analytics.totals.gross_margin_percent) }}
+                            </div>
                         </div>
-                        <div
-                            class="mt-1 text-right text-sm font-semibold tabular-nums"
-                            :class="(analytics.totals.gross_margin_percent ?? 0) >= 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'"
-                        >
-                            {{ formatBusinessMarginPercent(analytics.totals.gross_margin_percent) }}
-                        </div>
-                        <div class="mt-0.5 text-right text-[10px] leading-tight text-zinc-500">
+                        <div class="mt-0.5 text-right text-[9px] leading-none text-zinc-500">
                             {{ formatMoney(analytics.totals.gross_margin) }}
                         </div>
                     </article>
