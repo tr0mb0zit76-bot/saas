@@ -88,13 +88,14 @@
                         →
                     </button>
 
-                    <div class="relative">
+                                    <div class="relative" data-widget-gear>
                         <button
                             type="button"
                             class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
                             aria-label="Настройки виджетов"
                             :aria-expanded="widgetSettingsOpen"
                             @click="widgetSettingsOpen = !widgetSettingsOpen"
+                            @keydown.escape="widgetSettingsOpen = false"
                         >
                             <Settings2 class="h-3.5 w-3.5" />
                             Виджеты
@@ -104,6 +105,8 @@
                             class="absolute right-0 z-20 mt-1 w-60 rounded-xl border border-zinc-200 bg-white p-3 shadow-lg dark:border-zinc-700 dark:bg-zinc-900"
                             role="dialog"
                             aria-label="Видимость виджетов"
+                            data-widget-gear
+                            @keydown.escape="widgetSettingsOpen = false"
                         >
                             <p class="mb-2 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">Показать на экране</p>
                             <label
@@ -287,8 +290,8 @@
                                 </thead>
                                 <tbody>
                                     <tr
-                                        v-for="(row, index) in analytics.full_picture.rows"
-                                        :key="`${row.source}-${row.category_id ?? index}`"
+                                        v-for="row in analytics.full_picture.rows"
+                                        :key="`${row.source}-${row.category_id ?? row.name}`"
                                         class="border-t border-zinc-100 dark:border-zinc-800"
                                     >
                                         <td class="px-4 py-2 text-zinc-500">{{ row.source_label }}</td>
@@ -457,7 +460,7 @@ function onDocumentClick(event) {
     }
 
     const target = event.target;
-    if (target instanceof Element && target.closest('[aria-label="Настройки виджетов"], [aria-label="Видимость виджетов"]')) {
+    if (target instanceof Element && target.closest('[data-widget-gear]')) {
         return;
     }
 
