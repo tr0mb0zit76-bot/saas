@@ -1465,13 +1465,15 @@ function onGroupChildDragStart(groupKey, key, event) {
 
 function onGroupChildDrop(groupKey, targetKey, event) {
     event?.preventDefault?.();
-    event?.stopPropagation?.();
     const drag = draggingGroupChild.value;
 
+    // Only claim the drop when this is a group-child reorder. Top-level menu
+    // drags must bubble to onSidebarTopDrop (expanded groups used to swallow them).
     if (!drag || drag.groupKey !== groupKey || !drag.key || drag.key === targetKey) {
         return;
     }
 
+    event?.stopPropagation?.();
     draggingGroupChild.value = null;
 
     const group = primaryMenuItems.value.find((item) => item.key === groupKey);
@@ -1640,13 +1642,13 @@ function onSettingsGroupDragStart(key, event) {
 
 function onSettingsGroupDrop(targetKey, event) {
     event?.preventDefault?.();
-    event?.stopPropagation?.();
     const drag = draggingSettingsKey.value;
 
     if (!drag || drag.scope !== 'groups' || !drag.key || drag.key === targetKey) {
         return;
     }
 
+    event?.stopPropagation?.();
     draggingSettingsKey.value = null;
 
     const keys = (settingsMenuItem.value?.children ?? []).map((item) => item.key);
@@ -1675,13 +1677,13 @@ function onSettingsChildDragStart(groupKey, key, event) {
 
 function onSettingsChildDrop(groupKey, targetKey, event) {
     event?.preventDefault?.();
-    event?.stopPropagation?.();
     const drag = draggingSettingsKey.value;
 
     if (!drag || drag.scope !== 'child' || drag.groupKey !== groupKey || !drag.key || drag.key === targetKey) {
         return;
     }
 
+    event?.stopPropagation?.();
     draggingSettingsKey.value = null;
 
     const group = (settingsMenuItem.value?.children ?? []).find((item) => item.key === groupKey);
@@ -2340,6 +2342,7 @@ watch(
         collapsed.value = readSidebarCollapsedFromStorage();
         applyRouteToExpandedGroups();
     },
+    { immediate: true },
 );
 
 watch(
