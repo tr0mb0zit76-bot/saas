@@ -240,9 +240,11 @@ defineOptions({
             {
                 activeKey: 'finance',
                 activeSubKey:
-                    page.props.active_submodule === 'cashflow'
-                        ? 'finance-cashflow'
-                        : null,
+                    page.props.active_submodule !== 'cashflow'
+                        ? null
+                        : page.props.cashflow_tab === 'reconcile'
+                            ? 'finance-statement-allocate'
+                            : 'finance-cashflow',
                 mainFill: page.props.active_submodule === 'cashflow',
             },
             () => page,

@@ -1117,6 +1117,7 @@ const MENU_SAAS_FEATURES = {
     'ai-analytics': 'ai_analytics',
     'finance-cashflow': 'payment_schedules',
     'finance-reconciliation': 'payment_schedules',
+    'finance-statement-allocate': 'payment_schedules',
 };
 
 function tenantHasSaasFeature(menuKey) {
@@ -1161,11 +1162,18 @@ const hasFinanceSalaryAccess = computed(() => isAdminUser.value || visibleAreas.
 const hasManagementAccess = computed(() => isAdminUser.value || Boolean(authUser.value?.belongs_to_management));
 const hasCompanyPlanningAccess = computed(() => isAdminUser.value || (hasManagementAccess.value && visibleAreas.value.includes('company_planning')));
 const hasManagementAccountingAccess = computed(() => isAdminUser.value || Boolean(authUser.value?.can_management_accounting));
-const hasPaymentReconcileAccess = computed(() => (
-    isAdminUser.value
-    || hasManagementAccountingAccess.value
-    || visibleAreas.value.includes('finance_payment_reconcile')
-));
+// Mirror FinanceIndexController: RoleAccess::canAccessPaymentReconcile && feature:payment_schedules.
+const hasPaymentReconcileAccess = computed(() => {
+    const roleOk = isAdminUser.value
+        || hasManagementAccountingAccess.value
+        || visibleAreas.value.includes('finance_payment_reconcile');
+
+    if (!roleOk) {
+        return false;
+    }
+
+    return tenantHasSaasFeature('finance-statement-allocate');
+});
 
 function canPinMenuKey(key) {
     if (!key || !MENU_ROUTES[key]) {

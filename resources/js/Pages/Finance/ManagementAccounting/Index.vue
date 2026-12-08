@@ -548,7 +548,12 @@ function switchKind(kind) {
 }
 
 function shiftPeriod(direction) {
-    const anchor = new Date(`${props.filters.period_anchor}T12:00:00`);
+    const raw = props.filters.period_anchor;
+    const anchor = raw ? new Date(`${raw}T12:00:00`) : new Date();
+    if (Number.isNaN(anchor.getTime())) {
+        return;
+    }
+
     const periodType = props.filters.period_type ?? 'month';
 
     if (periodType === 'year') {

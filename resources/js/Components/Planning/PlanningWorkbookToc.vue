@@ -7,7 +7,7 @@
         <a
             v-for="sheet in sheets"
             :key="sheet.key"
-            :href="sheet.href"
+            :href="safeHref(sheet.href)"
             :title="sheet.hint"
             class="rounded-lg px-2.5 py-1 text-xs font-medium transition"
             :class="sheetClasses(sheet)"
@@ -24,6 +24,14 @@ defineProps({
         default: () => [],
     },
 });
+
+function safeHref(href) {
+    if (typeof href !== 'string' || href === '') {
+        return '#';
+    }
+
+    return /^(\/|#|https?:\/\/)/.test(href) ? href : '#';
+}
 
 function sheetClasses(sheet) {
     if (sheet.active) {
