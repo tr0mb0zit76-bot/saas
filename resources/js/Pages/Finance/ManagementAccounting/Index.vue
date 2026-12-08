@@ -114,17 +114,55 @@
                 Доходы минус себестоимость — валовая маржа; далее ФОТ, АУР и налоги из пула маржи.
             </p>
 
-            <!-- Fixed layout (no widget settings UI yet): dense Сводка-style KPI strip -->
+            <div class="flex items-center justify-end">
+                <div class="relative">
+                    <button
+                        type="button"
+                        class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                        aria-label="Настройки виджетов"
+                        :aria-expanded="widgetSettingsOpen"
+                        @click="widgetSettingsOpen = !widgetSettingsOpen"
+                    >
+                        <Settings2 class="h-3.5 w-3.5" />
+                        Виджеты
+                    </button>
+                    <div
+                        v-if="widgetSettingsOpen"
+                        class="absolute right-0 z-20 mt-1 w-56 rounded-xl border border-zinc-200 bg-white p-3 shadow-lg dark:border-zinc-700 dark:bg-zinc-900"
+                        role="dialog"
+                        aria-label="Видимость виджетов"
+                    >
+                        <p class="mb-2 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">Показать на экране</p>
+                        <label
+                            v-for="option in widgetToggleOptions"
+                            :key="option.key"
+                            class="flex cursor-pointer items-center justify-between gap-2 py-1 text-xs text-zinc-700 dark:text-zinc-200"
+                        >
+                            <span>{{ option.label }}</span>
+                            <input
+                                v-model="widgetVisibility[option.key]"
+                                type="checkbox"
+                                class="rounded border-zinc-300 text-sky-600 focus:ring-sky-500 dark:border-zinc-600 dark:bg-zinc-950"
+                                @change="persistWidgetVisibility"
+                            >
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Income / expense matrix (not a flat 6-cell strip) -->
             <section
+                v-if="widgetVisibility.kpi"
                 class="overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900"
                 aria-label="Сводка периода"
             >
-                <div class="grid grid-cols-3 divide-x divide-y divide-zinc-200 dark:divide-zinc-700 lg:grid-cols-6 lg:divide-y-0">
+                <div class="grid grid-cols-[4.5rem_repeat(3,minmax(0,1fr))] divide-x divide-zinc-200 border-b border-zinc-200 dark:divide-zinc-700 dark:border-zinc-700">
+                    <div class="flex items-center bg-emerald-50/70 px-2 py-2 text-[10px] font-semibold uppercase tracking-wide text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200">
+                        Доходы
+                    </div>
                     <article class="min-w-0 px-2 py-1.5">
                         <div class="flex items-baseline justify-between gap-2">
-                            <div class="text-[9px] font-medium uppercase leading-none tracking-wide text-zinc-500">
-                                Доход
-                            </div>
+                            <div class="text-[9px] font-medium uppercase leading-none tracking-wide text-zinc-500">Доход</div>
                             <div class="text-right text-xs font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
                                 {{ formatMoney(analytics.totals.actual_in) }}
                             </div>
@@ -132,9 +170,37 @@
                     </article>
                     <article class="min-w-0 px-2 py-1.5">
                         <div class="flex items-baseline justify-between gap-2">
-                            <div class="text-[9px] font-medium uppercase leading-none tracking-wide text-zinc-500">
-                                Себест.
+                            <div class="text-[9px] font-medium uppercase leading-none tracking-wide text-zinc-500">Маржа</div>
+                            <div
+                                class="text-right text-xs font-semibold tabular-nums"
+                                :class="(analytics.totals.gross_margin_percent ?? 0) >= 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'"
+                            >
+                                {{ formatBusinessMarginPercent(analytics.totals.gross_margin_percent) }}
                             </div>
+                        </div>
+                        <div class="mt-0.5 text-right text-[9px] leading-none text-zinc-500">
+                            {{ formatMoney(analytics.totals.gross_margin) }}
+                        </div>
+                    </article>
+                    <article class="min-w-0 px-2 py-1.5">
+                        <div class="flex items-baseline justify-between gap-2">
+                            <div class="text-[9px] font-medium uppercase leading-none tracking-wide text-zinc-500">Чистый</div>
+                            <div
+                                class="text-right text-xs font-semibold tabular-nums"
+                                :class="analytics.totals.net >= 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'"
+                            >
+                                {{ formatMoney(analytics.totals.net) }}
+                            </div>
+                        </div>
+                    </article>
+                </div>
+                <div class="grid grid-cols-[4.5rem_repeat(3,minmax(0,1fr))] divide-x divide-zinc-200 dark:divide-zinc-700">
+                    <div class="flex items-center bg-rose-50/70 px-2 py-2 text-[10px] font-semibold uppercase tracking-wide text-rose-800 dark:bg-rose-950/30 dark:text-rose-200">
+                        Расходы
+                    </div>
+                    <article class="min-w-0 px-2 py-1.5">
+                        <div class="flex items-baseline justify-between gap-2">
+                            <div class="text-[9px] font-medium uppercase leading-none tracking-wide text-zinc-500">Себест.</div>
                             <div class="text-right text-xs font-semibold tabular-nums text-rose-700 dark:text-rose-300">
                                 {{ formatMoney(analytics.totals.actual_out_cost) }}
                             </div>
@@ -142,9 +208,7 @@
                     </article>
                     <article class="min-w-0 px-2 py-1.5">
                         <div class="flex items-baseline justify-between gap-2">
-                            <div class="text-[9px] font-medium uppercase leading-none tracking-wide text-zinc-500">
-                                Расход бюдж.
-                            </div>
+                            <div class="text-[9px] font-medium uppercase leading-none tracking-wide text-zinc-500">Расход бюдж.</div>
                             <div class="text-right text-xs font-semibold tabular-nums text-rose-700 dark:text-rose-300">
                                 {{ formatMoney(analytics.totals.actual_out_budget) }}
                             </div>
@@ -160,9 +224,7 @@
                     </article>
                     <article class="min-w-0 px-2 py-1.5">
                         <div class="flex items-baseline justify-between gap-2">
-                            <div class="text-[9px] font-medium uppercase leading-none tracking-wide text-zinc-500">
-                                План
-                            </div>
+                            <div class="text-[9px] font-medium uppercase leading-none tracking-wide text-zinc-500">План</div>
                             <div class="text-right text-xs font-semibold tabular-nums text-sky-700 dark:text-sky-300">
                                 {{ formatMoney(analytics.totals.plan_out) }}
                             </div>
@@ -174,40 +236,14 @@
                             исп. {{ formatBusinessMarginPercent(analytics.totals.budget_execution_percent) }}
                         </div>
                     </article>
-                    <article class="min-w-0 px-2 py-1.5">
-                        <div class="flex items-baseline justify-between gap-2">
-                            <div class="text-[9px] font-medium uppercase leading-none tracking-wide text-zinc-500">
-                                Чистый
-                            </div>
-                            <div
-                                class="text-right text-xs font-semibold tabular-nums"
-                                :class="analytics.totals.net >= 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'"
-                            >
-                                {{ formatMoney(analytics.totals.net) }}
-                            </div>
-                        </div>
-                    </article>
-                    <article class="min-w-0 px-2 py-1.5">
-                        <div class="flex items-baseline justify-between gap-2">
-                            <div class="text-[9px] font-medium uppercase leading-none tracking-wide text-zinc-500">
-                                Маржа
-                            </div>
-                            <div
-                                class="text-right text-xs font-semibold tabular-nums"
-                                :class="(analytics.totals.gross_margin_percent ?? 0) >= 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'"
-                            >
-                                {{ formatBusinessMarginPercent(analytics.totals.gross_margin_percent) }}
-                            </div>
-                        </div>
-                        <div class="mt-0.5 text-right text-[9px] leading-none text-zinc-500">
-                            {{ formatMoney(analytics.totals.gross_margin) }}
-                        </div>
-                    </article>
                 </div>
             </section>
 
-            <div class="grid gap-4 xl:grid-cols-2 xl:items-start">
-                <section v-if="analytics.full_picture" :class="`${crmPanel} overflow-hidden`">
+            <div
+                v-if="widgetVisibility.picture || widgetVisibility.dynamics"
+                class="grid gap-4 xl:grid-cols-2 xl:items-start"
+            >
+                <section v-if="widgetVisibility.picture && analytics.full_picture" :class="`${crmPanel} overflow-hidden`">
                     <div class="flex items-start justify-between gap-3 border-b border-zinc-200 px-3 py-2.5 dark:border-zinc-700">
                         <div>
                             <h2 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Картина периода</h2>
@@ -263,17 +299,19 @@
                 </section>
 
                 <ManagementAccountingLedgerReport
+                    v-if="widgetVisibility.dynamics"
                     :pivot="filteredPivot"
                     section="dynamics"
                 />
             </div>
 
             <ManagementAccountingLedgerReport
+                v-if="widgetVisibility.structure"
                 :pivot="filteredPivot"
                 section="structure"
             />
 
-            <div id="sheet-plan-fact" class="scroll-mt-4 space-y-2">
+            <div v-if="widgetVisibility.planFact" id="sheet-plan-fact" class="scroll-mt-4 space-y-2">
                 <ManagementAccountingVarianceTable
                     v-if="analytics.plan_available"
                     :variance-rows="filteredVarianceRows"
@@ -307,9 +345,9 @@
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
-import { ArrowLeft } from 'lucide-vue-next';
+import { ArrowLeft, Settings2 } from 'lucide-vue-next';
 import ManagementAccountingCategoryTree from '@/Components/Finance/ManagementAccountingCategoryTree.vue';
 import ManagementAccountingLedgerReport from '@/Components/Finance/ManagementAccountingLedgerReport.vue';
 import ManagementAccountingManualEntryModal from '@/Components/Finance/ManagementAccountingManualEntryModal.vue';
@@ -333,6 +371,16 @@ defineOptions({
         h(CrmLayout, { activeKey: 'finance', activeSubKey: 'finance-management-accounting' }, () => page),
 });
 
+const WIDGET_STORAGE_KEY = 'traklo.uu.widgetVisibility.v1';
+
+const defaultWidgetVisibility = () => ({
+    kpi: true,
+    picture: true,
+    dynamics: true,
+    structure: true,
+    planFact: true,
+});
+
 const props = defineProps({
     filters: { type: Object, default: () => ({ tab: 'ledger', period_type: 'month', period_anchor: '', kind: 'all' }) },
     categories: { type: Array, default: () => [] },
@@ -351,6 +399,69 @@ const tabs = [
     { key: 'categories', label: 'Статьи учёта' },
     { key: 'cash', label: 'Касса' },
 ];
+
+const widgetToggleOptions = [
+    { key: 'kpi', label: 'Сводка (матрица)' },
+    { key: 'picture', label: 'Картина периода' },
+    { key: 'dynamics', label: 'Динамика' },
+    { key: 'structure', label: 'Структура' },
+    { key: 'planFact', label: 'План / факт' },
+];
+
+const widgetSettingsOpen = ref(false);
+const widgetVisibility = reactive(defaultWidgetVisibility());
+
+function loadWidgetVisibility() {
+    try {
+        const raw = window.localStorage.getItem(WIDGET_STORAGE_KEY);
+        if (!raw) {
+            return;
+        }
+
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') {
+            return;
+        }
+
+        for (const option of widgetToggleOptions) {
+            if (typeof parsed[option.key] === 'boolean') {
+                widgetVisibility[option.key] = parsed[option.key];
+            }
+        }
+    } catch {
+        // ignore corrupt localStorage
+    }
+}
+
+function persistWidgetVisibility() {
+    try {
+        window.localStorage.setItem(WIDGET_STORAGE_KEY, JSON.stringify({ ...widgetVisibility }));
+    } catch {
+        // ignore quota / private mode
+    }
+}
+
+function onDocumentClick(event) {
+    if (!widgetSettingsOpen.value) {
+        return;
+    }
+
+    const target = event.target;
+    if (target instanceof Element && target.closest('[aria-label="Настройки виджетов"], [aria-label="Видимость виджетов"]')) {
+        return;
+    }
+
+    widgetSettingsOpen.value = false;
+}
+
+onMounted(() => {
+    loadWidgetVisibility();
+    document.addEventListener('click', onDocumentClick);
+});
+
+onUnmounted(() => {
+    document.removeEventListener('click', onDocumentClick);
+});
 
 const activeTab = computed(() => props.filters.tab ?? 'ledger');
 const kindFilter = computed(() => props.filters.kind || 'all');

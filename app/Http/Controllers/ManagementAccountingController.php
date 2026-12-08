@@ -68,6 +68,7 @@ class ManagementAccountingController extends Controller
                     && (TenantContext::get()?->featureEnabled('budgeting') ?? false),
                 canManagementAccounting: true,
                 activeKey: $activeWorkbookKey,
+                hostScope: PlanningWorkbook::HOST_UA,
             ),
             'category_tree' => $this->categoryTreeService->treeForUi(),
             'categories' => ManagementExpenseCategory::query()

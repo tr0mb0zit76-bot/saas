@@ -99,7 +99,14 @@ class WorkbookPlanningControlTest extends SaasTestCase
                 ->has('analytics.plan_source')
                 ->has('analytics.soft_map_ready')
                 ->where('filters.tab', 'cash')
-                ->where('thin_cash.disclaimer', fn ($text): bool => is_string($text) && str_contains($text, 'Не полный ДДС')));
+                ->where('thin_cash.disclaimer', fn ($text): bool => is_string($text) && str_contains($text, 'Не полный ДДС'))
+                ->where('workbook', function ($workbook): bool {
+                    $keys = collect($workbook)->pluck('key')->all();
+
+                    return in_array('cash', $keys, true)
+                        && ! in_array('drivers', $keys, true)
+                        && ! in_array('opex', $keys, true);
+                }));
     }
 
     public function test_second_tenant_gets_own_expense_tree_in_pivot_report(): void

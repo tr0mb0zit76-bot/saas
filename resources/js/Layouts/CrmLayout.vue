@@ -1161,6 +1161,11 @@ const hasFinanceSalaryAccess = computed(() => isAdminUser.value || visibleAreas.
 const hasManagementAccess = computed(() => isAdminUser.value || Boolean(authUser.value?.belongs_to_management));
 const hasCompanyPlanningAccess = computed(() => isAdminUser.value || (hasManagementAccess.value && visibleAreas.value.includes('company_planning')));
 const hasManagementAccountingAccess = computed(() => isAdminUser.value || Boolean(authUser.value?.can_management_accounting));
+const hasPaymentReconcileAccess = computed(() => (
+    isAdminUser.value
+    || hasManagementAccountingAccess.value
+    || visibleAreas.value.includes('finance_payment_reconcile')
+));
 
 function canPinMenuKey(key) {
     if (!key || !MENU_ROUTES[key]) {
@@ -1625,6 +1630,7 @@ const MENU_ROUTES = {
     mail: '/mail',
     finance: '/finance',
     'finance-cashflow': '/finance?section=cashflow',
+    'finance-statement-allocate': '/finance?section=cashflow&cashflow_tab=reconcile',
     'finance-working-capital': '/finance/working-capital',
     'finance-balance': '/finance/balance',
     'finance-reconciliation': '/finance/reconciliation',
@@ -2030,6 +2036,10 @@ const menuItems = computed(() => {
                         children.push({ key: 'finance-balance', label: 'Баланс' });
                     }
                     children.push({ key: 'finance-reconciliation', label: 'Акты сверок' });
+                }
+
+                if (hasPaymentReconcileAccess.value) {
+                    children.push({ key: 'finance-statement-allocate', label: 'Разнос выписки' });
                 }
 
                 if (hasFinanceSalaryAccess.value) {

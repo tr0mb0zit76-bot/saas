@@ -420,6 +420,18 @@ const submoduleTiles = computed(() => {
         });
     }
 
+    if (props.can_access_payment_reconcile) {
+        tiles.push({
+            key: 'statement-allocate',
+            title: 'Разнос выписки',
+            description: 'Загрузка банковской выписки и разнесение операций по графику и статьям УУ',
+            icon: 'Wallet',
+            accent: 'violet',
+            group: 'Платежи',
+            href: '/finance?section=cashflow&cashflow_tab=reconcile',
+        });
+    }
+
     if (props.can_access_salary_module) {
         tiles.push({
             key: 'salary',

@@ -37,6 +37,7 @@ final class SidebarMenuCatalog
             'mail' => '/mail',
             'finance' => '/finance',
             'finance-cashflow' => '/finance?section=cashflow',
+            'finance-statement-allocate' => '/finance?section=cashflow&cashflow_tab=reconcile',
             'finance-working-capital' => '/finance/working-capital',
             'finance-balance' => '/finance/balance',
             'finance-reconciliation' => '/finance/reconciliation',
@@ -100,6 +101,7 @@ final class SidebarMenuCatalog
             'mail' => 'Почта',
             'finance' => 'Финансы',
             'finance-cashflow' => 'График оплат',
+            'finance-statement-allocate' => 'Разнос выписки',
             'finance-working-capital' => 'Оборотный капитал',
             'finance-balance' => 'Баланс',
             'finance-reconciliation' => 'Акты сверок',
@@ -210,6 +212,7 @@ final class SidebarMenuCatalog
             'mail' => isset($areaSet['mail']),
             'finance' => self::hasAnyFinanceRoute($areas, $user),
             'finance-cashflow', 'finance-reconciliation' => isset($areaSet['documents']) || isset($areaSet['payment_schedules']),
+            'finance-statement-allocate' => RoleAccess::canAccessPaymentReconcile($user),
             'finance-working-capital' => (isset($areaSet['documents']) || isset($areaSet['payment_schedules']) || isset($areaSet['finance_salary']))
                 && $user->canManagementAccounting(),
             'finance-balance' => $user->canManagementAccounting(),
@@ -269,6 +272,7 @@ final class SidebarMenuCatalog
     private static function hasAnyFinanceRoute(array $areas, User $user): bool
     {
         return self::isKeyAccessibleForAreas('finance-cashflow', $areas, $user)
+            || self::isKeyAccessibleForAreas('finance-statement-allocate', $areas, $user)
             || self::isKeyAccessibleForAreas('finance-working-capital', $areas, $user)
             || self::isKeyAccessibleForAreas('finance-balance', $areas, $user)
             || self::isKeyAccessibleForAreas('finance-reconciliation', $areas, $user)
