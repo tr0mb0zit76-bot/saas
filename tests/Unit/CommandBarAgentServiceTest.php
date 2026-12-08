@@ -62,4 +62,52 @@ class CommandBarAgentServiceTest extends TestCase
         $this->assertSame('local_only', $result['channel']);
         $this->assertSame(0, $result['tool_rounds']);
     }
+
+    public function test_maps_invalid_deepseek_key_to_explicit_reply(): void
+    {
+        $user = new User(['id' => 1, 'name' => 'Test']);
+
+        $chat = new class implements ChatCompletionClient, ToolAwareChatCompletionClient
+        {
+            public function isAvailable(): bool
+            {
+                return true;
+            }
+
+            public function chat(array $messages, array $parameters = []): string
+            {
+                return '';
+            }
+
+            public function chatWithTools(array $messages, array $tools, array $parameters = []): array
+            {
+                throw new \RuntimeException(
+                    'HTTP request returned status code 401: {"error":{"message":"Authentication Fails, Your api key: ****882e is invalid"}}'
+                );
+            }
+        };
+
+        $registry = $this->createStub(AgentToolRegistry::class);
+        $registry->method('openAiToolsFor')->willReturn([]);
+
+        $service = new CommandBarAgentService(
+            new AiRequestGate($chat),
+            $registry,
+            $chat,
+            $this->createStub(AiToolAuditLogger::class),
+            new AiInteractionRecorder(new ExternalLlmPayloadSanitizer),
+            new AiConversationOutcomeClassifier,
+            new ExternalLlmPayloadSanitizer,
+            new SalesBookKnowledgeQuestionDetector,
+            new SalesBookTurnAnalyzer,
+            new SalesBookArticleFeedbackRecorder,
+            app(CommandBarAttachmentService::class),
+        );
+
+        $result = $service->chat($user, 'Найди заказ 100');
+
+        $this->assertStringContainsString('недействителен', $result['reply']);
+        $this->assertStringContainsString('DEEPSEEK_API_KEY', $result['reply']);
+        $this->assertSame('external_large', $result['channel']);
+    }
 }

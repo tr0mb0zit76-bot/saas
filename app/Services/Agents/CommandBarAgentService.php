@@ -332,7 +332,7 @@ class CommandBarAgentService
             return $this->finishTurn(
                 $user,
                 $analyticsUserPrompt,
-                'Сейчас не удалось получить ответ ассистента. Повторите запрос через минуту.',
+                $this->failureReply($throwable),
                 AiChannel::ExternalLarge,
                 $toolRounds,
                 $toolsUsed,
@@ -350,6 +350,21 @@ class CommandBarAgentService
                 $attachmentAssessment,
             );
         }
+    }
+
+    private function failureReply(Throwable $throwable): string
+    {
+        $message = mb_strtolower($throwable->getMessage());
+
+        if (
+            str_contains($message, '401')
+            || str_contains($message, 'authentication fails')
+            || (str_contains($message, 'api key') && str_contains($message, 'invalid'))
+        ) {
+            return 'ИИ-ассистент недоступен: ключ DeepSeek недействителен. Обновите DEEPSEEK_API_KEY на сервере и сбросьте config cache.';
+        }
+
+        return 'Сейчас не удалось получить ответ ассистента. Повторите запрос через минуту.';
     }
 
     /**
