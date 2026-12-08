@@ -1137,8 +1137,10 @@ function opexArticleKey(article) {
 
 function isOpexArticleOpen(article) {
     const key = opexArticleKey(article);
-    if (Object.prototype.hasOwnProperty.call(opexArticleOpen, key)) {
-        return Boolean(opexArticleOpen[key]);
+    // Read through the proxy so Vue tracks the key — hasOwnProperty bypasses reactivity.
+    const stored = opexArticleOpen[key];
+    if (stored !== undefined) {
+        return Boolean(stored);
     }
 
     return !article.management_expense_category_id;
