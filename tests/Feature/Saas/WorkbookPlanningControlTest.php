@@ -111,7 +111,6 @@ class WorkbookPlanningControlTest extends SaasTestCase
                         && ! in_array('drivers', $keys, true)
                         && ! in_array('opex', $keys, true);
                 })
-                ->missing('budgeting_url')
                 ->missing('recent_manual_entries')
                 ->missing('can_manage_manual_entries'));
 

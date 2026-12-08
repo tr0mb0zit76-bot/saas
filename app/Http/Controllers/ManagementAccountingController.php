@@ -90,6 +90,10 @@ class ManagementAccountingController extends Controller
                     'source' => self::categorySource($category),
                 ]),
             'analytics' => $this->analyticsService->build($periodType, $periodAnchor),
+            'budgeting_url' => RoleAccess::canAccessBudgeting($request->user())
+                && (TenantContext::get()?->featureEnabled('budgeting') ?? false)
+                ? route('budgeting.index')
+                : null,
         ]);
     }
 
