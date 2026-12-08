@@ -20,8 +20,14 @@ git fetch "$BUNDLE" "${BRANCH}:refs/remotes/origin/${BRANCH}"
 git checkout -f -B "$BRANCH" "origin/${BRANCH}"
 
 # Keep production secrets and writable storage.
+# Apache/ISPmanager runs PHP as www-root — .env must be group-readable by www-root
+# (640 + owner-only group → MissingAppKey / sqlite fallback → tenant 503).
 cp -a /home/admtr4kl0/traklo.env.bak .env
+chgrp www-root .env 2>/dev/null || true
 chmod 640 .env || true
+if ! sudo -u www-root test -r .env 2>/dev/null; then
+  echo "WARNING: www-root cannot read .env after restore — fix ownership before serving traffic." >&2
+fi
 
 # Ensure deploy script is executable.
 chmod +x scripts/deploy-prod.sh 2>/dev/null || true

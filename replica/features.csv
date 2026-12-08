@@ -1,0 +1,13 @@
+feature,area,priority,original,clone,notes
+summary balances strip,cash,must,yes,partial,Traklo thin cash exists; promote to summary-first
+period in/out KPI cards,cash,must,yes,yes,ManagementAccounting analytics.totals
+week period grain,period,should,yes,no,add beside month/quarter/year
+prior-period compare,period,should,yes,no,deltas on KPI cards
+cost structure widget,categories,must,yes,partial,pivot exists; need compact summary widget
+counterparty drill filter,drill,should,yes,no,after allocate/link
+click KPI to lines,drill,must,yes,partial,wire cards to ledger/reconcile
+import freshness badge,refresh,should,yes,no,show last statement import as_of
+custom widget layout,widgets,could,yes,no,after fixed MVP
+multi-bank aggregator,cash,could,yes,skip,out of scope vs multi-instrument
+summary export excel,export,could,yes,no,later
+live IBK as summary source,sync,skip,yes,skip,canon is xlsx/1C per ADR

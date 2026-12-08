@@ -107,6 +107,21 @@ echo "==> migrate"
 echo "==> storage link"
 "$PHP_BIN" artisan storage:link --force 2>/dev/null || "$PHP_BIN" artisan storage:link || true
 
+echo "==> ensure .env readable by Apache PHP (www-root)"
+# ISPmanager Apache runs the site as www-root. Owner-only .env (admtr4kl0:admtr4kl0 640)
+# makes Laravel miss APP_KEY/DB_* → SQLite default → 503 on every tenant host.
+if [[ -f .env ]]; then
+  chgrp www-root .env 2>/dev/null || true
+  chmod 640 .env || true
+  if command -v setfacl >/dev/null 2>&1; then
+    setfacl -m u:www-data:r .env 2>/dev/null || true
+  fi
+  if ! sudo -u www-root test -r .env 2>/dev/null; then
+    echo "FATAL: www-root cannot read .env — refusing to cache config / serve." >&2
+    exit 1
+  fi
+fi
+
 echo "==> caches"
 if [[ -f "$CONFIG_CACHE" ]]; then
   cp -a "$CONFIG_CACHE" "$CONFIG_BACKUP"
@@ -122,6 +137,11 @@ if ! verify_cached_config; then
     exit 1
   fi
   verify_cached_config
+fi
+# Cached config must stay readable by the web user (same class of failure as .env).
+if [[ -f "$CONFIG_CACHE" ]]; then
+  chgrp www-root "$CONFIG_CACHE" 2>/dev/null || true
+  chmod 664 "$CONFIG_CACHE" || true
 fi
 "$PHP_BIN" artisan route:cache
 "$PHP_BIN" artisan view:cache
