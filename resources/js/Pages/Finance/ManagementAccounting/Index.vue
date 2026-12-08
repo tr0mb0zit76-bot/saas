@@ -202,7 +202,10 @@
                             </div>
                         </article>
                     </div>
-                    <div class="grid grid-cols-[4.75rem_repeat(3,minmax(0,1fr))] divide-x divide-zinc-200 dark:divide-zinc-700">
+                    <div
+                        class="grid grid-cols-[4.75rem_repeat(3,minmax(0,1fr))] divide-x divide-zinc-200 dark:divide-zinc-700"
+                        :class="analytics.full_picture ? 'border-b border-zinc-200 dark:border-zinc-700' : ''"
+                    >
                         <div class="flex items-center bg-rose-50/70 px-3 py-2.5 text-[10px] font-semibold uppercase tracking-wide text-rose-800 dark:bg-rose-950/30 dark:text-rose-200">
                             Расходы
                         </div>
@@ -245,19 +248,8 @@
                             </div>
                         </article>
                     </div>
-                </section>
 
-                <div
-                    v-if="widgetVisibility.picture || widgetVisibility.dynamics"
-                    class="grid gap-5 xl:grid-cols-2 xl:items-start"
-                >
-                    <section v-if="widgetVisibility.picture && analytics.full_picture" :class="`${crmPanel} overflow-hidden`">
-                        <div class="border-b border-zinc-200 px-4 py-3 dark:border-zinc-700">
-                            <h2 :class="crmSectionTitle">Картина периода</h2>
-                            <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                                Операционный и управленческий контуры без дублей.
-                            </p>
-                        </div>
+                    <template v-if="analytics.full_picture">
                         <div class="grid grid-cols-3 divide-x divide-zinc-200 border-b border-zinc-200 dark:divide-zinc-700 dark:border-zinc-700">
                             <article class="min-w-0 px-4 py-3">
                                 <div class="text-[10px] uppercase tracking-wide text-sky-700 dark:text-sky-300">Операц.</div>
@@ -278,7 +270,7 @@
                                 <div class="mt-1 text-sm font-semibold tabular-nums">{{ formatMoney(analytics.full_picture.combined.net) }}</div>
                             </article>
                         </div>
-                        <div v-if="analytics.full_picture.rows?.length" class="max-h-64 overflow-auto">
+                        <div v-if="analytics.full_picture.rows?.length" class="max-h-56 overflow-auto">
                             <table class="min-w-full text-xs">
                                 <thead class="sticky top-0 bg-zinc-50 text-left text-[10px] uppercase tracking-wide text-zinc-500 dark:bg-zinc-900/90">
                                     <tr>
@@ -302,14 +294,14 @@
                                 </tbody>
                             </table>
                         </div>
-                    </section>
+                    </template>
+                </section>
 
-                    <ManagementAccountingLedgerReport
-                        v-if="widgetVisibility.dynamics"
-                        :pivot="filteredPivot"
-                        section="dynamics"
-                    />
-                </div>
+                <ManagementAccountingLedgerReport
+                    v-if="widgetVisibility.dynamics"
+                    :pivot="filteredPivot"
+                    section="dynamics"
+                />
 
                 <ManagementAccountingLedgerReport
                     v-if="widgetVisibility.structure"
@@ -388,7 +380,6 @@ const WIDGET_STORAGE_KEY = 'traklo.uu.widgetVisibility.v1';
 
 const defaultWidgetVisibility = () => ({
     kpi: true,
-    picture: true,
     dynamics: true,
     structure: true,
     planFact: true,
@@ -405,7 +396,6 @@ const props = defineProps({
 
 const widgetToggleOptions = [
     { key: 'kpi', label: 'Сводка периода' },
-    { key: 'picture', label: 'Картина периода' },
     { key: 'dynamics', label: 'Динамика' },
     { key: 'structure', label: 'Структура по статьям' },
     { key: 'planFact', label: 'План / факт' },
