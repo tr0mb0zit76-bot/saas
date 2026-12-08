@@ -97,20 +97,6 @@ class PlanningWorkbook
                     'hint' => 'План | факт | Δ',
                 ],
             ]);
-
-            // Thin cash lives under График оплат — explicit hop, not a fake УУ tab.
-            $sheets[] = [
-                'key' => 'cash_external',
-                'label' => 'Наличные / карта',
-                'host' => 'cashflow',
-                'href' => route('finance.index', [
-                    'section' => 'cashflow',
-                    'cashflow_tab' => 'instruments',
-                ]),
-                'anchor' => null,
-                'hint' => 'Тонкая касса в графике оплат',
-                'external' => true,
-            ];
         }
 
         // Explicit cross-module hop from Budgeting → УУ plan/fact (not a fake local tab).

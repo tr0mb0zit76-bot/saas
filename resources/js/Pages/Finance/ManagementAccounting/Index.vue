@@ -11,24 +11,8 @@
                 </Link>
                 <h1 :class="crmPageTitle">Управленческий учёт</h1>
                 <p :class="crmPageLead">
-                    Операционный контур: безнал из выписки, ручные строки, план/факт, тонкая касса. Не путать с планом маржи в «Бюджетировании».
+                    Факт по статьям и план/факт за период. Разнос выписки и наличные/карта — во вкладках «График оплат».
                 </p>
-            </div>
-            <div class="flex flex-wrap items-center gap-3">
-                <Link
-                    v-if="budgeting_url"
-                    :href="budgeting_url"
-                    class="text-sm font-medium text-sky-700 hover:underline dark:text-sky-300"
-                >
-                    Бюджетирование →
-                </Link>
-                <ManagementAccountingManualEntryModal
-                    v-if="can_manage_manual_entries"
-                    :bank-accounts="bank_accounts"
-                    :categories="categories"
-                    :recent-entries="recent_manual_entries"
-                    :can-manage="can_manage_manual_entries"
-                />
             </div>
         </div>
 
@@ -340,7 +324,6 @@ import { Link, router } from '@inertiajs/vue3';
 import { ArrowLeft, Settings2 } from 'lucide-vue-next';
 import ManagementAccountingCategoryTree from '@/Components/Finance/ManagementAccountingCategoryTree.vue';
 import ManagementAccountingLedgerReport from '@/Components/Finance/ManagementAccountingLedgerReport.vue';
-import ManagementAccountingManualEntryModal from '@/Components/Finance/ManagementAccountingManualEntryModal.vue';
 import ManagementAccountingVarianceTable from '@/Components/Finance/ManagementAccountingVarianceTable.vue';
 import PlanningWorkbookToc from '@/Components/Planning/PlanningWorkbookToc.vue';
 import CrmLayout from '@/Layouts/CrmLayout.vue';
@@ -374,12 +357,8 @@ const props = defineProps({
     filters: { type: Object, default: () => ({ tab: 'ledger', period_type: 'month', period_anchor: '', kind: 'all' }) },
     categories: { type: Array, default: () => [] },
     category_tree: { type: Array, default: () => [] },
-    bank_accounts: { type: Array, default: () => [] },
-    recent_manual_entries: { type: Array, default: () => [] },
-    can_manage_manual_entries: { type: Boolean, default: false },
     analytics: { type: Object, required: true },
     workbook: { type: Array, default: () => [] },
-    budgeting_url: { type: String, default: null },
 });
 
 const tabs = [

@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\ManagementBankAccount;
+use App\Models\ManagementExpenseCategory;
 use App\Models\ManagementStatementImport;
+use App\Models\User;
 use App\Services\Finance\CashFlowControlDashboardService;
 use App\Services\Finance\FinanceOverviewService;
 use App\Services\ManagementAccounting\ManagementBankAccountSyncService;
@@ -112,16 +114,17 @@ class FinanceIndexController extends Controller
         }
 
         if ($activeSubmodule === 'cashflow' && $cashflowTab === 'instruments') {
-            $payload = [...$payload, ...$this->instrumentsProps()];
+            $payload = [...$payload, ...$this->instrumentsProps($user)];
         }
 
         return Inertia::render('Finance/Index', $payload);
     }
 
     /**
+     * @param  User|null  $user
      * @return array<string, mixed>
      */
-    private function instrumentsProps(): array
+    private function instrumentsProps(?User $user): array
     {
         ManagementBankAccount::ensureManualInstruments();
 
@@ -140,9 +143,24 @@ class FinanceIndexController extends Controller
                 'opening_balance_source' => $account->opening_balance_source,
             ]);
 
+        $categories = ManagementExpenseCategory::query()
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->get(['id', 'parent_id', 'code', 'name', 'kind', 'flow'])
+            ->map(static fn (ManagementExpenseCategory $category): array => [
+                'id' => $category->id,
+                'parent_id' => $category->parent_id,
+                'code' => $category->code,
+                'name' => $category->name,
+                'kind' => $category->kind,
+                'flow' => $category->flow ?? 'out',
+            ]);
+
         return [
             'thin_cash' => app(ThinCashBalanceService::class)->build(),
             'bank_accounts' => $bankAccounts,
+            'manual_entry_categories' => $categories,
+            'can_manage_manual_entries' => RoleAccess::canAccessPaymentReconcile($user),
         ];
     }
 

@@ -107,10 +107,13 @@ class WorkbookPlanningControlTest extends SaasTestCase
                     $keys = collect($workbook)->pluck('key')->all();
 
                     return in_array('plan_fact', $keys, true)
-                        && in_array('cash_external', $keys, true)
+                        && ! in_array('cash_external', $keys, true)
                         && ! in_array('drivers', $keys, true)
                         && ! in_array('opex', $keys, true);
-                }));
+                })
+                ->missing('budgeting_url')
+                ->missing('recent_manual_entries')
+                ->missing('can_manage_manual_entries'));
 
         $this->get(route('finance.index', [
             'section' => 'cashflow',
@@ -121,6 +124,8 @@ class WorkbookPlanningControlTest extends SaasTestCase
                 ->component('Finance/Index')
                 ->where('cashflow_tab', 'instruments')
                 ->has('thin_cash')
+                ->has('manual_entry_categories')
+                ->has('can_manage_manual_entries')
                 ->where('thin_cash.disclaimer', fn ($text): bool => is_string($text) && str_contains($text, 'Не полный ДДС')));
     }
 

@@ -6,7 +6,7 @@
             :class="crmBtnPrimary"
             @click="openModal"
         >
-            Наличные / карта
+            Ручная операция
         </button>
 
         <div
@@ -143,26 +143,6 @@
             </form>
         </div>
 
-        <div v-if="recentEntries.length > 0" class="mt-4">
-            <h3 class="text-xs font-semibold uppercase tracking-wide text-zinc-500">Последние ручные операции</h3>
-            <ul class="mt-2 divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-700">
-                <li
-                    v-for="entry in recentEntries"
-                    :key="entry.id"
-                    class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
-                >
-                    <span class="text-zinc-500">{{ formatDate(entry.operation_date) }}</span>
-                    <span
-                        class="font-semibold tabular-nums"
-                        :class="entry.direction === 'in' ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'"
-                    >
-                        {{ entry.direction === 'in' ? '+' : '−' }}{{ formatMoney(entry.amount) }}
-                    </span>
-                    <span class="min-w-0 flex-1 truncate text-zinc-600 dark:text-zinc-300">{{ entry.description }}</span>
-                    <span class="text-zinc-500">{{ entry.category_name || entry.status }}</span>
-                </li>
-            </ul>
-        </div>
     </div>
 </template>
 
@@ -174,7 +154,6 @@ import { crmBtnNeutral, crmBtnPrimary, crmModalFieldLabel, crmModalFieldRow, crm
 const props = defineProps({
     bankAccounts: { type: Array, default: () => [] },
     categories: { type: Array, default: () => [] },
-    recentEntries: { type: Array, default: () => [] },
     canManage: { type: Boolean, default: false },
 });
 
@@ -296,22 +275,6 @@ function submit() {
             ensureCategoryForDirection();
         },
     });
-}
-
-function formatMoney(value) {
-    return new Intl.NumberFormat('ru-RU', {
-        style: 'currency',
-        currency: 'RUB',
-        maximumFractionDigits: 0,
-    }).format(Number(value) || 0);
-}
-
-function formatDate(value) {
-    if (!value) {
-        return '—';
-    }
-
-    return new Date(value).toLocaleDateString('ru-RU');
 }
 
 ensureCategoryForDirection();

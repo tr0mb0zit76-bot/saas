@@ -115,8 +115,16 @@
 
             <div
                 v-else-if="cashflowTab === 'instruments' && can_access_management_accounting"
-                class="min-h-0 flex-1 overflow-y-auto"
+                class="min-h-0 flex-1 space-y-4 overflow-y-auto"
             >
+                <div class="flex flex-wrap justify-end gap-2">
+                    <ManagementAccountingManualEntryModal
+                        v-if="can_manage_manual_entries"
+                        :bank-accounts="bank_accounts"
+                        :categories="manual_entry_categories"
+                        :can-manage="can_manage_manual_entries"
+                    />
+                </div>
                 <ManagementAccountingThinCash :cash="thin_cash" :bank-accounts="bank_accounts" />
             </div>
 
@@ -247,6 +255,7 @@ import CrmLayout from '@/Layouts/CrmLayout.vue';
 import { crmModuleCard, crmPageLead, crmPageTitle, crmPanel } from '@/support/crmUi.js';
 import CashFlowControlDashboard from '@/Components/Finance/CashFlowControlDashboard.vue';
 import CashFlowGrid from '@/Components/Finance/CashFlowGrid.vue';
+import ManagementAccountingManualEntryModal from '@/Components/Finance/ManagementAccountingManualEntryModal.vue';
 import ManagementAccountingStatementImports from '@/Components/Finance/ManagementAccountingStatementImports.vue';
 import ManagementAccountingThinCash from '@/Components/Finance/ManagementAccountingThinCash.vue';
 import { crmTabButtonClasses } from '@/support/crmAppearance.js';
@@ -312,6 +321,14 @@ const props = defineProps({
     bank_accounts: {
         type: Array,
         default: () => [],
+    },
+    manual_entry_categories: {
+        type: Array,
+        default: () => [],
+    },
+    can_manage_manual_entries: {
+        type: Boolean,
+        default: false,
     },
     default_bank_account_id: {
         type: [Number, String],
