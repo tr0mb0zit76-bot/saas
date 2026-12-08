@@ -891,6 +891,18 @@ import {
     setAgentExtendedMemoryEnabled,
 } from '@/support/commandBarAgentHistory.js';
 import { loadAgentSlug, saveAgentSlug } from '@/support/commandBarAgentPersona.js';
+import {
+    SIDEBAR_COLLAPSED_SHELL_BASE,
+    SIDEBAR_COLLAPSED_SHELL_LEGACY,
+    SIDEBAR_EXPANDED_BASE,
+    SIDEBAR_EXPANDED_LEGACY,
+    SIDEBAR_USER_COLLAPSED_BASE,
+    mergeRequiredExpandedGroups,
+    readSidebarShellCollapsedFromStorage,
+    readStringArrayFromStorage,
+    sidebarPrefStorageKey,
+    toggleExpandedGroupState,
+} from '@/support/crmSidebarMenuPersist.js';
 
 const props = defineProps({
     activeKey: {
@@ -940,34 +952,96 @@ const flashBanner = computed(() => {
         message: flash.message,
     };
 });
-const menuStateStorageKey = 'crm-sidebar-expanded-groups';
-const sidebarCollapsedStorageKey = 'crm-sidebar-collapsed';
 const companyLogoSrc = '/assets/favicon/sidebar-48.png';
+
+function sidebarStorageUserId() {
+    return page.props.auth?.user?.id ?? null;
+}
 
 function readSidebarCollapsedFromStorage() {
     if (typeof window === 'undefined') {
         return false;
     }
-    try {
-        return window.localStorage.getItem(sidebarCollapsedStorageKey) === '1';
-    } catch {
-        return false;
-    }
+
+    return readSidebarShellCollapsedFromStorage(
+        window.localStorage,
+        sidebarPrefStorageKey(SIDEBAR_COLLAPSED_SHELL_BASE, sidebarStorageUserId()),
+        SIDEBAR_COLLAPSED_SHELL_LEGACY,
+    );
 }
 
 function readExpandedGroupsFromStorage() {
     if (typeof window === 'undefined') {
         return [];
     }
-    try {
-        const raw = window.localStorage.getItem(menuStateStorageKey);
-        if (! raw) {
-            return [];
-        }
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed.filter((item) => typeof item === 'string') : [];
-    } catch {
+
+    return readStringArrayFromStorage(
+        window.localStorage,
+        sidebarPrefStorageKey(SIDEBAR_EXPANDED_BASE, sidebarStorageUserId()),
+        SIDEBAR_EXPANDED_LEGACY,
+    );
+}
+
+function readUserCollapsedGroupsFromStorage() {
+    if (typeof window === 'undefined') {
         return [];
+    }
+
+    return readStringArrayFromStorage(
+        window.localStorage,
+        sidebarPrefStorageKey(SIDEBAR_USER_COLLAPSED_BASE, sidebarStorageUserId()),
+        null,
+    );
+}
+
+function writeExpandedGroupsToStorage(keys) {
+    if (typeof window === 'undefined') {
+        return;
+    }
+
+    const key = sidebarPrefStorageKey(SIDEBAR_EXPANDED_BASE, sidebarStorageUserId());
+    if (!key) {
+        return;
+    }
+
+    try {
+        window.localStorage.setItem(key, JSON.stringify(keys));
+    } catch {
+        /* ignore */
+    }
+}
+
+function writeUserCollapsedGroupsToStorage(keys) {
+    if (typeof window === 'undefined') {
+        return;
+    }
+
+    const key = sidebarPrefStorageKey(SIDEBAR_USER_COLLAPSED_BASE, sidebarStorageUserId());
+    if (!key) {
+        return;
+    }
+
+    try {
+        window.localStorage.setItem(key, JSON.stringify(keys));
+    } catch {
+        /* ignore */
+    }
+}
+
+function writeSidebarShellCollapsedToStorage(value) {
+    if (typeof window === 'undefined') {
+        return;
+    }
+
+    const key = sidebarPrefStorageKey(SIDEBAR_COLLAPSED_SHELL_BASE, sidebarStorageUserId());
+    if (!key) {
+        return;
+    }
+
+    try {
+        window.localStorage.setItem(key, value ? '1' : '0');
+    } catch {
+        /* ignore */
     }
 }
 
@@ -1041,11 +1115,21 @@ function applyRouteToExpandedGroups() {
     if (required.length === 0) {
         return;
     }
-    expandedGroups.value = [...new Set([...expandedGroups.value, ...required])];
+
+    const next = mergeRequiredExpandedGroups(
+        expandedGroups.value,
+        required,
+        userCollapsedGroups.value,
+    );
+    if (next.join('|') === expandedGroups.value.join('|')) {
+        return;
+    }
+    expandedGroups.value = next;
 }
 
 const collapsed = ref(readSidebarCollapsedFromStorage());
 const expandedGroups = ref(readExpandedGroupsFromStorage());
+const userCollapsedGroups = ref(readUserCollapsedGroupsFromStorage());
 const mobileMenuOpen = ref(false);
 const collapsedFlyout = ref(null);
 const deferredInstallPrompt = ref(null);
@@ -1180,9 +1264,7 @@ function isSidebarFavoritePinned(key) {
 }
 
 function sidebarMenuOrderStorageKeyForUser() {
-    const userId = authUser.value?.id ?? 'guest';
-
-    return `${sidebarMenuOrderStorageKey}_${userId}`;
+    return sidebarPrefStorageKey(sidebarMenuOrderStorageKey, authUser.value?.id ?? null);
 }
 
 function readSidebarMenuOrderFromStorage() {
@@ -1190,16 +1272,11 @@ function readSidebarMenuOrderFromStorage() {
         return [];
     }
 
-    try {
-        const raw = window.localStorage.getItem(sidebarMenuOrderStorageKeyForUser());
-        const parsed = raw ? JSON.parse(raw) : [];
-
-        return Array.isArray(parsed)
-            ? parsed.filter((key) => typeof key === 'string' && key !== '')
-            : [];
-    } catch {
-        return [];
-    }
+    return readStringArrayFromStorage(
+        window.localStorage,
+        sidebarMenuOrderStorageKeyForUser(),
+        null,
+    );
 }
 
 function writeSidebarMenuOrderToStorage(keys) {
@@ -1207,8 +1284,13 @@ function writeSidebarMenuOrderToStorage(keys) {
         return;
     }
 
+    const key = sidebarMenuOrderStorageKeyForUser();
+    if (!key) {
+        return;
+    }
+
     try {
-        window.localStorage.setItem(sidebarMenuOrderStorageKeyForUser(), JSON.stringify(keys));
+        window.localStorage.setItem(key, JSON.stringify(keys));
     } catch {
         /* ignore */
     }
@@ -1301,9 +1383,7 @@ function toggleSidebarFavorite(key) {
 }
 
 function sidebarGroupOrderStorageKeyForUser() {
-    const userId = authUser.value?.id ?? 'guest';
-
-    return `${sidebarGroupOrderStorageKey}_${userId}`;
+    return sidebarPrefStorageKey(sidebarGroupOrderStorageKey, authUser.value?.id ?? null);
 }
 
 function readSidebarGroupOrderFromStorage() {
@@ -1311,8 +1391,13 @@ function readSidebarGroupOrderFromStorage() {
         return {};
     }
 
+    const key = sidebarGroupOrderStorageKeyForUser();
+    if (!key) {
+        return {};
+    }
+
     try {
-        const raw = window.localStorage.getItem(sidebarGroupOrderStorageKeyForUser());
+        const raw = window.localStorage.getItem(key);
         const parsed = raw ? JSON.parse(raw) : null;
 
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -1324,7 +1409,7 @@ function readSidebarGroupOrderFromStorage() {
             if (typeof groupKey !== 'string' || !Array.isArray(keys)) {
                 continue;
             }
-            next[groupKey] = keys.filter((key) => typeof key === 'string' && key !== '');
+            next[groupKey] = keys.filter((item) => typeof item === 'string' && item !== '');
         }
 
         return next;
@@ -1338,8 +1423,13 @@ function writeSidebarGroupOrderToStorage(order) {
         return;
     }
 
+    const key = sidebarGroupOrderStorageKeyForUser();
+    if (!key) {
+        return;
+    }
+
     try {
-        window.localStorage.setItem(sidebarGroupOrderStorageKeyForUser(), JSON.stringify(order));
+        window.localStorage.setItem(key, JSON.stringify(order));
     } catch {
         /* ignore */
     }
@@ -1458,9 +1548,7 @@ function emptySettingsMenuOrder() {
 }
 
 function settingsMenuOrderStorageKeyForUser() {
-    const userId = authUser.value?.id ?? 'guest';
-
-    return `${settingsMenuOrderStorageKey}_${userId}`;
+    return sidebarPrefStorageKey(settingsMenuOrderStorageKey, authUser.value?.id ?? null);
 }
 
 function readSettingsMenuOrderFromStorage() {
@@ -1468,8 +1556,13 @@ function readSettingsMenuOrderFromStorage() {
         return emptySettingsMenuOrder();
     }
 
+    const key = settingsMenuOrderStorageKeyForUser();
+    if (!key) {
+        return emptySettingsMenuOrder();
+    }
+
     try {
-        const raw = window.localStorage.getItem(settingsMenuOrderStorageKeyForUser());
+        const raw = window.localStorage.getItem(key);
         const parsed = raw ? JSON.parse(raw) : null;
 
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -1477,7 +1570,7 @@ function readSettingsMenuOrderFromStorage() {
         }
 
         const groups = Array.isArray(parsed.groups)
-            ? parsed.groups.filter((key) => typeof key === 'string' && key !== '')
+            ? parsed.groups.filter((item) => typeof item === 'string' && item !== '')
             : [];
         const byGroup = {};
 
@@ -1486,7 +1579,7 @@ function readSettingsMenuOrderFromStorage() {
                 if (typeof groupKey !== 'string' || !Array.isArray(keys)) {
                     continue;
                 }
-                byGroup[groupKey] = keys.filter((key) => typeof key === 'string' && key !== '');
+                byGroup[groupKey] = keys.filter((item) => typeof item === 'string' && item !== '');
             }
         }
 
@@ -1501,8 +1594,13 @@ function writeSettingsMenuOrderToStorage(order) {
         return;
     }
 
+    const key = settingsMenuOrderStorageKeyForUser();
+    if (!key) {
+        return;
+    }
+
     try {
-        window.localStorage.setItem(settingsMenuOrderStorageKeyForUser(), JSON.stringify(order));
+        window.localStorage.setItem(key, JSON.stringify(order));
     } catch {
         /* ignore */
     }
@@ -2230,10 +2328,17 @@ const primaryMenuItems = computed(() => applySidebarGroupOrders(
 
 watch(
     () => authUser.value?.id,
-    () => {
+    (id) => {
+        if (!id) {
+            return;
+        }
         sidebarMenuOrder.value = readSidebarMenuOrderFromStorage();
         sidebarGroupOrder.value = readSidebarGroupOrderFromStorage();
         settingsMenuOrder.value = readSettingsMenuOrderFromStorage();
+        expandedGroups.value = readExpandedGroupsFromStorage();
+        userCollapsedGroups.value = readUserCollapsedGroupsFromStorage();
+        collapsed.value = readSidebarCollapsedFromStorage();
+        applyRouteToExpandedGroups();
     },
 );
 
@@ -2247,7 +2352,15 @@ watch(
 watch(
     expandedGroups,
     (value) => {
-        localStorage.setItem(menuStateStorageKey, JSON.stringify(value));
+        writeExpandedGroupsToStorage(value);
+    },
+    { deep: true },
+);
+
+watch(
+    userCollapsedGroups,
+    (value) => {
+        writeUserCollapsedGroupsToStorage(value);
     },
     { deep: true },
 );
@@ -2256,11 +2369,7 @@ watch(collapsed, (value) => {
     if (!value) {
         closeCollapsedFlyout();
     }
-    try {
-        localStorage.setItem(sidebarCollapsedStorageKey, value ? '1' : '0');
-    } catch {
-        /* ignore */
-    }
+    writeSidebarShellCollapsedToStorage(value);
 });
 
 watchEffect((onCleanup) => {
@@ -2372,9 +2481,13 @@ function isMenuGroupOpen(key) {
 }
 
 function toggleMenuGroup(key) {
-    expandedGroups.value = isMenuGroupOpen(key)
-        ? expandedGroups.value.filter((item) => item !== key)
-        : [...expandedGroups.value, key];
+    const next = toggleExpandedGroupState(
+        expandedGroups.value,
+        userCollapsedGroups.value,
+        key,
+    );
+    expandedGroups.value = next.expanded;
+    userCollapsedGroups.value = next.userCollapsed;
 }
 
 function isMenuChildActive(child) {
@@ -2494,14 +2607,41 @@ function handleMenuSelect(key, event) {
 
     closeCollapsedFlyout();
 
-    if (['settings', 'administration', 'configuration', 'motivation', 'finance', 'fleet', 'sales-assistant', 'executive-assistant', 'planning', 'modules', 'favorites', 'own-fleet', 'reports'].includes(key)) {
-        toggleMenuGroup(key);
-    }
-
     const href = MENU_ROUTES[key]
         ?? (typeof event?.currentTarget?.getAttribute === 'function'
             ? event.currentTarget.getAttribute('href')
             : null);
+    const isSidebarGroupKey = [
+        'settings',
+        'administration',
+        'configuration',
+        'motivation',
+        'finance',
+        'fleet',
+        'sales-assistant',
+        'executive-assistant',
+        'planning',
+        'modules',
+        'favorites',
+        'own-fleet',
+        'reports',
+    ].includes(key);
+
+    // Chevron owns expand/collapse. Row click: toggle only when there is no route;
+    // when navigating, open the group without flipping a previously open state shut.
+    if (isSidebarGroupKey) {
+        if (!href) {
+            toggleMenuGroup(key);
+
+            return;
+        }
+
+        if (!isMenuGroupOpen(key)) {
+            expandedGroups.value = [...expandedGroups.value, key];
+        }
+        userCollapsedGroups.value = userCollapsedGroups.value.filter((item) => item !== key);
+    }
+
     if (!href) {
         return;
     }
