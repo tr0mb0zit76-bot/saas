@@ -61,6 +61,7 @@ class BudgetingController extends Controller
                 canManagementAccounting: RoleAccess::canAccessManagementAccounting($request->user())
                     && (TenantContext::get()?->featureEnabled('management_accounting') ?? false),
                 activeKey: 'opex',
+                hostScope: PlanningWorkbook::HOST_BUDGETING,
             ),
             'management_accounting_categories_url' => route('finance.management-accounting.index', ['tab' => 'categories']),
             'management_accounting_plan_fact_url' => route('finance.management-accounting.index', ['tab' => 'ledger']),

@@ -268,8 +268,10 @@ class ManagementAccountingImportController extends Controller
             $request->user(),
         );
 
-        return to_route('finance.management-accounting.index')
-            ->with('flash', ['type' => 'success', 'message' => 'Ручная операция добавлена.']);
+        return redirect()->route('finance.index', [
+            'section' => 'cashflow',
+            'cashflow_tab' => 'instruments',
+        ])->with('flash', ['type' => 'success', 'message' => 'Ручная операция добавлена.']);
     }
 
     public function storeCategory(StoreManagementExpenseCategoryRequest $request): RedirectResponse

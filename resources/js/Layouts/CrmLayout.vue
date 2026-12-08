@@ -1161,7 +1161,6 @@ const hasFinanceSalaryAccess = computed(() => isAdminUser.value || visibleAreas.
 const hasManagementAccess = computed(() => isAdminUser.value || Boolean(authUser.value?.belongs_to_management));
 const hasCompanyPlanningAccess = computed(() => isAdminUser.value || (hasManagementAccess.value && visibleAreas.value.includes('company_planning')));
 const hasManagementAccountingAccess = computed(() => isAdminUser.value || Boolean(authUser.value?.can_management_accounting));
-
 function canPinMenuKey(key) {
     if (!key || !MENU_ROUTES[key]) {
         return false;

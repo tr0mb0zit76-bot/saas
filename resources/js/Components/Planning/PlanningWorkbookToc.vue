@@ -7,12 +7,10 @@
         <a
             v-for="sheet in sheets"
             :key="sheet.key"
-            :href="sheet.href"
+            :href="safeHref(sheet.href)"
             :title="sheet.hint"
             class="rounded-lg px-2.5 py-1 text-xs font-medium transition"
-            :class="sheet.active
-                ? 'bg-white text-zinc-900 shadow-sm ring-1 ring-zinc-200 dark:bg-zinc-800 dark:text-zinc-50 dark:ring-zinc-600'
-                : 'text-zinc-600 hover:bg-white/80 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'"
+            :class="sheetClasses(sheet)"
         >
             {{ sheet.label }}
         </a>
@@ -26,4 +24,24 @@ defineProps({
         default: () => [],
     },
 });
+
+function safeHref(href) {
+    if (typeof href !== 'string' || href === '') {
+        return '#';
+    }
+
+    return /^(\/|#|https?:\/\/)/.test(href) ? href : '#';
+}
+
+function sheetClasses(sheet) {
+    if (sheet.active) {
+        return 'bg-white text-zinc-900 shadow-sm ring-1 ring-zinc-200 dark:bg-zinc-800 dark:text-zinc-50 dark:ring-zinc-600';
+    }
+
+    if (sheet.external) {
+        return 'text-sky-700 ring-1 ring-sky-200/80 hover:bg-sky-50 dark:text-sky-300 dark:ring-sky-900/50 dark:hover:bg-sky-950/40';
+    }
+
+    return 'text-zinc-600 hover:bg-white/80 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100';
+}
 </script>

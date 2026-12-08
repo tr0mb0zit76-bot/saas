@@ -74,13 +74,16 @@
                     </Link>
                     <h1 :class="crmPageTitle">График оплат</h1>
                     <p :class="crmPageLead">
-                        Контроль плана vs факт по графику; три линзы денег без смешения с упр. ОПиУ.
-                        Разнос выписки — отдельной вкладкой (Enterprise).
+                        План vs факт по графику, разнос выписки и наличные/карта — вкладки одного инструмента.
+                        Управленческий ОПиУ — отдельно в «Управленческий учёт».
                     </p>
                 </div>
             </div>
 
-            <div v-if="can_access_payment_reconcile" class="flex shrink-0 flex-wrap gap-2 border-b border-zinc-200 pb-2 dark:border-zinc-700">
+            <div
+                v-if="can_access_payment_reconcile || can_access_management_accounting"
+                class="flex shrink-0 flex-wrap gap-2 border-b border-zinc-200 pb-2 dark:border-zinc-700"
+            >
                 <Link
                     href="/finance?section=cashflow&cashflow_tab=schedule"
                     :class="cashflowTab === 'schedule' ? cashflowTabActiveClass : cashflowTabClass"
@@ -88,10 +91,18 @@
                     График
                 </Link>
                 <Link
+                    v-if="can_access_payment_reconcile"
                     href="/finance?section=cashflow&cashflow_tab=reconcile"
                     :class="cashflowTab === 'reconcile' ? cashflowTabActiveClass : cashflowTabClass"
                 >
                     Разнос выписки
+                </Link>
+                <Link
+                    v-if="can_access_management_accounting"
+                    href="/finance?section=cashflow&cashflow_tab=instruments"
+                    :class="cashflowTab === 'instruments' ? cashflowTabActiveClass : cashflowTabClass"
+                >
+                    Наличные / карта
                 </Link>
             </div>
 
@@ -101,6 +112,21 @@
                 :bank_accounts="bank_accounts"
                 :default_bank_account_id="default_bank_account_id"
             />
+
+            <div
+                v-else-if="cashflowTab === 'instruments' && can_access_management_accounting"
+                class="min-h-0 flex-1 space-y-4 overflow-y-auto"
+            >
+                <div class="flex flex-wrap justify-end gap-2">
+                    <ManagementAccountingManualEntryModal
+                        v-if="can_manage_manual_entries"
+                        :bank-accounts="bank_accounts"
+                        :categories="manual_entry_categories"
+                        :can-manage="can_manage_manual_entries"
+                    />
+                </div>
+                <ManagementAccountingThinCash :cash="thin_cash" :bank-accounts="bank_accounts" />
+            </div>
 
             <template v-else>
 
@@ -229,7 +255,9 @@ import CrmLayout from '@/Layouts/CrmLayout.vue';
 import { crmModuleCard, crmPageLead, crmPageTitle, crmPanel } from '@/support/crmUi.js';
 import CashFlowControlDashboard from '@/Components/Finance/CashFlowControlDashboard.vue';
 import CashFlowGrid from '@/Components/Finance/CashFlowGrid.vue';
+import ManagementAccountingManualEntryModal from '@/Components/Finance/ManagementAccountingManualEntryModal.vue';
 import ManagementAccountingStatementImports from '@/Components/Finance/ManagementAccountingStatementImports.vue';
+import ManagementAccountingThinCash from '@/Components/Finance/ManagementAccountingThinCash.vue';
 import { crmTabButtonClasses } from '@/support/crmAppearance.js';
 import { summarizeCashFlowJournal } from '@/support/cashFlowJournalStats.js';
 
@@ -286,9 +314,21 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    thin_cash: {
+        type: Object,
+        default: () => ({}),
+    },
     bank_accounts: {
         type: Array,
         default: () => [],
+    },
+    manual_entry_categories: {
+        type: Array,
+        default: () => [],
+    },
+    can_manage_manual_entries: {
+        type: Boolean,
+        default: false,
     },
     default_bank_account_id: {
         type: [Number, String],
@@ -299,6 +339,10 @@ const props = defineProps({
         default: false,
     },
     can_access_management_accounting: {
+        type: Boolean,
+        default: false,
+    },
+    can_access_budgeting: {
         type: Boolean,
         default: false,
     },
@@ -459,6 +503,18 @@ const submoduleTiles = computed(() => {
             accent: 'violet',
             group: 'Учёт',
             href: '/finance/management-accounting',
+        });
+    }
+
+    if (props.can_access_budgeting) {
+        tiles.push({
+            key: 'budgeting',
+            title: 'Бюджетирование',
+            description: 'Драйверы плана, OPEX, CVP и freeze снимка для план/факт в УУ',
+            icon: 'Wallet',
+            accent: 'sky',
+            group: 'План',
+            href: '/budgeting',
         });
     }
 

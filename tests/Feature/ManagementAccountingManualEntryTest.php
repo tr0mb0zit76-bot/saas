@@ -69,7 +69,10 @@ class ManagementAccountingManualEntryTest extends TestCase
                 'allocation_type' => 'category',
                 'category_id' => $category->id,
             ])
-            ->assertRedirect(route('finance.management-accounting.index'));
+            ->assertRedirect(route('finance.index', [
+                'section' => 'cashflow',
+                'cashflow_tab' => 'instruments',
+            ]));
 
         $line = ManagementStatementLine::query()
             ->where('source', 'manual')
@@ -127,12 +130,12 @@ class ManagementAccountingManualEntryTest extends TestCase
         $this->assertSame(0, ManagementStatementLine::query()->where('description', 'Неверная статья')->count());
     }
 
-    public function test_index_exposes_cash_and_card_instruments(): void
+    public function test_cashflow_instruments_tab_exposes_cash_and_card(): void
     {
         $role = Role::query()->create([
             'name' => 'manager',
             'display_name' => 'Manager',
-            'visibility_areas' => ['documents'],
+            'visibility_areas' => ['documents', 'finance_payment_schedules'],
         ]);
 
         $user = User::query()->create([
@@ -145,11 +148,16 @@ class ManagementAccountingManualEntryTest extends TestCase
         ]);
 
         $this->actingAs($user)
-            ->get('/finance/management-accounting')
+            ->get(route('finance.index', [
+                'section' => 'cashflow',
+                'cashflow_tab' => 'instruments',
+            ]))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                ->component('Finance/ManagementAccounting/Index')
+                ->component('Finance/Index')
+                ->where('cashflow_tab', 'instruments')
                 ->has('bank_accounts')
+                ->has('thin_cash')
                 ->where('bank_accounts', function ($accounts): bool {
                     $instruments = collect($accounts)->pluck('instrument')->all();
 
