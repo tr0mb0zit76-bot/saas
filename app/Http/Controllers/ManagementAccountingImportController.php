@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\DuplicateStatementImportException;
 use App\Http\Requests\AllocateManagementStatementLineRequest;
+use App\Http\Requests\BatchAllocateManagementStatementLinesRequest;
 use App\Http\Requests\DeallocateManagementStatementLineRequest;
 use App\Http\Requests\StoreManagementAccountingImportRequest;
 use App\Http\Requests\StoreManagementExpenseCategoryRequest;
@@ -19,11 +20,14 @@ use App\Services\ManagementAccounting\ManagementAccountingMatchingService;
 use App\Services\ManagementAccounting\ManagementExpenseCategorySyncService;
 use App\Services\ManagementAccounting\ManagementExpenseCategoryTreeService;
 use App\Support\RoleAccess;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use InvalidArgumentException;
 
 class ManagementAccountingImportController extends Controller
 {
@@ -217,6 +221,51 @@ class ManagementAccountingImportController extends Controller
 
         return to_route('finance.management-accounting.index')
             ->with('flash', ['type' => 'success', 'message' => 'Ручная операция сохранена.']);
+    }
+
+    public function allocateBatch(
+        BatchAllocateManagementStatementLinesRequest $request,
+        ManagementStatementImport $import,
+    ): RedirectResponse {
+        $items = $request->validated('items');
+        $allocated = 0;
+        $failedIds = [];
+
+        $lines = ManagementStatementLine::query()
+            ->where('import_id', $import->id)
+            ->whereIn('id', collect($items)->pluck('line_id'))
+            ->get()
+            ->keyBy('id');
+
+        foreach ($items as $item) {
+            $lineId = (int) $item['line_id'];
+            $line = $lines->get($lineId);
+
+            if ($line === null) {
+                $failedIds[] = $lineId;
+
+                continue;
+            }
+
+            try {
+                $this->allocationService->allocateLine($line, $item, $request->user());
+                $allocated++;
+            } catch (AuthorizationException|InvalidArgumentException|ModelNotFoundException) {
+                $failedIds[] = $lineId;
+            }
+        }
+
+        $failedCount = count($failedIds);
+        $type = $allocated > 0 ? 'success' : 'error';
+        $message = 'Разнесено строк: '.$allocated.'.';
+        if ($failedCount > 0) {
+            $message = 'Разнесено '.$allocated.' из '.count($items).'. Не удалось: #'.implode(', #', $failedIds).'.';
+        }
+
+        return back()->with('flash', [
+            'type' => $type,
+            'message' => $message,
+        ]);
     }
 
     public function deallocate(

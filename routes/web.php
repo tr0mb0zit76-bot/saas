@@ -744,6 +744,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/finance/management-accounting/lines/{line}/allocate', [ManagementAccountingImportController::class, 'allocate'])
         ->middleware('feature:management_accounting')
         ->name('finance.management-accounting.lines.allocate');
+    Route::post('/finance/management-accounting/imports/{import}/allocate-batch', [ManagementAccountingImportController::class, 'allocateBatch'])
+        ->middleware('feature:management_accounting')
+        ->name('finance.management-accounting.imports.allocate-batch');
     Route::post('/finance/management-accounting/lines/{line}/deallocate', [ManagementAccountingImportController::class, 'deallocate'])
         ->middleware('feature:management_accounting')
         ->name('finance.management-accounting.lines.deallocate');
