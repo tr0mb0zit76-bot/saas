@@ -11,7 +11,7 @@
                 <div class="overflow-x-auto">
                     <svg
                         :viewBox="`0 0 ${chartWidth} ${chartHeight}`"
-                        class="mx-auto h-auto w-full min-w-[28rem]"
+                        class="mx-auto h-auto w-full min-w-[36rem]"
                         role="img"
                         aria-label="График доходов, расходов и прибыли"
                     >
@@ -166,8 +166,8 @@ const props = defineProps({
 const showDynamics = computed(() => props.section === 'all' || props.section === 'dynamics');
 const showStructure = computed(() => props.section === 'all' || props.section === 'structure');
 
-const chartWidth = 900;
-const chartHeight = 200;
+const chartWidth = 1100;
+const chartHeight = 260;
 const chartPad = { top: 16, right: 16, bottom: 32, left: 44 };
 
 const expandedIds = ref([]);
