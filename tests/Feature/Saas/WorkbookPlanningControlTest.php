@@ -91,22 +91,37 @@ class WorkbookPlanningControlTest extends SaasTestCase
         $this->actingAsTenant($fixture['tenant'], $fixture['staff']);
 
         $this->get(route('finance.management-accounting.index', ['tab' => 'cash']))
+            ->assertRedirect(route('finance.index', [
+                'section' => 'cashflow',
+                'cashflow_tab' => 'instruments',
+            ]));
+
+        $this->get(route('finance.management-accounting.index'))
             ->assertOk()
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->component('Finance/ManagementAccounting/Index')
                 ->has('workbook')
-                ->has('thin_cash')
                 ->has('analytics.plan_source')
                 ->has('analytics.soft_map_ready')
-                ->where('filters.tab', 'cash')
-                ->where('thin_cash.disclaimer', fn ($text): bool => is_string($text) && str_contains($text, 'Не полный ДДС'))
                 ->where('workbook', function ($workbook): bool {
                     $keys = collect($workbook)->pluck('key')->all();
 
-                    return in_array('cash', $keys, true)
+                    return in_array('plan_fact', $keys, true)
+                        && in_array('cash_external', $keys, true)
                         && ! in_array('drivers', $keys, true)
                         && ! in_array('opex', $keys, true);
                 }));
+
+        $this->get(route('finance.index', [
+            'section' => 'cashflow',
+            'cashflow_tab' => 'instruments',
+        ]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('Finance/Index')
+                ->where('cashflow_tab', 'instruments')
+                ->has('thin_cash')
+                ->where('thin_cash.disclaimer', fn ($text): bool => is_string($text) && str_contains($text, 'Не полный ДДС')));
     }
 
     public function test_second_tenant_gets_own_expense_tree_in_pivot_report(): void
@@ -190,10 +205,14 @@ class WorkbookPlanningControlTest extends SaasTestCase
             'opening_balance_source' => 'manual',
         ]);
 
-        $response = $this->get(route('finance.management-accounting.index', ['tab' => 'cash']))
-            ->assertOk();
+        $response = $this->get(route('finance.index', [
+            'section' => 'cashflow',
+            'cashflow_tab' => 'instruments',
+        ]))->assertOk();
 
         $response->assertInertia(fn (Assert $page): Assert => $page
+            ->component('Finance/Index')
+            ->where('cashflow_tab', 'instruments')
             ->where('thin_cash.balance_now', fn ($value): bool => (float) $value === 1000.0)
             ->where('thin_cash.opening_balance', fn ($value): bool => (float) $value === 1000.0)
             ->where('thin_cash.accounts', function ($accounts) use ($accountA, $accountB): bool {

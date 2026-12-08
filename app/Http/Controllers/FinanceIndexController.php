@@ -7,6 +7,7 @@ use App\Models\ManagementStatementImport;
 use App\Services\Finance\CashFlowControlDashboardService;
 use App\Services\Finance\FinanceOverviewService;
 use App\Services\ManagementAccounting\ManagementBankAccountSyncService;
+use App\Services\ManagementAccounting\ThinCashBalanceService;
 use App\Support\PaymentScheduleAutomaticStatus;
 use App\Support\PaymentScheduleTableColumns;
 use App\Support\RoleAccess;
@@ -55,12 +56,21 @@ class FinanceIndexController extends Controller
             ? $financeOverview->cashFlowStats($user)
             : $financeOverview->defaultCashFlowStats();
 
+        $canAccessManagementAccounting = RoleAccess::canAccessManagementAccounting($user)
+            && (bool) ($tenant?->featureEnabled('management_accounting'));
+        $canAccessPaymentReconcile = RoleAccess::canAccessPaymentReconcile($user)
+            && $paymentSchedulesFeature;
+
         $cashflowTab = (string) $request->query('cashflow_tab', 'schedule');
-        if (! in_array($cashflowTab, ['schedule', 'reconcile'], true)) {
+        if (! in_array($cashflowTab, ['schedule', 'reconcile', 'instruments'], true)) {
             $cashflowTab = 'schedule';
         }
 
-        if ($cashflowTab === 'reconcile' && ! RoleAccess::canAccessPaymentReconcile($user)) {
+        if ($cashflowTab === 'reconcile' && ! $canAccessPaymentReconcile) {
+            $cashflowTab = 'schedule';
+        }
+
+        if ($cashflowTab === 'instruments' && ! $canAccessManagementAccounting) {
             $cashflowTab = 'schedule';
         }
 
@@ -75,10 +85,10 @@ class FinanceIndexController extends Controller
             'todays_cash_flow' => $cashFlowStats['periods']['today'],
             'cash_flow_stats' => $cashFlowStats,
             'can_access_salary_module' => RoleAccess::canAccessFinanceSalary($user),
-            'can_access_management_accounting' => RoleAccess::canAccessManagementAccounting($user)
-                && (bool) ($tenant?->featureEnabled('management_accounting')),
-            'can_access_payment_reconcile' => RoleAccess::canAccessPaymentReconcile($user)
-                && $paymentSchedulesFeature,
+            'can_access_management_accounting' => $canAccessManagementAccounting,
+            'can_access_budgeting' => RoleAccess::canAccessBudgeting($user)
+                && (bool) ($tenant?->featureEnabled('budgeting')),
+            'can_access_payment_reconcile' => $canAccessPaymentReconcile,
             'can_access_payment_schedules' => $canViewSchedules,
             'can_manage_payment_schedule' => RoleAccess::canManagePaymentSchedules($user) && $paymentSchedulesFeature,
             'can_show_payment_schedule_actions' => RoleAccess::canShowPaymentScheduleActionsColumn($user) && $paymentSchedulesFeature,
@@ -101,7 +111,39 @@ class FinanceIndexController extends Controller
             $payload = [...$payload, ...$this->statementReconcileProps($request)];
         }
 
+        if ($activeSubmodule === 'cashflow' && $cashflowTab === 'instruments') {
+            $payload = [...$payload, ...$this->instrumentsProps()];
+        }
+
         return Inertia::render('Finance/Index', $payload);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function instrumentsProps(): array
+    {
+        ManagementBankAccount::ensureManualInstruments();
+
+        $bankAccounts = ManagementBankAccount::query()
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->get(['id', 'bank_name', 'account_number', 'account_mask', 'currency', 'opening_balance', 'opening_balance_as_of', 'opening_balance_source'])
+            ->map(static fn (ManagementBankAccount $account): array => [
+                'id' => $account->id,
+                'bank_name' => $account->bank_name,
+                'account_mask' => $account->account_mask,
+                'currency' => $account->currency,
+                'instrument' => ManagementBankAccount::instrumentFor($account->account_number),
+                'opening_balance' => $account->opening_balance !== null ? (float) $account->opening_balance : null,
+                'opening_balance_as_of' => $account->opening_balance_as_of?->toDateString(),
+                'opening_balance_source' => $account->opening_balance_source,
+            ]);
+
+        return [
+            'thin_cash' => app(ThinCashBalanceService::class)->build(),
+            'bank_accounts' => $bankAccounts,
+        ];
     }
 
     /**

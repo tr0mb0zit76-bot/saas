@@ -22,12 +22,6 @@
                 >
                     Бюджетирование →
                 </Link>
-                <Link
-                    href="/finance?section=cashflow&cashflow_tab=reconcile"
-                    class="text-sm font-medium text-sky-700 hover:underline dark:text-sky-300"
-                >
-                    Разнос выписки →
-                </Link>
                 <ManagementAccountingManualEntryModal
                     v-if="can_manage_manual_entries"
                     :bank-accounts="bank_accounts"
@@ -52,11 +46,7 @@
             </button>
         </div>
 
-        <div v-if="activeTab === 'cash'">
-            <ManagementAccountingThinCash :cash="thin_cash" :bank-accounts="bank_accounts" />
-        </div>
-
-        <div v-else-if="activeTab === 'ledger'" class="space-y-4">
+        <div v-if="activeTab === 'ledger'" class="space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div :class="crmSegmented">
                     <button
@@ -351,7 +341,6 @@ import { ArrowLeft, Settings2 } from 'lucide-vue-next';
 import ManagementAccountingCategoryTree from '@/Components/Finance/ManagementAccountingCategoryTree.vue';
 import ManagementAccountingLedgerReport from '@/Components/Finance/ManagementAccountingLedgerReport.vue';
 import ManagementAccountingManualEntryModal from '@/Components/Finance/ManagementAccountingManualEntryModal.vue';
-import ManagementAccountingThinCash from '@/Components/Finance/ManagementAccountingThinCash.vue';
 import ManagementAccountingVarianceTable from '@/Components/Finance/ManagementAccountingVarianceTable.vue';
 import PlanningWorkbookToc from '@/Components/Planning/PlanningWorkbookToc.vue';
 import CrmLayout from '@/Layouts/CrmLayout.vue';
@@ -389,7 +378,6 @@ const props = defineProps({
     recent_manual_entries: { type: Array, default: () => [] },
     can_manage_manual_entries: { type: Boolean, default: false },
     analytics: { type: Object, required: true },
-    thin_cash: { type: Object, default: () => ({}) },
     workbook: { type: Array, default: () => [] },
     budgeting_url: { type: String, default: null },
 });
@@ -397,7 +385,6 @@ const props = defineProps({
 const tabs = [
     { key: 'ledger', label: 'Учёт' },
     { key: 'categories', label: 'Статьи учёта' },
-    { key: 'cash', label: 'Касса' },
 ];
 
 const widgetToggleOptions = [

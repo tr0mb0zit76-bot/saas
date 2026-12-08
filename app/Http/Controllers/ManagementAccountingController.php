@@ -9,7 +9,6 @@ use App\Models\ManagementStatementLine;
 use App\Services\ManagementAccounting\ManagementAccountingAnalyticsService;
 use App\Services\ManagementAccounting\ManagementExpenseCategoryHierarchyService;
 use App\Services\ManagementAccounting\ManagementExpenseCategoryTreeService;
-use App\Services\ManagementAccounting\ThinCashBalanceService;
 use App\Support\PlanningWorkbook;
 use App\Support\RoleAccess;
 use App\Support\TenantContext;
@@ -24,10 +23,9 @@ class ManagementAccountingController extends Controller
         private readonly ManagementAccountingAnalyticsService $analyticsService,
         private readonly ManagementExpenseCategoryTreeService $categoryTreeService,
         private readonly ManagementExpenseCategoryHierarchyService $categoryHierarchyService,
-        private readonly ThinCashBalanceService $thinCash,
     ) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|RedirectResponse
     {
         abort_unless(RoleAccess::canAccessManagementAccounting($request->user()), 403);
 
@@ -35,7 +33,14 @@ class ManagementAccountingController extends Controller
         $this->categoryHierarchyService->healSelectableExpenseArticles();
 
         $tab = (string) $request->string('tab');
-        if (! in_array($tab, ['ledger', 'categories', 'cash'], true)) {
+        // Thin cash («Наличные / карта») lives under График оплат tabs.
+        if ($tab === 'cash') {
+            return redirect()->route('finance.index', [
+                'section' => 'cashflow',
+                'cashflow_tab' => 'instruments',
+            ]);
+        }
+        if (! in_array($tab, ['ledger', 'categories'], true)) {
             $tab = 'ledger';
         }
 
@@ -52,7 +57,6 @@ class ManagementAccountingController extends Controller
 
         $activeWorkbookKey = match ($tab) {
             'categories' => 'articles',
-            'cash' => 'cash',
             default => 'plan_fact',
         };
 
@@ -118,7 +122,6 @@ class ManagementAccountingController extends Controller
                 ]),
             'can_manage_manual_entries' => RoleAccess::canAccessPaymentReconcile($request->user()),
             'analytics' => $this->analyticsService->build($periodType, $periodAnchor),
-            'thin_cash' => $this->thinCash->build(),
             'budgeting_url' => RoleAccess::canAccessBudgeting($request->user())
                 && (TenantContext::get()?->featureEnabled('budgeting') ?? false)
                 ? route('budgeting.index')
@@ -137,8 +140,10 @@ class ManagementAccountingController extends Controller
             'opening_balance_source' => $data['opening_balance_source'] ?? 'manual',
         ]);
 
-        return to_route('finance.management-accounting.index', ['tab' => 'cash'])
-            ->with('flash', ['type' => 'success', 'message' => 'Стартовое сальдо сохранено.']);
+        return redirect()->route('finance.index', [
+            'section' => 'cashflow',
+            'cashflow_tab' => 'instruments',
+        ])->with('flash', ['type' => 'success', 'message' => 'Стартовое сальдо сохранено.']);
     }
 
     private static function categorySource(ManagementExpenseCategory $category): string

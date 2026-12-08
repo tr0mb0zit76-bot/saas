@@ -20,7 +20,8 @@ class PlanningWorkbookHostScopeTest extends TestCase
 
         $this->assertContains('plan_fact', $keys);
         $this->assertContains('articles', $keys);
-        $this->assertContains('cash', $keys);
+        $this->assertContains('cash_external', $keys);
+        $this->assertNotContains('cash', $keys);
         $this->assertNotContains('drivers', $keys);
         $this->assertNotContains('opex', $keys);
         $this->assertNotContains('cvp', $keys);

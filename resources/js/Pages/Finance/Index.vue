@@ -74,13 +74,16 @@
                     </Link>
                     <h1 :class="crmPageTitle">График оплат</h1>
                     <p :class="crmPageLead">
-                        Контроль плана vs факт по графику; три линзы денег без смешения с упр. ОПиУ.
-                        Разнос выписки — отдельной вкладкой (Enterprise).
+                        План vs факт по графику, разнос выписки и наличные/карта — вкладки одного инструмента.
+                        Управленческий ОПиУ — отдельно в «Управленческий учёт».
                     </p>
                 </div>
             </div>
 
-            <div v-if="can_access_payment_reconcile" class="flex shrink-0 flex-wrap gap-2 border-b border-zinc-200 pb-2 dark:border-zinc-700">
+            <div
+                v-if="can_access_payment_reconcile || can_access_management_accounting"
+                class="flex shrink-0 flex-wrap gap-2 border-b border-zinc-200 pb-2 dark:border-zinc-700"
+            >
                 <Link
                     href="/finance?section=cashflow&cashflow_tab=schedule"
                     :class="cashflowTab === 'schedule' ? cashflowTabActiveClass : cashflowTabClass"
@@ -88,10 +91,18 @@
                     График
                 </Link>
                 <Link
+                    v-if="can_access_payment_reconcile"
                     href="/finance?section=cashflow&cashflow_tab=reconcile"
                     :class="cashflowTab === 'reconcile' ? cashflowTabActiveClass : cashflowTabClass"
                 >
                     Разнос выписки
+                </Link>
+                <Link
+                    v-if="can_access_management_accounting"
+                    href="/finance?section=cashflow&cashflow_tab=instruments"
+                    :class="cashflowTab === 'instruments' ? cashflowTabActiveClass : cashflowTabClass"
+                >
+                    Наличные / карта
                 </Link>
             </div>
 
@@ -101,6 +112,13 @@
                 :bank_accounts="bank_accounts"
                 :default_bank_account_id="default_bank_account_id"
             />
+
+            <div
+                v-else-if="cashflowTab === 'instruments' && can_access_management_accounting"
+                class="min-h-0 flex-1 overflow-y-auto"
+            >
+                <ManagementAccountingThinCash :cash="thin_cash" :bank-accounts="bank_accounts" />
+            </div>
 
             <template v-else>
 
@@ -230,6 +248,7 @@ import { crmModuleCard, crmPageLead, crmPageTitle, crmPanel } from '@/support/cr
 import CashFlowControlDashboard from '@/Components/Finance/CashFlowControlDashboard.vue';
 import CashFlowGrid from '@/Components/Finance/CashFlowGrid.vue';
 import ManagementAccountingStatementImports from '@/Components/Finance/ManagementAccountingStatementImports.vue';
+import ManagementAccountingThinCash from '@/Components/Finance/ManagementAccountingThinCash.vue';
 import { crmTabButtonClasses } from '@/support/crmAppearance.js';
 import { summarizeCashFlowJournal } from '@/support/cashFlowJournalStats.js';
 
@@ -240,11 +259,9 @@ defineOptions({
             {
                 activeKey: 'finance',
                 activeSubKey:
-                    page.props.active_submodule !== 'cashflow'
-                        ? null
-                        : page.props.cashflow_tab === 'reconcile'
-                            ? 'finance-statement-allocate'
-                            : 'finance-cashflow',
+                    page.props.active_submodule === 'cashflow'
+                        ? 'finance-cashflow'
+                        : null,
                 mainFill: page.props.active_submodule === 'cashflow',
             },
             () => page,
@@ -288,6 +305,10 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    thin_cash: {
+        type: Object,
+        default: () => ({}),
+    },
     bank_accounts: {
         type: Array,
         default: () => [],
@@ -301,6 +322,10 @@ const props = defineProps({
         default: false,
     },
     can_access_management_accounting: {
+        type: Boolean,
+        default: false,
+    },
+    can_access_budgeting: {
         type: Boolean,
         default: false,
     },
@@ -422,18 +447,6 @@ const submoduleTiles = computed(() => {
         });
     }
 
-    if (props.can_access_payment_reconcile) {
-        tiles.push({
-            key: 'statement-allocate',
-            title: 'Разнос выписки',
-            description: 'Загрузка банковской выписки и разнесение операций по графику и статьям УУ',
-            icon: 'Wallet',
-            accent: 'violet',
-            group: 'Платежи',
-            href: '/finance?section=cashflow&cashflow_tab=reconcile',
-        });
-    }
-
     if (props.can_access_salary_module) {
         tiles.push({
             key: 'salary',
@@ -473,6 +486,18 @@ const submoduleTiles = computed(() => {
             accent: 'violet',
             group: 'Учёт',
             href: '/finance/management-accounting',
+        });
+    }
+
+    if (props.can_access_budgeting) {
+        tiles.push({
+            key: 'budgeting',
+            title: 'Бюджетирование',
+            description: 'Драйверы плана, OPEX, CVP и freeze снимка для план/факт в УУ',
+            icon: 'Wallet',
+            accent: 'sky',
+            group: 'План',
+            href: '/budgeting',
         });
     }
 
