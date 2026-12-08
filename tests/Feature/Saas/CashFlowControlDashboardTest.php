@@ -45,6 +45,7 @@ class CashFlowControlDashboardTest extends SaasTestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->component('Finance/Index')
+                ->where('cashflow_tab', 'control')
                 ->has('cashflow_dashboard')
                 ->where('cashflow_dashboard.mode', 'schedules_only')
                 ->where('cashflow_dashboard.lenses.cash_now.available', false)
@@ -56,6 +57,16 @@ class CashFlowControlDashboardTest extends SaasTestCase
                 ->where('cashflow_dashboard.gauges.expenses.plan', fn ($v): bool => (float) $v === 70000.0)
                 ->has('cashflow_dashboard.by_direction')
                 ->etc());
+
+        $this->get(route('finance.index', [
+            'section' => 'cashflow',
+            'cashflow_tab' => 'schedule',
+        ]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('Finance/Index')
+                ->where('cashflow_tab', 'schedule')
+                ->missing('cashflow_dashboard'));
     }
 
     public function test_enterprise_cashflow_dashboard_exposes_thin_cash_lens(): void

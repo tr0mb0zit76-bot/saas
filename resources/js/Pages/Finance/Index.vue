@@ -74,16 +74,19 @@
                     </Link>
                     <h1 :class="crmPageTitle">График оплат</h1>
                     <p :class="crmPageLead">
-                        План vs факт по графику, разнос выписки и наличные/карта — вкладки одного инструмента.
+                        Контроль плана, таблица графика, разнос выписки и наличные/карта — вкладки одного инструмента.
                         Управленческий ОПиУ — отдельно в «Управленческий учёт».
                     </p>
                 </div>
             </div>
 
-            <div
-                v-if="can_access_payment_reconcile || can_access_management_accounting"
-                class="flex shrink-0 flex-wrap gap-2 border-b border-zinc-200 pb-2 dark:border-zinc-700"
-            >
+            <div class="flex shrink-0 flex-wrap gap-2 border-b border-zinc-200 pb-2 dark:border-zinc-700">
+                <Link
+                    href="/finance?section=cashflow&cashflow_tab=control"
+                    :class="cashflowTab === 'control' ? cashflowTabActiveClass : cashflowTabClass"
+                >
+                    Контроль плана
+                </Link>
                 <Link
                     href="/finance?section=cashflow&cashflow_tab=schedule"
                     :class="cashflowTab === 'schedule' ? cashflowTabActiveClass : cashflowTabClass"
@@ -106,8 +109,18 @@
                 </Link>
             </div>
 
+            <div
+                v-if="cashflowTab === 'control'"
+                class="min-h-0 flex-1 space-y-4 overflow-y-auto"
+            >
+                <CashFlowControlDashboard
+                    v-if="cashflow_dashboard"
+                    :dashboard="cashflow_dashboard"
+                />
+            </div>
+
             <ManagementAccountingStatementImports
-                v-if="cashflowTab === 'reconcile' && can_access_payment_reconcile"
+                v-else-if="cashflowTab === 'reconcile' && can_access_payment_reconcile"
                 :imports="statement_imports"
                 :bank_accounts="bank_accounts"
                 :default_bank_account_id="default_bank_account_id"
@@ -129,11 +142,6 @@
             </div>
 
             <template v-else>
-
-            <CashFlowControlDashboard
-                v-if="cashflow_dashboard"
-                :dashboard="cashflow_dashboard"
-            />
 
             <!-- Блоки статистики ПЕРЕД таблицей - ФИНАЛЬНАЯ ОПТИМИЗАЦИЯ -->
             <div class="grid shrink-0 gap-4 lg:grid-cols-3">
@@ -304,7 +312,7 @@ const props = defineProps({
     },
     cashflow_tab: {
         type: String,
-        default: 'schedule',
+        default: 'control',
     },
     cashflow_dashboard: {
         type: Object,
@@ -377,7 +385,7 @@ const props = defineProps({
 });
 
 const activeSubmodule = computed(() => props.active_submodule);
-const cashflowTab = computed(() => props.cashflow_tab ?? 'schedule');
+const cashflowTab = computed(() => props.cashflow_tab ?? 'control');
 const cashflowTabClass = 'rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800';
 const cashflowTabActiveClass = crmTabButtonClasses(true);
 

@@ -63,17 +63,17 @@ class FinanceIndexController extends Controller
         $canAccessPaymentReconcile = RoleAccess::canAccessPaymentReconcile($user)
             && $paymentSchedulesFeature;
 
-        $cashflowTab = (string) $request->query('cashflow_tab', 'schedule');
-        if (! in_array($cashflowTab, ['schedule', 'reconcile', 'instruments'], true)) {
-            $cashflowTab = 'schedule';
+        $cashflowTab = (string) $request->query('cashflow_tab', 'control');
+        if (! in_array($cashflowTab, ['control', 'schedule', 'reconcile', 'instruments'], true)) {
+            $cashflowTab = 'control';
         }
 
         if ($cashflowTab === 'reconcile' && ! $canAccessPaymentReconcile) {
-            $cashflowTab = 'schedule';
+            $cashflowTab = 'control';
         }
 
         if ($cashflowTab === 'instruments' && ! $canAccessManagementAccounting) {
-            $cashflowTab = 'schedule';
+            $cashflowTab = 'control';
         }
 
         $payload = [
@@ -99,7 +99,7 @@ class FinanceIndexController extends Controller
             'paymentScheduleColumns' => PaymentScheduleTableColumns::options(),
         ];
 
-        if ($activeSubmodule === 'cashflow' && $cashflowTab === 'schedule') {
+        if ($activeSubmodule === 'cashflow' && $cashflowTab === 'control') {
             $payload['cashflow_dashboard'] = $cashFlowDashboard->build($user, [
                 'period' => (string) $request->query('cf_period', 'M'),
                 'flow' => (string) $request->query('cf_flow', 'total'),
