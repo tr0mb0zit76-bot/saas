@@ -56,7 +56,7 @@ class PlanningWorkbook
                     'host' => self::HOST_BUDGETING,
                     'href' => $budgeting.'#sheet-opex',
                     'anchor' => 'sheet-opex',
-                    'hint' => 'Статьи, soft-map → УУ',
+                    'hint' => 'Статьи расходов',
                 ],
                 [
                     'key' => 'timeline',
