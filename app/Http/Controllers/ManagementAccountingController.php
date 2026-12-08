@@ -46,6 +46,10 @@ class ManagementAccountingController extends Controller
         $periodType = $this->analyticsService->normalizePeriodType((string) $request->string('period_type'));
         $periodAnchor = $request->input('period_anchor');
         $periodAnchor = is_string($periodAnchor) && $periodAnchor !== '' ? $periodAnchor : null;
+        $periodFrom = $request->input('period_from');
+        $periodFrom = is_string($periodFrom) && $periodFrom !== '' ? $periodFrom : null;
+        $periodTo = $request->input('period_to');
+        $periodTo = is_string($periodTo) && $periodTo !== '' ? $periodTo : null;
         $kindFilter = (string) $request->string('kind');
         if (! in_array($kindFilter, ['', 'all', 'expense', 'income', 'payroll', 'tax'], true)) {
             $kindFilter = 'all';
@@ -53,6 +57,8 @@ class ManagementAccountingController extends Controller
         if ($kindFilter === '') {
             $kindFilter = 'all';
         }
+
+        $analytics = $this->analyticsService->build($periodType, $periodAnchor, $periodFrom, $periodTo);
 
         $activeWorkbookKey = match ($tab) {
             'categories' => 'articles',
@@ -63,7 +69,9 @@ class ManagementAccountingController extends Controller
             'filters' => [
                 'tab' => $tab,
                 'period_type' => $periodType,
-                'period_anchor' => $periodAnchor ?? now()->startOfMonth()->toDateString(),
+                'period_anchor' => $analytics['period_anchor'],
+                'period_from' => $analytics['period_from'],
+                'period_to' => $analytics['period_to'],
                 'kind' => $kindFilter,
             ],
             'workbook' => PlanningWorkbook::sheets(
@@ -89,7 +97,7 @@ class ManagementAccountingController extends Controller
                     'include_in_budget' => (bool) $category->include_in_budget,
                     'source' => self::categorySource($category),
                 ]),
-            'analytics' => $this->analyticsService->build($periodType, $periodAnchor),
+            'analytics' => $analytics,
             'budgeting_url' => RoleAccess::canAccessBudgeting($request->user())
                 && (TenantContext::get()?->featureEnabled('budgeting') ?? false)
                 ? route('budgeting.index')

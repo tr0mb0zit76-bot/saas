@@ -30,6 +30,10 @@ class ManagementAccountingAnalyticsService
 
     public const PERIOD_YEAR = 'year';
 
+    public const PERIOD_CUSTOM = 'custom';
+
+    public const CUSTOM_PERIOD_MAX_DAYS = 366;
+
     /**
      * @return array{
      *     period_type: string,
@@ -97,11 +101,15 @@ class ManagementAccountingAnalyticsService
      *     }|null
      * }
      */
-    public function build(string $periodType, ?string $periodAnchor = null): array
-    {
+    public function build(
+        string $periodType,
+        ?string $periodAnchor = null,
+        ?string $periodFrom = null,
+        ?string $periodTo = null,
+    ): array {
         $periodType = $this->normalizePeriodType($periodType);
         $anchor = $this->resolveAnchor($periodAnchor);
-        $bounds = $this->resolveBounds($periodType, $anchor);
+        $bounds = $this->resolveBounds($periodType, $anchor, $periodFrom, $periodTo);
 
         $categories = ManagementExpenseCategory::query()
             ->where('is_active', true)
@@ -152,7 +160,9 @@ class ManagementAccountingAnalyticsService
 
         return [
             'period_type' => $periodType,
-            'period_anchor' => $anchor->toDateString(),
+            'period_anchor' => $bounds['start']->toDateString(),
+            'period_from' => $bounds['start']->toDateString(),
+            'period_to' => $bounds['end']->toDateString(),
             'period_start' => $bounds['start']->toDateString(),
             'period_end' => $bounds['end']->toDateString(),
             'period_label' => $bounds['label'],
@@ -278,7 +288,12 @@ class ManagementAccountingAnalyticsService
 
     public function normalizePeriodType(string $periodType): string
     {
-        return in_array($periodType, [self::PERIOD_MONTH, self::PERIOD_QUARTER, self::PERIOD_YEAR], true)
+        return in_array($periodType, [
+            self::PERIOD_MONTH,
+            self::PERIOD_QUARTER,
+            self::PERIOD_YEAR,
+            self::PERIOD_CUSTOM,
+        ], true)
             ? $periodType
             : self::PERIOD_MONTH;
     }
@@ -295,8 +310,33 @@ class ManagementAccountingAnalyticsService
     /**
      * @return array{start: CarbonImmutable, end: CarbonImmutable, label: string}
      */
-    private function resolveBounds(string $periodType, CarbonImmutable $anchor): array
-    {
+    private function resolveBounds(
+        string $periodType,
+        CarbonImmutable $anchor,
+        ?string $periodFrom = null,
+        ?string $periodTo = null,
+    ): array {
+        if ($periodType === self::PERIOD_CUSTOM) {
+            $start = $this->resolveAnchor($periodFrom ?: $anchor->toDateString());
+            $end = $this->resolveAnchor($periodTo ?: $start->toDateString());
+            if ($end->lt($start)) {
+                [$start, $end] = [$end, $start];
+            }
+            if ($start->diffInDays($end) > self::CUSTOM_PERIOD_MAX_DAYS) {
+                $end = $start->addDays(self::CUSTOM_PERIOD_MAX_DAYS);
+            }
+
+            return [
+                'start' => $start,
+                'end' => $end->endOfDay(),
+                'label' => sprintf(
+                    '%s — %s',
+                    $start->format('d.m.Y'),
+                    $end->format('d.m.Y'),
+                ),
+            ];
+        }
+
         return match ($periodType) {
             self::PERIOD_QUARTER => [
                 'start' => $anchor->startOfQuarter(),

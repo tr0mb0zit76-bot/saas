@@ -59,6 +59,13 @@
                         >
                             Год
                         </button>
+                        <button
+                            type="button"
+                            :class="analytics.period_type === 'custom' ? crmSegmentedBtnActive : crmSegmentedBtn"
+                            @click="switchToCustomPeriod"
+                        >
+                            Период
+                        </button>
                     </div>
 
                     <label class="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
@@ -78,17 +85,39 @@
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2">
-                    <button type="button" :class="crmBtnNeutral" @click="shiftPeriod(-1)">
-                        ←
-                    </button>
-                    <div class="min-w-[10rem] text-center text-sm font-medium capitalize text-zinc-800 dark:text-zinc-100">
-                        {{ analytics.period_label }}
-                    </div>
-                    <button type="button" :class="crmBtnNeutral" @click="shiftPeriod(1)">
-                        →
-                    </button>
+                    <template v-if="analytics.period_type === 'custom'">
+                        <label class="flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-300">
+                            с
+                            <input
+                                type="date"
+                                class="rounded-lg border border-zinc-300 px-2 py-1.5 text-sm dark:border-zinc-600 dark:bg-zinc-950"
+                                :value="filters.period_from || analytics.period_from"
+                                @change="applyCustomPeriod($event.target.value, filters.period_to || analytics.period_to)"
+                            >
+                        </label>
+                        <label class="flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-300">
+                            по
+                            <input
+                                type="date"
+                                class="rounded-lg border border-zinc-300 px-2 py-1.5 text-sm dark:border-zinc-600 dark:bg-zinc-950"
+                                :value="filters.period_to || analytics.period_to"
+                                @change="applyCustomPeriod(filters.period_from || analytics.period_from, $event.target.value)"
+                            >
+                        </label>
+                    </template>
+                    <template v-else>
+                        <button type="button" :class="crmBtnNeutral" @click="shiftPeriod(-1)">
+                            ←
+                        </button>
+                        <div class="min-w-[10rem] text-center text-sm font-medium capitalize text-zinc-800 dark:text-zinc-100">
+                            {{ analytics.period_label }}
+                        </div>
+                        <button type="button" :class="crmBtnNeutral" @click="shiftPeriod(1)">
+                            →
+                        </button>
+                    </template>
 
-                                    <div class="relative" data-widget-gear>
+                    <div class="relative" data-widget-gear>
                         <button
                             type="button"
                             class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
@@ -386,7 +415,17 @@ const defaultWidgetVisibility = () => ({
 });
 
 const props = defineProps({
-    filters: { type: Object, default: () => ({ tab: 'ledger', period_type: 'month', period_anchor: '', kind: 'all' }) },
+    filters: {
+        type: Object,
+        default: () => ({
+            tab: 'ledger',
+            period_type: 'month',
+            period_anchor: '',
+            period_from: '',
+            period_to: '',
+            kind: 'all',
+        }),
+    },
     categories: { type: Array, default: () => [] },
     category_tree: { type: Array, default: () => [] },
     analytics: { type: Object, required: true },
@@ -526,12 +565,21 @@ function rowMatchesKindFilter(row, kind) {
 }
 
 function reloadWithFilters(overrides = {}) {
-    router.get('/finance/management-accounting', {
+    const periodType = overrides.period_type ?? props.filters.period_type ?? 'month';
+    const query = {
         tab: overrides.tab ?? activeTab.value,
-        period_type: overrides.period_type ?? props.filters.period_type ?? 'month',
+        period_type: periodType,
         period_anchor: overrides.period_anchor ?? props.filters.period_anchor,
         kind: overrides.kind ?? props.filters.kind ?? 'all',
-    }, {
+    };
+
+    if (periodType === 'custom') {
+        query.period_from = overrides.period_from ?? props.filters.period_from ?? props.analytics.period_from;
+        query.period_to = overrides.period_to ?? props.filters.period_to ?? props.analytics.period_to;
+        query.period_anchor = query.period_from;
+    }
+
+    router.get('/finance/management-accounting', query, {
         preserveState: true,
         preserveScroll: true,
         replace: true,
@@ -546,6 +594,26 @@ function switchPeriodType(periodType) {
     reloadWithFilters({ tab: 'ledger', period_type: periodType });
 }
 
+function switchToCustomPeriod() {
+    const from = props.analytics.period_start || props.filters.period_from;
+    const to = props.analytics.period_end || props.filters.period_to || from;
+    applyCustomPeriod(from, to);
+}
+
+function applyCustomPeriod(from, to) {
+    if (!from || !to) {
+        return;
+    }
+
+    reloadWithFilters({
+        tab: 'ledger',
+        period_type: 'custom',
+        period_from: from,
+        period_to: to,
+        period_anchor: from,
+    });
+}
+
 function switchKind(kind) {
     reloadWithFilters({ tab: 'ledger', kind });
 }
@@ -558,6 +626,9 @@ function shiftPeriod(direction) {
     }
 
     const periodType = props.filters.period_type ?? 'month';
+    if (periodType === 'custom') {
+        return;
+    }
 
     if (periodType === 'year') {
         anchor.setFullYear(anchor.getFullYear() + direction);
@@ -569,7 +640,7 @@ function shiftPeriod(direction) {
 
     const periodAnchor = `${anchor.getFullYear()}-${String(anchor.getMonth() + 1).padStart(2, '0')}-01`;
 
-    reloadWithFilters({ tab: 'ledger', period_anchor: periodAnchor });
+    reloadWithFilters({ tab: 'ledger', period_type: periodType, period_anchor: periodAnchor });
 }
 
 function formatMoney(value) {
