@@ -1,6 +1,6 @@
 # Cursor handoff — Traklo Pro SaaS
 
-**Обновлено:** 2026-12-09 (Europe/Samara) · **Фаза:** Phase 4 + finance redesign · **Checkout:** `cursor/uu-widget-gear-layout-6656` @ `700ce3b` · **Prod tip OPEX expand:** `d0090ef` (`DEPLOY_OK`) · **Prod domain:** traklo.pro
+**Обновлено:** 2026-12-09 (Europe/Samara) · **Фаза:** Phase 4 + finance redesign · **Checkout branch:** `cursor/uu-widget-gear-layout-6656` (PR #25 tip; handoff docs on tip) · **Code / prod OPEX expand tip:** `d0090ef` (`DEPLOY_OK`) · **Prod domain:** traklo.pro
 
 **Prod Orientum seed check (2026-12-06):** scripts=15, bp=2, book=9, packs class A + demo scripts + AA BP, verification=true.
 
