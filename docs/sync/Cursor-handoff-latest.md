@@ -1,8 +1,42 @@
 # Cursor handoff — Traklo Pro SaaS
 
-**Обновлено:** 2026-12-06 · **Фаза:** Phase 4 + isolation hardening · **Ветка:** `cursor/traklo-session-integrate-9d42` · **Prod HEAD:** `4b7ddae`
+**Обновлено:** 2026-12-09 (Europe/Samara) · **Фаза:** Phase 4 + finance redesign · **Checkout:** `cursor/uu-widget-gear-layout-6656` @ `d0090ef` · **Prod tip OPEX expand:** `d0090ef` (`DEPLOY_OK`) · **Prod domain:** traklo.pro
 
-**Prod Orientum seed check:** scripts=15, bp=2, book=9, packs class A + demo scripts + AA BP, verification=true.
+**Prod Orientum seed check (2026-12-06):** scripts=15, bp=2, book=9, packs class A + demo scripts + AA BP, verification=true.
+
+## Current — finance / УУ session (2026-12-09)
+
+### Decisions
+- **VTB IBK** sync parked; cash canon = bank statement **xlsx** import (not IBK API).
+- OData empty until 1C publishes — do not invent data.
+- **Разнос / Наличные** live under График оплат (cashflow tabs), not separate top URLs.
+- Budgeting hub tile stays; OPEX article cards collapsible; soft-map tip removed.
+- HiveMind SQLite stays **off** Yandex Disk (`%LOCALAPPDATA%\HiveMind\Exchange\vault.db`); tools via `Exchange/for_note/tools/`. Do **not** destructively clean HiveMind sqlite.
+
+### Open PR stack (do not merge unless asked)
+| PR | Branch | Base | What |
+| --- | --- | --- | --- |
+| #23 | `cursor/uu-svodka-widget-home-0bf9` | AI-key branch | УУ home dense Сводка-style widgets |
+| #24 | `cursor/finance-uu-matrix-ia-6656` | #23 | УУ KPI matrix, workbook IA, Разнос entry |
+| #25 | `cursor/uu-widget-gear-layout-6656` | #24 | УУ widget board + OPEX tip/collapse; expand fix `d0090ef` on prod |
+
+Also earlier in flight (integrate lineage): **#18** VTB xlsx · **#19** Разнести готовые · **#20** sidebar persist · **#21** AI UX bad key · **#22** CRM 500 / prod `.env` www-root.
+
+Cashflow IA tabs order: **контроль → график → разнос → инструменты**.
+
+### Open / next
+1. Merge stack **#23 → #24 → #25** when user asks (do not merge unprompted).
+2. Finance **slice2** (week/Δ/drill/freshness) — **not started**.
+3. Laptop **ЗАБРАТЬ:** `git pull` + `pwsh -File scripts/sync-docs-to-yandex.ps1` (wait for Yandex Disk `Exchange/saas/`).
+4. Optional later: server-side gear prefs; VTB Сводка→УУ analysis (Project store).
+
+### Laptop ЗАБРАТЬ checklist
+1. Wait for Yandex Disk sync of `Exchange/saas/` (+ `Exchange/for_note/tools/` if used).
+2. `cd C:\OSPanel\home\saas\saas.local` → `git pull`
+3. `pwsh -File scripts/sync-docs-to-yandex.ps1 -ExchangeRoot "C:\Sync\Yandex.Disk\Exchange"`
+4. Read this handoff first.
+
+---
 
 ## Module defaults: скрипты / тренажёр / BP / книга (2026-12-06)
 
@@ -646,7 +680,8 @@ Then: Supervisor `queue:work redis`, cron `schedule:run`, nightly backup, HTTPS 
 ## Lab (home-pc)
 
 ```powershell
-git pull origin cursor/traklo-session-integrate-9d42
+# after ЗАБРАТЬ: prefer current finance tip, else integrate
+git pull
 # start OSPanel MySQL first
 pwsh -File scripts/repair-lab-after-pull.ps1
 npm run build
@@ -695,13 +730,17 @@ Still relevant for lab UX smoke:
 
 ## Следующие шаги
 
-### Human
+### Immediate (2026-12-09)
+1. Merge PR stack **#23 → #24 → #25** only when asked.
+2. Finance **slice2** not started (week/Δ/drill/freshness).
+3. Laptop: **ЗАБРАТЬ** = `git pull` + `sync-docs-to-yandex.ps1`.
+
+### Human (staging — still open)
 1. Confirm OSPanel MySQL is running (lab tests).
 2. Provision staging VM + wildcard DNS + TLS + fill `.env` from `.env.staging.example`.
 3. Run `bash scripts/deploy-staging.sh main` and HTTPS smoke checklist.
 
 ### Next agent turn
-1. After MySQL up: re-run `repair-lab-after-pull.ps1` + `php artisan test tests/Feature/Saas`.
-2. After human host ready: assist first deploy / document results; mark P4.2d–e + M9.5 when HTTPS smoke passes.
+1. Do **not** merge finance stack or deploy unless asked.
+2. Do **not** destructively clean HiveMind sqlite.
 3. Do **not** full bootstrap from v5; do **not** commit `cookies.txt`.
-4. Merge integrate PR → `main` when CI green (CI has its own MySQL service).
