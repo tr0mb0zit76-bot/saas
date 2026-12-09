@@ -1,0 +1,42 @@
+name: Deploy prod
+
+on:
+  push:
+    branches:
+      - main
+      - cursor/traklo-session-integrate-9d42
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Git ref to deploy on the server
+        required: false
+        default: ''
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, traklo-prod]
+    environment: production
+    steps:
+      - name: Deploy on host
+        run: |
+          set -euo pipefail
+          APP_DIR="${PROD_APP_DIR:-/var/www/www-root/data/www/traklo.pro}"
+          if [ -n "${{ github.event.inputs.ref }}" ]; then
+            REF='${{ github.event.inputs.ref }}'
+          else
+            REF='${{ github.ref_name }}'
+          fi
+          cd "$APP_DIR"
+          # After tips without scripts/ (e.g. lead-multi-leg), bootstrap deploy from the target ref.
+          if [[ ! -f scripts/deploy-prod.sh ]]; then
+            echo "==> scripts/deploy-prod.sh missing on current HEAD; fetching ${REF}"
+            git fetch --prune origin "${REF}"
+            mkdir -p scripts
+            git show "origin/${REF}:scripts/deploy-prod.sh" > scripts/deploy-prod.sh
+            chmod +x scripts/deploy-prod.sh
+          fi
+          bash scripts/deploy-prod.sh "$REF"
