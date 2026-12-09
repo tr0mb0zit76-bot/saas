@@ -5,10 +5,12 @@ import {
     blankGoodsLine,
     blankServiceLine,
     calculateLeadPrecalculation,
+    currenciesNeedingOfferRates,
     formatPrecalculationMoney,
     freightAllocationForLine,
     freightDistributionOptions,
     mergeServiceLinesFromPerformers,
+    offerModeOptions,
     precalculationStatusOptions,
     searchLeadPrecalculationTnVed,
     stageLabel,
@@ -21,9 +23,11 @@ const props = defineProps({
     leadId: { type: [Number, null], default: null },
     performers: { type: Array, default: () => [] },
     importCostMeta: { type: Object, default: () => ({}) },
+    currencyOptions: { type: Array, default: () => [] },
 });
 
 const emit = defineEmits(['apply-finance']);
+const breakdownOfferCurrency = ref('RUB');
 
 const calculating = ref(false);
 const calculateError = ref('');
@@ -63,9 +67,41 @@ const freight = computed({
     },
 });
 
+const offer = computed({
+    get: () => precalculation.value?.offer ?? { mode: 'breakdown', currency: 'RUB', exchange_rates: {} },
+    set: (value) => {
+        precalculation.value = {
+            ...precalculation.value,
+            offer: value,
+        };
+    },
+});
+
+const offerComputed = computed(() => computedTotals.value?.offer ?? null);
+const offerRateCurrencies = computed(() => currenciesNeedingOfferRates(serviceLines.value, offer.value.currency));
+
 function updateFreight(patch) {
     freight.value = { ...freight.value, ...patch };
     scheduleCalculate();
+}
+
+function updateOffer(patch) {
+    const next = { ...offer.value, ...patch };
+    if (patch.exchange_rates) {
+        next.exchange_rates = { ...offer.value.exchange_rates, ...patch.exchange_rates };
+    }
+    offer.value = next;
+    scheduleCalculate();
+}
+
+function setOfferExchangeRate(code, value) {
+    const rates = { ...offer.value.exchange_rates };
+    if (value === '' || value === null || value === undefined) {
+        delete rates[code];
+    } else {
+        rates[code] = Number(value);
+    }
+    updateOffer({ exchange_rates: rates });
 }
 
 function updateStatus(status) {
@@ -119,15 +155,55 @@ function pullLogisticsFromLegs() {
 }
 
 function applyTotalsToFinance() {
-    const grandTotal = computedTotals.value?.grand_total;
-    if (grandTotal === null || grandTotal === undefined) {
+    const offerResult = offerComputed.value;
+
+    if (offer.value.mode === 'single') {
+        if (offerResult?.single_total == null) {
+            return;
+        }
+
+        emit('apply-finance', {
+            target_price: offerResult.single_total,
+            target_currency: offer.value.currency,
+            calculated_cost: offerResult.logistics_single_total ?? null,
+        });
+
         return;
     }
 
+    const byCurrency = offerResult?.totals_by_currency ?? {};
+    const chosen = breakdownOfferCurrency.value || Object.keys(byCurrency)[0];
+    if (!chosen || byCurrency[chosen] == null) {
+        const grandTotal = computedTotals.value?.grand_total;
+        if (grandTotal == null) {
+            return;
+        }
+
+        emit('apply-finance', {
+            target_price: grandTotal,
+            target_currency: 'RUB',
+            calculated_cost: computedTotals.value?.services_total ?? null,
+        });
+
+        return;
+    }
+
+    const logistics = offerResult?.logistics_by_currency?.[chosen] ?? null;
+
     emit('apply-finance', {
-        target_price: grandTotal,
-        calculated_cost: computedTotals.value?.services_total ?? null,
+        target_price: byCurrency[chosen],
+        target_currency: chosen,
+        calculated_cost: logistics,
     });
+}
+
+function canApplyOffer() {
+    if (offer.value.mode === 'single') {
+        return offerComputed.value?.single_total != null;
+    }
+
+    const byCurrency = offerComputed.value?.totals_by_currency ?? {};
+    return Object.keys(byCurrency).length > 0 || computedTotals.value?.grand_total != null;
 }
 
 function updateGoodsLine(index, patch) {
@@ -293,7 +369,7 @@ onUnmounted(() => {
                 <button
                     type="button"
                     :class="crmBtnSecondary"
-                    :disabled="!computedTotals?.grand_total"
+                    :disabled="!canApplyOffer()"
                     @click="applyTotalsToFinance"
                 >
                     Подставить в финансы
@@ -315,6 +391,103 @@ onUnmounted(() => {
                 </select>
             </div>
         </div>
+
+        <section class="space-y-4 rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800">
+            <div>
+                <h4 class="text-sm font-semibold uppercase tracking-[0.12em] text-zinc-500">Оферта клиенту</h4>
+                <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+                    Соберите стоимость услуг с плеч: расшифровка по валютам или одна сумма через «курс к ₽» (как у товарных строк).
+                </p>
+            </div>
+
+            <div class="grid gap-3 md:grid-cols-3">
+                <div class="space-y-2">
+                    <label :class="crmLabel">Режим</label>
+                    <select
+                        :value="offer.mode"
+                        :class="crmFieldFluid"
+                        @change="updateOffer({ mode: $event.target.value })"
+                    >
+                        <option v-for="option in offerModeOptions" :key="option.value" :value="option.value">
+                            {{ option.label }}
+                        </option>
+                    </select>
+                </div>
+                <div v-if="offer.mode === 'single'" class="space-y-2">
+                    <label :class="crmLabel">Валюта оферты</label>
+                    <select
+                        :value="offer.currency"
+                        :class="crmFieldFluid"
+                        @change="updateOffer({ currency: $event.target.value })"
+                    >
+                        <option v-for="option in currencyOptions" :key="`offer-${option.value}`" :value="option.value">
+                            {{ option.label }}
+                        </option>
+                    </select>
+                </div>
+                <div v-else class="space-y-2">
+                    <label :class="crmLabel">Валюта для подстановки в финансы</label>
+                    <select v-model="breakdownOfferCurrency" :class="crmFieldFluid">
+                        <option
+                            v-for="(amount, code) in (offerComputed?.totals_by_currency ?? {})"
+                            :key="`bd-${code}`"
+                            :value="code"
+                        >
+                            {{ code }} · {{ formatPrecalculationMoney(amount, code) }}
+                        </option>
+                        <option v-if="!Object.keys(offerComputed?.totals_by_currency ?? {}).length" value="RUB">RUB</option>
+                    </select>
+                </div>
+            </div>
+
+            <div v-if="offer.mode === 'single' && offerRateCurrencies.length" class="grid gap-3 md:grid-cols-3">
+                <div
+                    v-for="code in offerRateCurrencies"
+                    :key="`offer-rate-${code}`"
+                    class="space-y-2"
+                >
+                    <label :class="crmLabel">Курс {{ code }} к ₽</label>
+                    <input
+                        :value="offer.exchange_rates?.[code] ?? ''"
+                        type="number"
+                        min="0"
+                        step="0.0001"
+                        :class="crmFieldFluid"
+                        placeholder="Как у товаров"
+                        @input="setOfferExchangeRate(code, $event.target.value === '' ? null : $event.target.value)"
+                    >
+                </div>
+            </div>
+
+            <div v-if="offerComputed" class="space-y-2 rounded-xl bg-zinc-50 p-3 text-sm dark:bg-zinc-900/40">
+                <template v-if="offer.mode === 'breakdown'">
+                    <div class="font-medium">Итого по валютам (услуги):</div>
+                    <div
+                        v-for="(amount, code) in offerComputed.totals_by_currency"
+                        :key="`tot-${code}`"
+                        class="tabular-nums"
+                    >
+                        {{ formatPrecalculationMoney(amount, code) }}
+                    </div>
+                    <p v-if="!Object.keys(offerComputed.totals_by_currency ?? {}).length" class="text-zinc-500">Нет строк услуг со суммами.</p>
+                </template>
+                <template v-else>
+                    <div class="font-medium">
+                        Оферта:
+                        <span class="tabular-nums">
+                            {{ offerComputed.single_total == null ? '—' : formatPrecalculationMoney(offerComputed.single_total, offer.currency) }}
+                        </span>
+                    </div>
+                    <div class="text-zinc-500">
+                        Логистика в той же валюте:
+                        {{ offerComputed.logistics_single_total == null ? '—' : formatPrecalculationMoney(offerComputed.logistics_single_total, offer.currency) }}
+                    </div>
+                </template>
+                <ul v-if="offerComputed.warnings?.length" class="list-disc pl-5 text-amber-700 dark:text-amber-300">
+                    <li v-for="warning in offerComputed.warnings" :key="warning">{{ warning }}</li>
+                </ul>
+            </div>
+        </section>
 
         <section class="space-y-3 rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800">
             <h4 class="text-sm font-semibold uppercase tracking-[0.12em] text-zinc-500">Фрахт на отправление</h4>
@@ -564,7 +737,7 @@ onUnmounted(() => {
             <div
                 v-for="(line, index) in serviceLines"
                 :key="line.id"
-                class="grid gap-3 rounded-2xl border border-zinc-200 p-4 md:grid-cols-[minmax(0,1fr)_10rem_10rem_auto] md:items-end dark:border-zinc-800"
+                class="grid gap-3 rounded-2xl border border-zinc-200 p-4 md:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_8rem_8rem_8rem_8rem_auto] lg:items-end dark:border-zinc-800"
             >
                 <div class="space-y-2">
                     <label :class="crmLabel">Название</label>
@@ -577,13 +750,36 @@ onUnmounted(() => {
                     <p v-if="line.stage" class="text-xs text-zinc-500">{{ stageLabel(line.stage) }}</p>
                 </div>
                 <div class="space-y-2">
-                    <label :class="crmLabel">Сумма, ₽</label>
+                    <label :class="crmLabel">Сумма</label>
                     <input
                         :value="line.amount ?? ''"
                         type="number"
                         min="0"
                         :class="crmFieldFluid"
                         @input="updateServiceLine(index, { amount: $event.target.value === '' ? null : Number($event.target.value) })"
+                    >
+                </div>
+                <div class="space-y-2">
+                    <label :class="crmLabel">Валюта</label>
+                    <select
+                        :value="line.currency"
+                        :class="crmFieldFluid"
+                        @change="updateServiceLine(index, { currency: $event.target.value })"
+                    >
+                        <option v-for="option in currencyOptions" :key="`svc-cur-${option.value}`" :value="option.value">
+                            {{ option.label }}
+                        </option>
+                    </select>
+                </div>
+                <div v-if="line.currency !== 'RUB'" class="space-y-2">
+                    <label :class="crmLabel">Курс к ₽</label>
+                    <input
+                        :value="line.exchange_rate ?? ''"
+                        type="number"
+                        min="0"
+                        step="0.0001"
+                        :class="crmFieldFluid"
+                        @input="updateServiceLine(index, { exchange_rate: $event.target.value === '' ? null : Number($event.target.value) })"
                     >
                 </div>
                 <div class="space-y-2">

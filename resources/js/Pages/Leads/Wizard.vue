@@ -297,6 +297,9 @@
                 v-else-if="activeTab === 'route'"
                 v-model:performers="form.performers"
                 v-model:route-points="form.route_points"
+                :currency-options="currencyOptions"
+                :payment-form-options="paymentFormOptions"
+                :default-currency="form.target_currency || 'RUB'"
             />
 
             <LeadWizardCargoTab
@@ -316,6 +319,7 @@
                 :lead-id="selectedLeadId"
                 :performers="form.performers"
                 :import-cost-meta="importCostPrecalculationMeta"
+                :currency-options="currencyOptions"
                 @apply-finance="applyPrecalculationFinance"
             />
 
@@ -326,6 +330,7 @@
                 v-model:calculated-cost="form.calculated_cost"
                 v-model:customer-payment-form="form.customer_payment_form"
                 v-model:carrier-payment-form="form.carrier_payment_form"
+                v-model:performers="form.performers"
                 :currency-options="currencyOptions"
                 :payment-form-options="paymentFormOptions"
                 :expected-margin="form.expected_margin"
@@ -1293,6 +1298,10 @@ function markStatusTouchedByUser() {
 function applyPrecalculationFinance(payload) {
     if (payload?.target_price !== undefined && payload?.target_price !== null) {
         form.target_price = payload.target_price;
+    }
+
+    if (payload?.target_currency) {
+        form.target_currency = payload.target_currency;
     }
 
     if (payload?.calculated_cost !== undefined && payload?.calculated_cost !== null) {

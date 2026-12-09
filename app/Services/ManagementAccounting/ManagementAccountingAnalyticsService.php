@@ -30,6 +30,10 @@ class ManagementAccountingAnalyticsService
 
     public const PERIOD_YEAR = 'year';
 
+    public const PERIOD_CUSTOM = 'custom';
+
+    public const CUSTOM_PERIOD_MAX_DAYS = 366;
+
     /**
      * @return array{
      *     period_type: string,
@@ -97,11 +101,15 @@ class ManagementAccountingAnalyticsService
      *     }|null
      * }
      */
-    public function build(string $periodType, ?string $periodAnchor = null): array
-    {
+    public function build(
+        string $periodType,
+        ?string $periodAnchor = null,
+        ?string $periodFrom = null,
+        ?string $periodTo = null,
+    ): array {
         $periodType = $this->normalizePeriodType($periodType);
         $anchor = $this->resolveAnchor($periodAnchor);
-        $bounds = $this->resolveBounds($periodType, $anchor);
+        $bounds = $this->resolveBounds($periodType, $anchor, $periodFrom, $periodTo);
 
         $categories = ManagementExpenseCategory::query()
             ->where('is_active', true)
@@ -132,14 +140,15 @@ class ManagementAccountingAnalyticsService
         $varianceRows = [];
         $payrollVariance = null;
 
-        if ($planContext['snapshot'] instanceof BudgetPlanSnapshot) {
-            $varianceRows = $this->varianceService->compare(
-                $planContext['snapshot'],
-                $bounds['start'],
-                $bounds['end'],
+        if ($planContext['source'] !== 'none') {
+            $varianceRows = $this->varianceService->compareFromPlanMap(
+                $planByCategory,
                 $categories,
                 $aggregates['by_category'],
             );
+        }
+
+        if ($planContext['snapshot'] instanceof BudgetPlanSnapshot) {
             $payrollVariance = $this->varianceService->payrollVariance(
                 $planContext['snapshot'],
                 $bounds['start'],
@@ -147,9 +156,13 @@ class ManagementAccountingAnalyticsService
             );
         }
 
+        $softMap = $this->softMapStatus();
+
         return [
             'period_type' => $periodType,
-            'period_anchor' => $anchor->toDateString(),
+            'period_anchor' => $bounds['start']->toDateString(),
+            'period_from' => $bounds['start']->toDateString(),
+            'period_to' => $bounds['end']->toDateString(),
             'period_start' => $bounds['start']->toDateString(),
             'period_end' => $bounds['end']->toDateString(),
             'period_label' => $bounds['label'],
@@ -196,10 +209,34 @@ class ManagementAccountingAnalyticsService
             'pivot' => $pivot,
             'plan_available' => $planAvailable,
             'plan_source' => $planContext['source'],
+            'plan_official' => $planContext['source'] === 'snapshot',
             'plan_snapshot' => $planContext['snapshot_meta'],
+            'soft_map_ready' => $softMap['ready'],
+            'soft_map_unmapped_count' => $softMap['unmapped_count'],
+            'variance_ready' => $softMap['ready'] && $planContext['source'] !== 'none',
             'variance_rows' => $varianceRows,
             'payroll_variance' => $payrollVariance,
             'full_picture' => $this->fullPictureService->build($bounds['start'], $bounds['end']),
+        ];
+    }
+
+    /**
+     * @return array{ready: bool, unmapped_count: int}
+     */
+    private function softMapStatus(): array
+    {
+        if (! Schema::hasTable('budget_opex_articles')
+            || ! Schema::hasColumn('budget_opex_articles', 'management_expense_category_id')) {
+            return ['ready' => false, 'unmapped_count' => 0];
+        }
+
+        $total = (int) BudgetOpexArticle::query()->count();
+        $mapped = (int) BudgetOpexArticle::query()->whereNotNull('management_expense_category_id')->count();
+        $unmapped = max(0, $total - $mapped);
+
+        return [
+            'ready' => $total > 0 && $unmapped === 0,
+            'unmapped_count' => $unmapped,
         ];
     }
 
@@ -251,7 +288,12 @@ class ManagementAccountingAnalyticsService
 
     public function normalizePeriodType(string $periodType): string
     {
-        return in_array($periodType, [self::PERIOD_MONTH, self::PERIOD_QUARTER, self::PERIOD_YEAR], true)
+        return in_array($periodType, [
+            self::PERIOD_MONTH,
+            self::PERIOD_QUARTER,
+            self::PERIOD_YEAR,
+            self::PERIOD_CUSTOM,
+        ], true)
             ? $periodType
             : self::PERIOD_MONTH;
     }
@@ -268,8 +310,33 @@ class ManagementAccountingAnalyticsService
     /**
      * @return array{start: CarbonImmutable, end: CarbonImmutable, label: string}
      */
-    private function resolveBounds(string $periodType, CarbonImmutable $anchor): array
-    {
+    private function resolveBounds(
+        string $periodType,
+        CarbonImmutable $anchor,
+        ?string $periodFrom = null,
+        ?string $periodTo = null,
+    ): array {
+        if ($periodType === self::PERIOD_CUSTOM) {
+            $start = $this->resolveAnchor($periodFrom ?: $anchor->toDateString());
+            $end = $this->resolveAnchor($periodTo ?: $start->toDateString());
+            if ($end->lt($start)) {
+                [$start, $end] = [$end, $start];
+            }
+            if ($start->diffInDays($end) > self::CUSTOM_PERIOD_MAX_DAYS) {
+                $end = $start->addDays(self::CUSTOM_PERIOD_MAX_DAYS);
+            }
+
+            return [
+                'start' => $start,
+                'end' => $end->endOfDay(),
+                'label' => sprintf(
+                    '%s — %s',
+                    $start->format('d.m.Y'),
+                    $end->format('d.m.Y'),
+                ),
+            ];
+        }
+
         return match ($periodType) {
             self::PERIOD_QUARTER => [
                 'start' => $anchor->startOfQuarter(),

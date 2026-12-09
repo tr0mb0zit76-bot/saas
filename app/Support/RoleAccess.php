@@ -65,8 +65,11 @@ class RoleAccess
             ['key' => 'finance_payment_reconcile', 'label' => 'Разнос платежей', 'description' => 'Загрузка банковской выписки и разнесение операций по заявкам и статьям'],
             ['key' => 'tasks', 'label' => 'Задачи', 'description' => 'Управление внутренними и клиентскими задачами'],
             ['key' => 'kanban', 'label' => 'Канбан', 'description' => 'Визуальная доска задач'],
-            ['key' => 'pipeline', 'label' => 'Pipeline', 'description' => 'Сквозная доска заказов и лидов по этапам'],
-            ['key' => 'company_planning', 'label' => 'План компании', 'description' => 'Управленческие инициативы, этапы, сроки и бюджет'],
+            ['key' => 'executive_assistant', 'label' => 'Помощник руководителя', 'description' => 'Общий доступ к модулю; при выборе компонентов уточните строки ниже'],
+            ['key' => 'disposition', 'label' => 'Помощник руководителя: диспозиция', 'description' => 'Суточная диспозиция ТС и заказов'],
+            ['key' => 'pipeline', 'label' => 'Помощник руководителя: Pipeline', 'description' => 'Сквозная доска заказов и лидов по этапам'],
+            ['key' => 'company_planning', 'label' => 'Помощник руководителя: план компании', 'description' => 'Управленческие инициативы, этапы, сроки и бюджет'],
+            ['key' => 'sales_assistant_book_analytics', 'label' => 'Помощник руководителя: статистика тестов', 'description' => 'Результаты прохождения тестов в Книге продаж'],
             ['key' => 'reports', 'label' => 'Отчеты', 'description' => 'Финансовые и операционные отчеты'],
             ['key' => 'modules', 'label' => 'Модули', 'description' => 'Каталог доступных модулей; при выборе компонентов уточните строки ниже'],
             ['key' => 'modules_catalog', 'label' => 'Модули: каталог', 'description' => 'Страница со списком модулей'],
@@ -77,7 +80,6 @@ class RoleAccess
             ['key' => 'scripts', 'label' => 'Помощник продавца', 'description' => 'Общий доступ к модулю; при выборе компонентов уточните строки ниже'],
             ['key' => 'sales_assistant_scripts', 'label' => 'Помощник продавца: скрипты', 'description' => 'Список сценариев и прохождение шагов (в т.ч. из тренажёра)'],
             ['key' => 'sales_assistant_book', 'label' => 'Помощник продавца: книга продаж', 'description' => 'База знаний и статьи'],
-            ['key' => 'sales_assistant_book_analytics', 'label' => 'Помощник продавца: статистика тестов', 'description' => 'Результаты прохождения тестов в Книге продаж'],
             ['key' => 'sales_assistant_trainer', 'label' => 'Помощник продавца: тренажёр', 'description' => 'Запуск тренировок по сценариям'],
             ['key' => 'sales_assistant_trainer_analytics', 'label' => 'Помощник продавца: аналитика тренажёра', 'description' => 'Сводки и отчёты по тренировкам'],
             ['key' => 'sales_assistant_counter', 'label' => 'Считалка', 'description' => 'Помощник продавца: калькулятор маржи и ставок для переговоров'],
@@ -125,11 +127,11 @@ class RoleAccess
     {
         return match ($roleName) {
             'admin' => static::visibilityAreaKeys(),
-            'supervisor' => ['dashboard', 'dashboard_tiles', 'leads', 'orders', 'load_board', 'pipeline', 'company_planning', 'scripts', 'users', 'contractors', 'drivers', 'documents', 'finance_salary', 'payment_schedules', 'tasks', 'kanban', 'reports', 'settings_motivation'],
-            'manager' => ['dashboard', 'dashboard_tiles', 'leads', 'orders', 'load_board', 'pipeline', 'scripts', 'contractors', 'documents', 'payment_schedules', 'tasks', 'kanban', 'reports'],
-            'dispatcher' => ['dashboard', 'dashboard_tiles', 'orders', 'load_board', 'pipeline', 'scripts', 'drivers', 'payment_schedules', 'tasks', 'kanban'],
+            'supervisor' => ['dashboard', 'dashboard_tiles', 'leads', 'orders', 'load_board', 'executive_assistant', 'disposition', 'pipeline', 'company_planning', 'scripts', 'users', 'contractors', 'drivers', 'documents', 'finance_salary', 'payment_schedules', 'tasks', 'kanban', 'reports', 'settings_motivation'],
+            'manager' => ['dashboard', 'dashboard_tiles', 'leads', 'orders', 'load_board', 'pipeline', 'disposition', 'scripts', 'contractors', 'documents', 'payment_schedules', 'tasks', 'kanban', 'reports'],
+            'dispatcher' => ['dashboard', 'dashboard_tiles', 'orders', 'load_board', 'pipeline', 'disposition', 'scripts', 'drivers', 'payment_schedules', 'tasks', 'kanban'],
             'accountant' => ['dashboard', 'dashboard_tiles', 'orders', 'pipeline', 'documents', 'finance_salary', 'payment_schedules', 'finance_payment_reconcile', 'tasks', 'kanban', 'reports'],
-            'clerk' => ['dashboard', 'dashboard_tiles', 'orders', 'pipeline', 'scripts', 'documents', 'contractors', 'payment_schedules', 'tasks', 'kanban'],
+            'clerk' => ['dashboard', 'dashboard_tiles', 'orders', 'pipeline', 'disposition', 'scripts', 'documents', 'contractors', 'payment_schedules', 'tasks', 'kanban'],
             'viewer' => ['dashboard', 'dashboard_tiles', 'orders', 'pipeline'],
             default => ['dashboard'],
         };
@@ -519,6 +521,7 @@ class RoleAccess
         }
 
         $expanded = static::expandLegacySalesAssistantVisibilityAreas(array_values(array_unique($filtered)));
+        $expanded = static::expandLegacyExecutiveAssistantVisibilityAreas($expanded);
         $expanded = static::expandLegacyModulesVisibilityAreas($expanded);
         $expanded = static::expandLegacyOwnFleetVisibilityAreas($expanded);
         $expanded = static::expandLegacyOrdersPlanningVisibilityAreas($expanded);
@@ -529,7 +532,7 @@ class RoleAccess
     }
 
     /**
-     * Роли с доступом к заказам автоматически получают Pipeline (обратная совместимость).
+     * Роли с доступом к заказам автоматически получают Pipeline и Диспозицию (обратная совместимость).
      *
      * @param  list<string>  $areas
      * @return list<string>
@@ -540,7 +543,43 @@ class RoleAccess
             $areas[] = 'pipeline';
         }
 
+        if (in_array('orders', $areas, true) && ! in_array('disposition', $areas, true)) {
+            $areas[] = 'disposition';
+        }
+
         return array_values(array_unique($areas));
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function executiveAssistantComponentKeys(): array
+    {
+        return [
+            'disposition',
+            'pipeline',
+            'company_planning',
+            'sales_assistant_book_analytics',
+        ];
+    }
+
+    /**
+     * @param  list<string>  $areas
+     * @return list<string>
+     */
+    public static function expandLegacyExecutiveAssistantVisibilityAreas(array $areas): array
+    {
+        if (! in_array('executive_assistant', $areas, true)) {
+            return array_values(array_unique($areas));
+        }
+
+        foreach (static::executiveAssistantComponentKeys() as $key) {
+            if (in_array($key, $areas, true)) {
+                return array_values(array_unique($areas));
+            }
+        }
+
+        return array_values(array_unique([...$areas, ...static::executiveAssistantComponentKeys()]));
     }
 
     /**
@@ -627,7 +666,6 @@ class RoleAccess
         return [
             'sales_assistant_scripts',
             'sales_assistant_book',
-            'sales_assistant_book_analytics',
             'sales_assistant_trainer',
             'sales_assistant_trainer_analytics',
             'sales_assistant_counter',
@@ -671,12 +709,29 @@ class RoleAccess
             return static::hasSalesAssistantSubmoduleAccess($areas, $required);
         }
 
+        $executiveKeys = static::executiveAssistantComponentKeys();
+        if (in_array($required, $executiveKeys, true)) {
+            return static::hasExecutiveAssistantSubmoduleAccess($areas, $required);
+        }
+
         if ($required === 'scripts') {
             if (in_array('scripts', $areas, true)) {
                 return true;
             }
 
             foreach ($assistantKeys as $key) {
+                if (in_array($key, $areas, true)) {
+                    return true;
+                }
+            }
+        }
+
+        if ($required === 'executive_assistant') {
+            if (in_array('executive_assistant', $areas, true)) {
+                return true;
+            }
+
+            foreach ($executiveKeys as $key) {
                 if (in_array($key, $areas, true)) {
                     return true;
                 }
@@ -760,6 +815,32 @@ class RoleAccess
         }
 
         foreach (static::salesAssistantComponentKeys() as $key) {
+            if (in_array($key, $areas, true)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param  list<string>  $areas
+     */
+    public static function hasExecutiveAssistantSubmoduleAccess(array $areas, string $submoduleKey): bool
+    {
+        if (! in_array($submoduleKey, static::executiveAssistantComponentKeys(), true)) {
+            return false;
+        }
+
+        if (in_array($submoduleKey, $areas, true)) {
+            return true;
+        }
+
+        if (! in_array('executive_assistant', $areas, true)) {
+            return false;
+        }
+
+        foreach (static::executiveAssistantComponentKeys() as $key) {
             if (in_array($key, $areas, true)) {
                 return false;
             }
@@ -1556,7 +1637,14 @@ class RoleAccess
      */
     public static function canViewSalesBookQuizInsights(?User $user): bool
     {
-        return static::canReadSalesBook($user);
+        if (! static::canReadSalesBook($user)) {
+            return false;
+        }
+
+        return static::hasVisibilityArea(
+            static::userVisibilityAreas($user),
+            'sales_assistant_book_analytics',
+        );
     }
 
     /**

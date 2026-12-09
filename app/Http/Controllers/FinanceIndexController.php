@@ -3,12 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Models\ManagementBankAccount;
+use App\Models\ManagementExpenseCategory;
 use App\Models\ManagementStatementImport;
+use App\Models\User;
+use App\Services\Finance\CashFlowControlDashboardService;
 use App\Services\Finance\FinanceOverviewService;
 use App\Services\ManagementAccounting\ManagementBankAccountSyncService;
+use App\Services\ManagementAccounting\ThinCashBalanceService;
 use App\Support\PaymentScheduleAutomaticStatus;
 use App\Support\PaymentScheduleTableColumns;
 use App\Support\RoleAccess;
+use App\Support\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -16,8 +21,11 @@ use Inertia\Response;
 
 class FinanceIndexController extends Controller
 {
-    public function __invoke(Request $request, FinanceOverviewService $financeOverview): Response|RedirectResponse
-    {
+    public function __invoke(
+        Request $request,
+        FinanceOverviewService $financeOverview,
+        CashFlowControlDashboardService $cashFlowDashboard,
+    ): Response|RedirectResponse {
         if ($request->query('section') === 'documents') {
             return redirect()->route('finance.index');
         }
@@ -29,22 +37,43 @@ class FinanceIndexController extends Controller
             default => 'overview',
         };
 
-        if ($activeSubmodule === 'cashflow' && ! RoleAccess::canViewPaymentSchedules($user)) {
-            return redirect()->route('finance.index');
+        $tenant = TenantContext::get();
+        $paymentSchedulesFeature = (bool) ($tenant?->featureEnabled('payment_schedules'));
+        $canViewSchedules = RoleAccess::canViewPaymentSchedules($user) && $paymentSchedulesFeature;
+
+        if ($activeSubmodule === 'cashflow') {
+            if (! RoleAccess::canViewPaymentSchedules($user)) {
+                return redirect()->route('finance.index');
+            }
+            // ADR-025 P0: Start without payment_schedules must not open cashflow dashboard.
+            abort_unless($paymentSchedulesFeature, 403);
         }
 
         PaymentScheduleAutomaticStatus::refreshForUser($user);
 
-        $cashFlow = $financeOverview->cashFlowJournal($user);
-        $cashFlowStats = $financeOverview->cashFlowStats($user);
+        $cashFlow = $canViewSchedules
+            ? $financeOverview->cashFlowJournal($user)
+            : collect();
+        $cashFlowStats = $canViewSchedules
+            ? $financeOverview->cashFlowStats($user)
+            : $financeOverview->defaultCashFlowStats();
 
-        $cashflowTab = (string) $request->query('cashflow_tab', 'schedule');
-        if (! in_array($cashflowTab, ['schedule', 'reconcile'], true)) {
-            $cashflowTab = 'schedule';
+        $canAccessManagementAccounting = RoleAccess::canAccessManagementAccounting($user)
+            && (bool) ($tenant?->featureEnabled('management_accounting'));
+        $canAccessPaymentReconcile = RoleAccess::canAccessPaymentReconcile($user)
+            && $paymentSchedulesFeature;
+
+        $cashflowTab = (string) $request->query('cashflow_tab', 'control');
+        if (! in_array($cashflowTab, ['control', 'schedule', 'reconcile', 'instruments'], true)) {
+            $cashflowTab = 'control';
         }
 
-        if ($cashflowTab === 'reconcile' && ! RoleAccess::canAccessPaymentReconcile($user)) {
-            $cashflowTab = 'schedule';
+        if ($cashflowTab === 'reconcile' && ! $canAccessPaymentReconcile) {
+            $cashflowTab = 'control';
+        }
+
+        if ($cashflowTab === 'instruments' && ! $canAccessManagementAccounting) {
+            $cashflowTab = 'control';
         }
 
         $payload = [
@@ -58,21 +87,81 @@ class FinanceIndexController extends Controller
             'todays_cash_flow' => $cashFlowStats['periods']['today'],
             'cash_flow_stats' => $cashFlowStats,
             'can_access_salary_module' => RoleAccess::canAccessFinanceSalary($user),
-            'can_access_management_accounting' => RoleAccess::canAccessManagementAccounting($user),
-            'can_access_payment_reconcile' => RoleAccess::canAccessPaymentReconcile($user),
-            'can_access_payment_schedules' => RoleAccess::canViewPaymentSchedules($user),
-            'can_manage_payment_schedule' => RoleAccess::canManagePaymentSchedules($user),
-            'can_show_payment_schedule_actions' => RoleAccess::canShowPaymentScheduleActionsColumn($user),
-            'can_payment_schedule_record_payment' => RoleAccess::canRecordPaymentOnPaymentSchedule($user),
-            'can_payment_schedule_cancel_row' => RoleAccess::canCancelPaymentScheduleRow($user),
+            'can_access_management_accounting' => $canAccessManagementAccounting,
+            'can_access_budgeting' => RoleAccess::canAccessBudgeting($user)
+                && (bool) ($tenant?->featureEnabled('budgeting')),
+            'can_access_payment_reconcile' => $canAccessPaymentReconcile,
+            'can_access_payment_schedules' => $canViewSchedules,
+            'can_manage_payment_schedule' => RoleAccess::canManagePaymentSchedules($user) && $paymentSchedulesFeature,
+            'can_show_payment_schedule_actions' => RoleAccess::canShowPaymentScheduleActionsColumn($user) && $paymentSchedulesFeature,
+            'can_payment_schedule_record_payment' => RoleAccess::canRecordPaymentOnPaymentSchedule($user) && $paymentSchedulesFeature,
+            'can_payment_schedule_cancel_row' => RoleAccess::canCancelPaymentScheduleRow($user) && $paymentSchedulesFeature,
             'paymentScheduleColumns' => PaymentScheduleTableColumns::options(),
         ];
+
+        if ($activeSubmodule === 'cashflow' && $cashflowTab === 'control') {
+            $payload['cashflow_dashboard'] = $cashFlowDashboard->build($user, [
+                'period' => (string) $request->query('cf_period', 'M'),
+                'flow' => (string) $request->query('cf_flow', 'total'),
+                'overlay' => (string) $request->query('cf_overlay', 'fact_plus_expectations'),
+                'direction' => $request->query('cf_direction'),
+                'anchor' => $request->query('cf_anchor'),
+            ]);
+        }
 
         if ($activeSubmodule === 'cashflow' && $cashflowTab === 'reconcile') {
             $payload = [...$payload, ...$this->statementReconcileProps($request)];
         }
 
+        if ($activeSubmodule === 'cashflow' && $cashflowTab === 'instruments') {
+            $payload = [...$payload, ...$this->instrumentsProps($user)];
+        }
+
         return Inertia::render('Finance/Index', $payload);
+    }
+
+    /**
+     * @param  User|null  $user
+     * @return array<string, mixed>
+     */
+    private function instrumentsProps(?User $user): array
+    {
+        ManagementBankAccount::ensureManualInstruments();
+
+        $bankAccounts = ManagementBankAccount::query()
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->get(['id', 'bank_name', 'account_number', 'account_mask', 'currency', 'opening_balance', 'opening_balance_as_of', 'opening_balance_source'])
+            ->map(static fn (ManagementBankAccount $account): array => [
+                'id' => $account->id,
+                'bank_name' => $account->bank_name,
+                'account_mask' => $account->account_mask,
+                'currency' => $account->currency,
+                'instrument' => ManagementBankAccount::instrumentFor($account->account_number),
+                'opening_balance' => $account->opening_balance !== null ? (float) $account->opening_balance : null,
+                'opening_balance_as_of' => $account->opening_balance_as_of?->toDateString(),
+                'opening_balance_source' => $account->opening_balance_source,
+            ]);
+
+        $categories = ManagementExpenseCategory::query()
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->get(['id', 'parent_id', 'code', 'name', 'kind', 'flow'])
+            ->map(static fn (ManagementExpenseCategory $category): array => [
+                'id' => $category->id,
+                'parent_id' => $category->parent_id,
+                'code' => $category->code,
+                'name' => $category->name,
+                'kind' => $category->kind,
+                'flow' => $category->flow ?? 'out',
+            ]);
+
+        return [
+            'thin_cash' => app(ThinCashBalanceService::class)->build(),
+            'bank_accounts' => $bankAccounts,
+            'manual_entry_categories' => $categories,
+            'can_manage_manual_entries' => RoleAccess::canAccessPaymentReconcile($user),
+        ];
     }
 
     /**

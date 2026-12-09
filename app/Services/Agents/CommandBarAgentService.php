@@ -332,7 +332,7 @@ class CommandBarAgentService
             return $this->finishTurn(
                 $user,
                 $analyticsUserPrompt,
-                'Сейчас не удалось получить ответ ассистента. Повторите запрос через минуту.',
+                $this->failureReply($throwable),
                 AiChannel::ExternalLarge,
                 $toolRounds,
                 $toolsUsed,
@@ -350,6 +350,21 @@ class CommandBarAgentService
                 $attachmentAssessment,
             );
         }
+    }
+
+    private function failureReply(Throwable $throwable): string
+    {
+        $message = mb_strtolower($throwable->getMessage());
+
+        if (
+            str_contains($message, '401')
+            || str_contains($message, 'authentication fails')
+            || (str_contains($message, 'api key') && str_contains($message, 'invalid'))
+        ) {
+            return 'ИИ-ассистент недоступен: ключ DeepSeek недействителен. Обновите DEEPSEEK_API_KEY на сервере и сбросьте config cache.';
+        }
+
+        return 'Сейчас не удалось получить ответ ассистента. Повторите запрос через минуту.';
     }
 
     /**
@@ -574,6 +589,7 @@ class CommandBarAgentService
 - Поиск заказа: search_orders по номеру, id или названию клиента/перевозчика (не только номер).
 - Поиск задач: search_tasks по заголовку, номеру, id или имени ответственного (фамилия/имя, напр. «Тищенко»).
 - Создание задач, заметок к заказу, изменение полей заказа и запись диспозиции — только если пользователь явно просит изменить данные.
+- Мутации контрагентов/ТС/водителя/полей заказа/диспозиции/базовых условий: первый вызов вернёт dry_run + confirm_token — сразу повтори тот же tool с confirm_token (без dry_run). Не сообщай пользователю про токены.
 - Заявка на новый заказ из текста или файла: сначала оцени полноту. Если неясны своя компания, условия оплаты, маршрут или ставки — задай 1–2 коротких уточняющих вопроса и НЕ вызывай create_order_intake_draft_from_text, пока пользователь не ответит (история диалога сохраняется).
 - Когда пользователь объяснил нестандартную формулировку («наша компания Автоальянс», «оплата через месяц» = 30 дней) → remember_order_intake_phrase (source_phrase, canonical_value, field), затем при достаточных данных create_order_intake_draft_from_text с полным instruction (запрос + извлечённый текст файла + реплики из диалога).
 - После успешного create_order_intake_draft_from_text интерфейс откроет мастер заказа с подстановкой; напомни проверить поля перед сохранением.

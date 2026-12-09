@@ -70,7 +70,7 @@
         </section>
 
         <p v-if="scripts.length === 0" class="text-sm text-zinc-500 dark:text-zinc-400">
-            Сценарии пока не добавлены. Администратор может загрузить демо: <code class="rounded bg-zinc-100 px-1 dark:bg-zinc-800">php artisan db:seed --class=SalesScriptsDemoSeeder</code>
+            Сценарии пока не добавлены. Создайте первый в конструкторе или дождитесь автозагрузки демо для тарифа с модулем «Скрипты».
         </p>
     </div>
 </template>

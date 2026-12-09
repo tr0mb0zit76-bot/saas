@@ -74,12 +74,19 @@
                     </Link>
                     <h1 :class="crmPageTitle">График оплат</h1>
                     <p :class="crmPageLead">
-                        План и факт по строкам графика заказов; разнос банковских выписок — отдельной вкладкой.
+                        Контроль плана, таблица графика, разнос выписки и наличные/карта — вкладки одного инструмента.
+                        Управленческий ОПиУ — отдельно в «Управленческий учёт».
                     </p>
                 </div>
             </div>
 
-            <div v-if="can_access_payment_reconcile" class="flex shrink-0 flex-wrap gap-2 border-b border-zinc-200 pb-2 dark:border-zinc-700">
+            <div class="flex shrink-0 flex-wrap gap-2 border-b border-zinc-200 pb-2 dark:border-zinc-700">
+                <Link
+                    href="/finance?section=cashflow&cashflow_tab=control"
+                    :class="cashflowTab === 'control' ? cashflowTabActiveClass : cashflowTabClass"
+                >
+                    Контроль плана
+                </Link>
                 <Link
                     href="/finance?section=cashflow&cashflow_tab=schedule"
                     :class="cashflowTab === 'schedule' ? cashflowTabActiveClass : cashflowTabClass"
@@ -87,19 +94,52 @@
                     График
                 </Link>
                 <Link
+                    v-if="can_access_payment_reconcile"
                     href="/finance?section=cashflow&cashflow_tab=reconcile"
                     :class="cashflowTab === 'reconcile' ? cashflowTabActiveClass : cashflowTabClass"
                 >
                     Разнос выписки
                 </Link>
+                <Link
+                    v-if="can_access_management_accounting"
+                    href="/finance?section=cashflow&cashflow_tab=instruments"
+                    :class="cashflowTab === 'instruments' ? cashflowTabActiveClass : cashflowTabClass"
+                >
+                    Наличные / карта
+                </Link>
+            </div>
+
+            <div
+                v-if="cashflowTab === 'control'"
+                class="min-h-0 flex-1 space-y-4 overflow-y-auto"
+            >
+                <CashFlowControlDashboard
+                    v-if="cashflow_dashboard"
+                    :dashboard="cashflow_dashboard"
+                />
             </div>
 
             <ManagementAccountingStatementImports
-                v-if="cashflowTab === 'reconcile' && can_access_payment_reconcile"
+                v-else-if="cashflowTab === 'reconcile' && can_access_payment_reconcile"
                 :imports="statement_imports"
                 :bank_accounts="bank_accounts"
                 :default_bank_account_id="default_bank_account_id"
             />
+
+            <div
+                v-else-if="cashflowTab === 'instruments' && can_access_management_accounting"
+                class="min-h-0 flex-1 space-y-4 overflow-y-auto"
+            >
+                <div class="flex flex-wrap justify-end gap-2">
+                    <ManagementAccountingManualEntryModal
+                        v-if="can_manage_manual_entries"
+                        :bank-accounts="bank_accounts"
+                        :categories="manual_entry_categories"
+                        :can-manage="can_manage_manual_entries"
+                    />
+                </div>
+                <ManagementAccountingThinCash :cash="thin_cash" :bank-accounts="bank_accounts" />
+            </div>
 
             <template v-else>
 
@@ -221,8 +261,11 @@ import { Link, usePage } from '@inertiajs/vue3';
 import { AlertTriangle, ArrowLeft, BarChart3, Clock, TrendingDown, TrendingUp, Wallet } from 'lucide-vue-next';
 import CrmLayout from '@/Layouts/CrmLayout.vue';
 import { crmModuleCard, crmPageLead, crmPageTitle, crmPanel } from '@/support/crmUi.js';
+import CashFlowControlDashboard from '@/Components/Finance/CashFlowControlDashboard.vue';
 import CashFlowGrid from '@/Components/Finance/CashFlowGrid.vue';
+import ManagementAccountingManualEntryModal from '@/Components/Finance/ManagementAccountingManualEntryModal.vue';
 import ManagementAccountingStatementImports from '@/Components/Finance/ManagementAccountingStatementImports.vue';
+import ManagementAccountingThinCash from '@/Components/Finance/ManagementAccountingThinCash.vue';
 import { crmTabButtonClasses } from '@/support/crmAppearance.js';
 import { summarizeCashFlowJournal } from '@/support/cashFlowJournalStats.js';
 
@@ -269,15 +312,31 @@ const props = defineProps({
     },
     cashflow_tab: {
         type: String,
-        default: 'schedule',
+        default: 'control',
+    },
+    cashflow_dashboard: {
+        type: Object,
+        default: null,
     },
     statement_imports: {
         type: Array,
         default: () => [],
     },
+    thin_cash: {
+        type: Object,
+        default: () => ({}),
+    },
     bank_accounts: {
         type: Array,
         default: () => [],
+    },
+    manual_entry_categories: {
+        type: Array,
+        default: () => [],
+    },
+    can_manage_manual_entries: {
+        type: Boolean,
+        default: false,
     },
     default_bank_account_id: {
         type: [Number, String],
@@ -288,6 +347,10 @@ const props = defineProps({
         default: false,
     },
     can_access_management_accounting: {
+        type: Boolean,
+        default: false,
+    },
+    can_access_budgeting: {
         type: Boolean,
         default: false,
     },
@@ -322,7 +385,7 @@ const props = defineProps({
 });
 
 const activeSubmodule = computed(() => props.active_submodule);
-const cashflowTab = computed(() => props.cashflow_tab ?? 'schedule');
+const cashflowTab = computed(() => props.cashflow_tab ?? 'control');
 const cashflowTabClass = 'rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800';
 const cashflowTabActiveClass = crmTabButtonClasses(true);
 
@@ -423,6 +486,24 @@ const submoduleTiles = computed(() => {
 
     if (props.can_access_management_accounting) {
         tiles.push({
+            key: 'working-capital',
+            title: 'Оборотный капитал',
+            description: 'ДЗ заказчиков и КЗ перевозчиков по графику оплат',
+            icon: 'Wallet',
+            accent: 'sky',
+            group: 'Учёт',
+            href: '/finance/working-capital',
+        });
+        tiles.push({
+            key: 'balance',
+            title: 'Баланс',
+            description: 'Управленческий срез оборотного капитала (не бух. баланс)',
+            icon: 'Wallet',
+            accent: 'amber',
+            group: 'Учёт',
+            href: '/finance/balance',
+        });
+        tiles.push({
             key: 'management-accounting',
             title: 'Управленческий учёт',
             description: 'Валовая маржа, факт по статьям и план из бюджетирования',
@@ -430,6 +511,18 @@ const submoduleTiles = computed(() => {
             accent: 'violet',
             group: 'Учёт',
             href: '/finance/management-accounting',
+        });
+    }
+
+    if (props.can_access_budgeting) {
+        tiles.push({
+            key: 'budgeting',
+            title: 'Бюджетирование',
+            description: 'Драйверы плана, OPEX, CVP и freeze снимка для план/факт в УУ',
+            icon: 'Wallet',
+            accent: 'sky',
+            group: 'План',
+            href: '/budgeting',
         });
     }
 

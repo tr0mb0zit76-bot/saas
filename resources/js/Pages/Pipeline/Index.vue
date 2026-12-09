@@ -172,7 +172,7 @@ import CrmLayout from '@/Layouts/CrmLayout.vue';
 import { crmBtnPrimary, crmBtnSecondaryOutline, crmGridPanel } from '@/support/crmUi.js';
 
 defineOptions({
-    layout: (h, page) => h(CrmLayout, { activeKey: 'planning', activeSubKey: 'pipeline', mainFill: true }, () => page),
+    layout: (h, page) => h(CrmLayout, { activeKey: 'executive-assistant', activeSubKey: 'pipeline', mainFill: true }, () => page),
 });
 
 const props = defineProps({

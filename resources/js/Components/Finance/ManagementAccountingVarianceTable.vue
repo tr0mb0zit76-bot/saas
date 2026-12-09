@@ -1,20 +1,24 @@
 <template>
-    <section :class="`${crmPanel} p-4`">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-            <div>
-                <h2 class="text-sm font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-                    Отклонение от плана
-                </h2>
-                <p v-if="planSnapshot" class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                    Снимок «{{ planSnapshot.period_label }}» от {{ formatDateTime(planSnapshot.approved_at) }}
-                </p>
-                <p v-else-if="planSource === 'live'" class="mt-1 text-xs text-amber-700 dark:text-amber-300">
-                    Снимок плана не зафиксирован — показан черновой план из бюджетирования.
-                </p>
-            </div>
+    <section :class="`${crmPanel} overflow-hidden`">
+        <div class="border-b border-zinc-200 px-4 py-3 dark:border-zinc-700">
+            <h2 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                План / факт
+            </h2>
+            <p v-if="planOfficial && planSnapshot" class="mt-1 text-xs text-emerald-700 dark:text-emerald-300">
+                Официально · снимок «{{ planSnapshot.period_label }}» от {{ formatDateTime(planSnapshot.approved_at) }}
+            </p>
+            <p v-else-if="planSource === 'live'" class="mt-1 text-xs text-amber-700 dark:text-amber-300">
+                Черновик (live) — не официальные отклонения. Freeze = официальный план.
+            </p>
+            <p v-else class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                План | факт | Δ по статьям бюджета.
+            </p>
+            <p v-if="!softMapReady" class="mt-1 text-xs text-amber-700 dark:text-amber-300">
+                Soft-map неполный ({{ softMapUnmappedCount }} без категории УУ) — variance для пилота не готов.
+            </p>
         </div>
 
-        <div v-if="varianceRows.length > 0" class="mt-3 overflow-x-auto">
+        <div v-if="varianceRows.length > 0" class="overflow-x-auto p-4">
             <table class="min-w-full text-sm">
                 <thead>
                     <tr class="border-b border-zinc-200 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-700">
@@ -48,11 +52,13 @@
             </table>
         </div>
 
-        <p v-else class="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
-            Нет данных для сравнения план/факт за выбранный период.
-        </p>
+        <div v-else class="p-4">
+            <p class="text-xs text-zinc-500 dark:text-zinc-400">
+                Нет данных для сравнения план/факт за выбранный период.
+            </p>
+        </div>
 
-        <div v-if="payrollVariance" class="mt-4 rounded-xl border border-zinc-200 p-3 dark:border-zinc-700">
+        <div v-if="payrollVariance" class="border-t border-zinc-200 p-4 dark:border-zinc-700">
             <h3 class="text-xs font-semibold uppercase tracking-wide text-zinc-500">ФОТ продавцов</h3>
             <div class="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
@@ -86,6 +92,9 @@ defineProps({
     payrollVariance: { type: Object, default: null },
     planSnapshot: { type: Object, default: null },
     planSource: { type: String, default: 'none' },
+    planOfficial: { type: Boolean, default: false },
+    softMapReady: { type: Boolean, default: true },
+    softMapUnmappedCount: { type: Number, default: 0 },
 });
 
 function formatMoney(value) {
