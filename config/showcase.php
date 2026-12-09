@@ -21,11 +21,11 @@ return [
     |
     | When true, apex витрина is Public/TrakloComingSoon only (brand + copy +
     | mailto + login). No feature galleries, plan matrix, or product mocks.
-    | Flip false to open Public/TrakloLanding. Does not affect platform.* or
-    | tenant CRM hosts.
+    | Default false → Public/TrakloLanding with ShowcaseFeatureShot rail.
+    | Flip true to re-close. Does not affect platform.* or tenant CRM hosts.
     |
     */
 
-    'coming_soon' => filter_var(env('SHOWCASE_COMING_SOON', true), FILTER_VALIDATE_BOOL),
+    'coming_soon' => filter_var(env('SHOWCASE_COMING_SOON', false), FILTER_VALIDATE_BOOL),
 
 ];

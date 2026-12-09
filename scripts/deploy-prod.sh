@@ -108,6 +108,15 @@ echo "==> migrate"
 echo "==> storage link"
 "$PHP_BIN" artisan storage:link --force 2>/dev/null || "$PHP_BIN" artisan storage:link || true
 
+# Apex marketing: open TrakloLanding + ShowcaseFeatureShot (prod .env had COMING_SOON=true).
+# Re-close later: set SHOWCASE_COMING_SOON=true here and remove this upsert block.
+echo "==> open showcase landing (SHOWCASE_COMING_SOON=false)"
+if grep -q '^SHOWCASE_COMING_SOON=' .env; then
+  sed -i 's|^SHOWCASE_COMING_SOON=.*|SHOWCASE_COMING_SOON=false|' .env
+else
+  printf '\nSHOWCASE_COMING_SOON=false\n' >> .env
+fi
+
 echo "==> caches"
 if [[ -f "$CONFIG_CACHE" ]]; then
   cp -a "$CONFIG_CACHE" "$CONFIG_BACKUP"
