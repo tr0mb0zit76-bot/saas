@@ -1,17 +1,17 @@
 <template>
     <div :class="section === 'all' ? 'space-y-4' : ''">
         <section v-if="showDynamics" :class="`${crmPanel} overflow-hidden`">
-            <div class="border-b border-zinc-200 px-3 py-2.5 dark:border-zinc-700">
+            <div class="border-b border-zinc-200 px-4 py-3 dark:border-zinc-700">
                 <h2 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Динамика</h2>
-                <p class="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
                     Доходы, расходы и прибыль по периоду.
                 </p>
             </div>
-            <div class="px-3 py-3">
+            <div class="p-4">
                 <div class="overflow-x-auto">
                     <svg
                         :viewBox="`0 0 ${chartWidth} ${chartHeight}`"
-                        class="mx-auto h-auto w-full min-w-[28rem]"
+                        class="mx-auto h-auto w-full min-w-[36rem]"
                         role="img"
                         aria-label="График доходов, расходов и прибыли"
                     >
@@ -63,13 +63,13 @@
         </section>
 
         <section v-if="showStructure" :class="`${crmPanel} overflow-hidden`">
-            <div class="border-b border-zinc-200 px-3 py-2.5 dark:border-zinc-700">
+            <div class="border-b border-zinc-200 px-4 py-3 dark:border-zinc-700">
                 <h2 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Структура по статьям</h2>
-                <p class="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
                     В ячейке расходов: сумма и доля в доходе периода. Доходы и сводные — только сумма.
                 </p>
             </div>
-            <div class="overflow-x-auto px-1 py-2 sm:px-2">
+            <div class="overflow-x-auto p-4">
                 <table class="min-w-full text-sm">
                     <thead>
                         <tr class="border-b border-zinc-200 text-left text-[10px] uppercase tracking-wide text-zinc-500 dark:border-zinc-700">
@@ -166,8 +166,8 @@ const props = defineProps({
 const showDynamics = computed(() => props.section === 'all' || props.section === 'dynamics');
 const showStructure = computed(() => props.section === 'all' || props.section === 'structure');
 
-const chartWidth = 900;
-const chartHeight = 200;
+const chartWidth = 1100;
+const chartHeight = 260;
 const chartPad = { top: 16, right: 16, bottom: 32, left: 44 };
 
 const expandedIds = ref([]);

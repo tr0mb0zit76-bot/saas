@@ -260,7 +260,7 @@ const maxBar = computed(() => {
 function onFilter(key, value) {
     const params = new URLSearchParams(window.location.search);
     params.set('section', 'cashflow');
-    params.set('cashflow_tab', 'schedule');
+    params.set('cashflow_tab', 'control');
 
     if (value === null || value === '' || value === undefined) {
         params.delete(key);

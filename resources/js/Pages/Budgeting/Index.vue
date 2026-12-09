@@ -28,13 +28,6 @@
 
         <PlanningWorkbookToc :sheets="workbook" />
 
-        <p
-            v-if="!soft_map_ready"
-            class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200"
-        >
-            Soft-map статья → категория УУ обязателен для pilot variance. Привяжите категории к статьям OPEX ниже.
-        </p>
-
         <div class="grid min-h-0 flex-1 gap-4 xl:grid-cols-[minmax(300px,380px)_1fr]">
             <aside class="space-y-4">
                 <section id="sheet-opex" :class="`${crmPanel} scroll-mt-4 p-4`">
@@ -47,21 +40,38 @@
                             Статьи учёта →
                         </Link>
                     </div>
-                    <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                        Фикс / per_head × N / % маржи. Soft-map → УУ обязателен для план/факт.
-                    </p>
                     <div class="mt-3 space-y-2">
                         <div
                             v-for="article in localOpexArticles"
                             :key="article.id ?? article._localKey"
-                            class="rounded-xl border border-zinc-200 p-3 dark:border-zinc-700"
+                            class="rounded-xl border border-zinc-200 dark:border-zinc-700"
                             :class="article.management_expense_category_id ? '' : 'border-amber-300 dark:border-amber-700'"
                         >
-                            <div class="font-medium text-sm text-zinc-800 dark:text-zinc-100">
-                                {{ article.name }}
-                            </div>
-                            <label class="mt-2 block space-y-0.5">
-                                <span class="text-[10px] uppercase text-zinc-500">Категория УУ (soft-map)</span>
+                            <button
+                                type="button"
+                                class="flex w-full items-start justify-between gap-2 px-3 py-2.5 text-left"
+                                :aria-expanded="isOpexArticleOpen(article)"
+                                @click="toggleOpexArticle(article)"
+                            >
+                                <div class="min-w-0">
+                                    <div class="text-sm font-medium text-zinc-800 dark:text-zinc-100">
+                                        {{ article.name }}
+                                    </div>
+                                    <div
+                                        v-if="!isOpexArticleOpen(article)"
+                                        class="mt-0.5 truncate text-[11px] text-zinc-500 dark:text-zinc-400"
+                                    >
+                                        {{ opexArticleSummary(article) }}
+                                    </div>
+                                </div>
+                                <ChevronDown
+                                    class="mt-0.5 h-4 w-4 shrink-0 text-zinc-400 transition-transform"
+                                    :class="isOpexArticleOpen(article) ? 'rotate-180' : ''"
+                                />
+                            </button>
+                            <div v-if="isOpexArticleOpen(article)" class="space-y-2 border-t border-zinc-100 px-3 pb-3 pt-2 dark:border-zinc-800">
+                            <label class="block space-y-0.5">
+                                <span class="text-[10px] uppercase text-zinc-500">Категория УУ</span>
                                 <select
                                     v-model="article.management_expense_category_id"
                                     class="w-full rounded-lg border border-zinc-300 px-2 py-1.5 text-sm dark:border-zinc-600 dark:bg-zinc-950"
@@ -77,7 +87,7 @@
                                     </option>
                                 </select>
                             </label>
-                            <label class="mt-2 block space-y-0.5">
+                            <label class="block space-y-0.5">
                                 <span class="text-[10px] uppercase text-zinc-500">Тип</span>
                                 <select
                                     v-model="article.cost_type"
@@ -90,7 +100,7 @@
                             </label>
                             <label
                                 v-if="article.cost_type !== 'percent_of_margin'"
-                                class="mt-2 block space-y-0.5"
+                                class="block space-y-0.5"
                             >
                                 <span class="text-[10px] uppercase text-zinc-500">База</span>
                                 <select
@@ -102,7 +112,7 @@
                                     <option value="per_head">На 1 менеджера × N</option>
                                 </select>
                             </label>
-                            <div class="mt-2 grid grid-cols-2 gap-2">
+                            <div class="grid grid-cols-2 gap-2">
                                 <label v-if="article.cost_type !== 'percent_of_margin'" class="space-y-0.5">
                                     <span class="text-[10px] uppercase text-zinc-500">
                                         {{ article.amount_basis === 'per_head' ? '₽/мес на 1 менеджера' : '₽/мес на всех' }}
@@ -140,6 +150,7 @@
                                         @change="persistOpexArticle(article)"
                                     >
                                 </label>
+                            </div>
                             </div>
                         </div>
                         <p v-if="localOpexArticles.length === 0" class="text-xs text-zinc-500">
@@ -1116,6 +1127,38 @@ const localOpexArticles = reactive(props.opex_articles.map((a) => ({
     amount_basis: a.amount_basis ?? 'total',
     ...a,
 })));
+
+/** Expanded OPEX cards; unmapped soft-map rows start open. */
+const opexArticleOpen = reactive({});
+
+function opexArticleKey(article) {
+    return String(article.id ?? article._localKey ?? article.name);
+}
+
+function isOpexArticleOpen(article) {
+    const key = opexArticleKey(article);
+    // Read through the proxy so Vue tracks the key — hasOwnProperty bypasses reactivity.
+    const stored = opexArticleOpen[key];
+    if (stored !== undefined) {
+        return Boolean(stored);
+    }
+
+    return !article.management_expense_category_id;
+}
+
+function toggleOpexArticle(article) {
+    const key = opexArticleKey(article);
+    opexArticleOpen[key] = !isOpexArticleOpen(article);
+}
+
+function opexArticleSummary(article) {
+    if (article.cost_type === 'percent_of_margin') {
+        return `${Number(article.percent_of_margin) || 0}% маржи`;
+    }
+
+    const amount = formatMoney(Number(article.amount_monthly) || 0);
+    return article.amount_basis === 'per_head' ? `${amount} / чел.` : amount;
+}
 
 watch(
     () => props.inputs,
