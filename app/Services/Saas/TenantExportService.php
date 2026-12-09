@@ -37,7 +37,7 @@ final class TenantExportService
                     'exported_at' => now()->toIso8601String(),
                 ],
                 'usage' => [
-                    'users_count' => $tenant->users()->count(),
+                    'users_count' => $tenant->crmUsers()->count(),
                     'orders_count' => $tenant->orders()->count(),
                     'storage_bytes' => $this->usageMeter->measureStorageBytes($tenant),
                 ],

@@ -41,12 +41,7 @@ class UserManagementController extends Controller
                     'departments:id,name',
                 ])
                 // CRM «Пользователи» is staff-only; Traklo externals stay in counterparty invite flow.
-                ->when(
-                    Schema::hasColumn('users', 'is_external'),
-                    fn ($q) => $q->where(function ($query): void {
-                        $query->where('is_external', false)->orWhereNull('is_external');
-                    }),
-                )
+                ->crmStaff()
                 ->orderBy('is_active', 'desc')
                 ->orderBy('name')
                 ->get()
