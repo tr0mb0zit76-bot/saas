@@ -93,7 +93,7 @@
                 />
 
                 <div
-                    v-if="followUpPrompt"
+                    v-if="followUpPrompt && selectedLeadId && !isCreating"
                     class="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950 dark:border-sky-900/50 dark:bg-sky-950/30 dark:text-sky-100"
                 >
                     <p class="font-medium">Лид закрыт без сделки</p>
@@ -708,11 +708,28 @@ const canUseHowMuchFits = computed(() => {
 watch(
     () => page.props.flash?.lead_follow_up,
     (value) => {
-        if (value) {
+        // Flash survives Inertia visits with preserveState; never apply it to create mode.
+        if (value && props.selectedLead?.id && !props.isCreating) {
             followUpPrompt.value = value;
         }
     },
     { immediate: true },
+);
+
+watch(
+    () => [props.selectedLead?.id ?? null, props.isCreating],
+    ([leadId, creating], previous) => {
+        if (!leadId || creating) {
+            followUpPrompt.value = null;
+            return;
+        }
+
+        const previousLeadId = previous?.[0];
+        // Flash is not lead-scoped; drop it when switching cards so create/other leads stay clean.
+        if (previousLeadId !== undefined && previousLeadId !== null && previousLeadId !== leadId) {
+            followUpPrompt.value = null;
+        }
+    },
 );
 
 const initialLeadPayload = computed(() => props.selectedLead ?? props.leadTemplate ?? null);
