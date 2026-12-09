@@ -9,7 +9,8 @@
 # with Laravel 503. Routine pull/composer/build/migrate/cache stays online.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# DEPLOY_ROOT: when the script is bootstrapped from /tmp, dirname would be wrong.
+ROOT="${DEPLOY_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 cd "$ROOT"
 
 if [[ ! -f .env ]]; then
@@ -76,7 +77,7 @@ if [[ "${SKIP_GIT:-0}" == "1" ]]; then
 else
   echo "==> git fetch / reset ${REF}"
   git fetch --prune origin
-  git checkout "$REF"
+  git checkout -f "$REF"
   git reset --hard "origin/${REF}"
 fi
 

@@ -37,4 +37,4 @@ jobs:
           git fetch --prune origin "${REF}"
           git show "origin/${REF}:scripts/deploy-prod.sh" > /tmp/traklo-deploy-prod.sh
           chmod +x /tmp/traklo-deploy-prod.sh
-          bash /tmp/traklo-deploy-prod.sh "$REF"
+          DEPLOY_ROOT="$APP_DIR" bash /tmp/traklo-deploy-prod.sh "$REF"
