@@ -23,13 +23,7 @@
             <div class="flex flex-wrap items-center gap-2">
                 <button v-if="canUseLoadBoard" type="button" :class="`${crmBtnSecondary} inline-flex items-center gap-2 !px-4 !py-2`" :disabled="!selectedLeadId" @click="openLoadBoardFromLead"><Package class="h-4 w-4" />На биржу</button>
                 <button v-if="canUseHowMuchFits" type="button" :class="`${crmBtnSecondary} inline-flex items-center gap-2 !px-4 !py-2`" :disabled="!selectedLeadId" @click="openHowMuchFitsFromLead"><Truck class="h-4 w-4" />Сколько влезет?</button>
-                <button
-                    type="button"
-                    :class="crmBtnPrimary"
-                    :disabled="!selectedLeadId || !form.counterparty_id || !canConvertLead"
-                    :title="canConvertLead ? '' : 'Сначала согласуйте цену оферты с клиентом'"
-                    @click="convertLead"
-                ><ArrowRightLeft class="h-4 w-4" />Конвертировать в заказ</button>
+                <button type="button" :class="crmBtnPrimary" :disabled="!selectedLeadId || !form.counterparty_id" @click="convertLead"><ArrowRightLeft class="h-4 w-4" />Конвертировать в заказ</button>
                 <button type="button" :class="crmBtnCreate" @click="submit"><Save class="h-4 w-4" />Сохранить</button>
             </div>
         </div>
@@ -182,7 +176,7 @@
                     <div class="grid gap-4" :class="isContractSigningCard ? 'md:grid-cols-1' : 'md:grid-cols-2'">
                         <div class="space-y-2">
                             <label :class="crmLabel">Источник</label>
-                            <select v-model="sourceSelectValue" :class="crmFieldFluid">
+                            <select v-model="form.source" :class="crmFieldFluid">
                                 <option value="">Не выбрано</option>
                                 <option v-for="option in sourceOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
                             </select>
@@ -303,6 +297,9 @@
                 v-else-if="activeTab === 'route'"
                 v-model:performers="form.performers"
                 v-model:route-points="form.route_points"
+                :currency-options="currencyOptions"
+                :payment-form-options="paymentFormOptions"
+                :default-currency="form.target_currency || 'RUB'"
             />
 
             <LeadWizardCargoTab
@@ -322,6 +319,7 @@
                 :lead-id="selectedLeadId"
                 :performers="form.performers"
                 :import-cost-meta="importCostPrecalculationMeta"
+                :currency-options="currencyOptions"
                 @apply-finance="applyPrecalculationFinance"
             />
 
@@ -332,11 +330,7 @@
                 v-model:calculated-cost="form.calculated_cost"
                 v-model:customer-payment-form="form.customer_payment_form"
                 v-model:carrier-payment-form="form.carrier_payment_form"
-                v-model:quoted-price="form.quoted_price"
-                v-model:quoted-currency="form.quoted_currency"
-                v-model:quote-status="form.quote_status"
-                :lead-id="selectedLeadId"
-                :can-manage-client-quote="canManageClientQuote"
+                v-model:performers="form.performers"
                 :currency-options="currencyOptions"
                 :payment-form-options="paymentFormOptions"
                 :expected-margin="form.expected_margin"
@@ -491,11 +485,7 @@ import {
 } from '@/support/contractorPartyAutofill.js';
 import { warnIfDocumentExceedsBudget } from '@/support/documentUploadClientCheck.js';
 import { normalizeLeadCargoItems } from '@/support/leadWizardCargo.js';
-import {
-    defaultLeadRoutePoints,
-    normalizeLeadRoutePoints,
-    seedLeadRoutePointsFromLocations,
-} from '@/support/leadWizardRoute.js';
+import { defaultLeadRoutePoints, normalizeLeadRoutePoints } from '@/support/leadWizardRoute.js';
 import {
     isContractSigningLeadWizard,
     leadWizardVisibleTabKeys,
@@ -646,9 +636,6 @@ function blankForm() {
         planned_shipping_date: '',
         target_price: null,
         target_currency: 'RUB',
-        quoted_price: null,
-        quoted_currency: 'RUB',
-        quote_status: 'none',
         customer_payment_form: '',
         carrier_payment_form: '',
         calculated_cost: null,
@@ -690,11 +677,7 @@ function leadToForm(lead) {
         close_outcome_primary_flag: lead.close_outcome_primary_flag ?? '',
         close_outcome_note: lead.lost_reason ?? '',
         route_points: syncLeadRoutePointsFromPerformers(
-            seedLeadRoutePointsFromLocations(
-                normalizeLeadRoutePoints(lead.route_points),
-                lead.loading_location,
-                lead.unloading_location,
-            ),
+            normalizeLeadRoutePoints(lead.route_points),
             normalizeLeadPerformers(lead.performers),
         ),
         performers: normalizeLeadPerformers(lead.performers),
@@ -727,32 +710,6 @@ const canUseHowMuchFits = computed(() => {
     return Boolean(role.is_admin) || role.name === 'admin' || areas.includes('modules_how_much_fits') || areas.includes('modules');
 });
 
-const canManageClientQuote = computed(() => {
-    const features = page.props.tenant?.features;
-
-    return Array.isArray(features) && features.includes('carrier_matching');
-});
-
-function isTrakloCustomerRequestSource(value) {
-    const raw = String(value || '');
-
-    return raw === 'traklo_customer_request' || raw.startsWith('traklo_customer_request · ');
-}
-
-// Traklo cabinet sources are not in LeadSource::options — show as «Входящий»
-// without rewriting form.source (cabinet list filters by traklo source / metadata).
-const sourceSelectValue = computed({
-    get() {
-        return isTrakloCustomerRequestSource(form.source) ? 'inbound' : (form.source || '');
-    },
-    set(value) {
-        if (isTrakloCustomerRequestSource(form.source) && (value === 'inbound' || value === '')) {
-            return;
-        }
-        form.source = value;
-    },
-});
-
 watch(
     () => page.props.flash?.lead_follow_up,
     (value) => {
@@ -766,19 +723,6 @@ watch(
 const initialLeadPayload = computed(() => props.selectedLead ?? props.leadTemplate ?? null);
 
 const form = useForm(leadToForm(initialLeadPayload.value));
-
-const canConvertLead = computed(() => {
-    const status = form.quote_status || 'none';
-    if (status === 'agreed') {
-        return true;
-    }
-
-    const source = String(form.source || '');
-    const isCustomerRequest = source === 'traklo_customer_request'
-        || source.startsWith('traklo_customer_request · ');
-
-    return status === 'none' && !isCustomerRequest;
-});
 const advanceStageId = ref('');
 const processStageForm = useForm({
     stage_id: null,
@@ -1352,15 +1296,12 @@ function markStatusTouchedByUser() {
 }
 
 function applyPrecalculationFinance(payload) {
-    // ADR-019 / ADR-018: Predрасчёт drafts quoted_price — never overwrite target_price (client orientation).
-    if (payload?.quoted_price !== undefined && payload?.quoted_price !== null) {
-        form.quoted_price = payload.quoted_price;
-        if (!form.quoted_currency) {
-            form.quoted_currency = 'RUB';
-        }
-        if (!form.quote_status || form.quote_status === 'none') {
-            form.quote_status = 'draft';
-        }
+    if (payload?.target_price !== undefined && payload?.target_price !== null) {
+        form.target_price = payload.target_price;
+    }
+
+    if (payload?.target_currency) {
+        form.target_currency = payload.target_currency;
     }
 
     if (payload?.calculated_cost !== undefined && payload?.calculated_cost !== null) {

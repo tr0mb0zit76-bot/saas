@@ -141,14 +141,18 @@ final class PaymentFormDictionary
      */
     private static function vatRatesOrdered(): EloquentCollection
     {
-        if (! Schema::hasTable('vat_rates')) {
+        try {
+            if (! Schema::hasTable('vat_rates')) {
+                return new EloquentCollection;
+            }
+
+            return VatRate::query()
+                ->orderBy('sort_order')
+                ->orderByDesc('rate_percent')
+                ->get();
+        } catch (\Throwable) {
             return new EloquentCollection;
         }
-
-        return VatRate::query()
-            ->orderBy('sort_order')
-            ->orderByDesc('rate_percent')
-            ->get();
     }
 
     /**
@@ -156,27 +160,35 @@ final class PaymentFormDictionary
      */
     private static function vatRateCodes(): array
     {
-        if (! Schema::hasTable('vat_rates')) {
+        try {
+            if (! Schema::hasTable('vat_rates')) {
+                return [];
+            }
+
+            return VatRate::query()
+                ->orderBy('sort_order')
+                ->orderBy('code')
+                ->pluck('code')
+                ->map(fn (mixed $c): string => (string) $c)
+                ->values()
+                ->all();
+        } catch (\Throwable) {
             return [];
         }
-
-        return VatRate::query()
-            ->orderBy('sort_order')
-            ->orderBy('code')
-            ->pluck('code')
-            ->map(fn (mixed $c): string => (string) $c)
-            ->values()
-            ->all();
     }
 
     private static function labelFromVatTableByCode(string $code): ?string
     {
-        if (! Schema::hasTable('vat_rates')) {
+        try {
+            if (! Schema::hasTable('vat_rates')) {
+                return null;
+            }
+
+            $row = VatRate::query()->where('code', $code)->first(['label']);
+
+            return $row !== null ? (string) $row->label : null;
+        } catch (\Throwable) {
             return null;
         }
-
-        $row = VatRate::query()->where('code', $code)->first(['label']);
-
-        return $row !== null ? (string) $row->label : null;
     }
 }

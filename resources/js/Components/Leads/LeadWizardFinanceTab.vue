@@ -1,128 +1,38 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
-import { crmBtnPrimary, crmBtnSecondary, crmFieldFluid, crmLabel } from '@/support/crmUi.js';
+import { computed } from 'vue';
+import { leadPerformerCostRollup, stageLabel } from '@/support/leadWizardPerformers.js';
+import { crmFieldFluid, crmLabel } from '@/support/crmUi.js';
 
 const targetPrice = defineModel('targetPrice', { type: [Number, String, null], default: null });
 const targetCurrency = defineModel('targetCurrency', { type: String, default: 'RUB' });
 const calculatedCost = defineModel('calculatedCost', { type: [Number, String, null], default: null });
 const customerPaymentForm = defineModel('customerPaymentForm', { type: [String, null], default: null });
 const carrierPaymentForm = defineModel('carrierPaymentForm', { type: [String, null], default: null });
-const quotedPrice = defineModel('quotedPrice', { type: [Number, String, null], default: null });
-const quotedCurrency = defineModel('quotedCurrency', { type: String, default: 'RUB' });
-const quoteStatus = defineModel('quoteStatus', { type: String, default: 'none' });
+const performers = defineModel('performers', { type: Array, default: () => [] });
 
 const props = defineProps({
-    leadId: { type: [Number, String, null], default: null },
-    canManageClientQuote: { type: Boolean, default: false },
     currencyOptions: { type: Array, default: () => [] },
     paymentFormOptions: { type: Array, default: () => [] },
     expectedMargin: { type: [Number, String, null], default: null },
     routePriceBenchmark: { type: Object, default: null },
 });
 
-const emit = defineEmits(['quote-updated']);
-
-const quoteBusy = ref(false);
-const quoteError = ref('');
-const quoteDraftAmount = ref(quotedPrice.value);
-
-watch(quotedPrice, (value) => {
-    quoteDraftAmount.value = value;
-});
-
-const quoteStatusLabel = computed(() => {
-    switch (quoteStatus.value) {
-        case 'draft':
-            return 'Черновик (клиент не видит сумму)';
-        case 'sent':
-            return 'Отправлена клиенту';
-        case 'agreed':
-            return 'Цена согласована';
-        default:
-            return 'Оферта не сформирована';
-    }
-});
-
-async function postQuote(url, body = null) {
-    quoteBusy.value = true;
-    quoteError.value = '';
-
-    try {
-        const response = await fetch(url, {
-            method: 'POST',
-            headers: {
-                Accept: 'application/json',
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '',
-                'X-Requested-With': 'XMLHttpRequest',
-            },
-            credentials: 'same-origin',
-            body: body === null ? undefined : JSON.stringify(body),
-        });
-
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok) {
-            const message = payload?.message
-                || payload?.errors?.quoted_price?.[0]
-                || payload?.errors?.quote_status?.[0]
-                || 'Не удалось обновить оферту.';
-            throw new Error(message);
-        }
-
-        const lead = payload.lead ?? {};
-        quotedPrice.value = lead.quoted_price ?? null;
-        quotedCurrency.value = lead.quoted_currency || 'RUB';
-        quoteStatus.value = lead.quote_status || 'none';
-        quoteDraftAmount.value = lead.quoted_price ?? null;
-        emit('quote-updated', lead);
-
-        return true;
-    } catch (error) {
-        quoteError.value = error?.message || 'Не удалось обновить оферту.';
-
-        return false;
-    } finally {
-        quoteBusy.value = false;
-    }
-}
-
-function saveQuoteDraft() {
-    if (!props.leadId) {
-        return;
-    }
-
-    return postQuote(route('leads.carrier-matching.quote.save', props.leadId), {
-        quoted_price: quoteDraftAmount.value,
-        quoted_currency: quotedCurrency.value || targetCurrency.value || 'RUB',
-    });
-}
-
-function sendQuote() {
-    if (!props.leadId) {
-        return;
-    }
-
-    // One-shot send: persist draft amount (Predрасчёт / local form) then mark sent.
-    return postQuote(route('leads.carrier-matching.quote.send', props.leadId), {
-        quoted_price: quoteDraftAmount.value,
-        quoted_currency: quotedCurrency.value || targetCurrency.value || 'RUB',
-    });
-}
-
-function agreeQuote() {
-    if (!props.leadId) {
-        return;
-    }
-
-    return postQuote(route('leads.carrier-matching.quote.agree', props.leadId));
-}
+const rollup = computed(() => leadPerformerCostRollup(performers.value));
 
 const previewMargin = computed(() => {
+    if (rollup.value.mixed) {
+        return null;
+    }
+
     const client = parseAmount(targetPrice.value);
     const carrier = parseAmount(calculatedCost.value);
 
     if (client === null || carrier === null) {
         return props.expectedMargin ?? null;
+    }
+
+    if (rollup.value.currency && targetCurrency.value && rollup.value.currency !== targetCurrency.value) {
+        return null;
     }
 
     return Math.round((client - carrier) * 100) / 100;
@@ -155,28 +65,24 @@ function formatMoney(value) {
         <div>
             <h3 class="text-base font-semibold">Финансы</h3>
             <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-                Ставки заказчика и перевозчика без графика оплат и сроков — только сумма и форма оплаты.
+                Оферта клиенту в шапке; ставки перевозчиков — по плечам (валюты могут отличаться). Сводную оферту удобнее собрать на вкладке «Предрасчёт».
             </p>
         </div>
 
-        <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <div class="space-y-2">
-                <label :class="crmLabel">Валюта</label>
-                <select v-model="targetCurrency" :class="crmFieldFluid">
-                    <option v-for="option in currencyOptions" :key="option.value" :value="option.value">
-                        {{ option.label }}
-                    </option>
-                </select>
-            </div>
-        </div>
-
         <section class="space-y-4 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
-            <h4 class="text-sm font-semibold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">Заказчик</h4>
-            <div class="grid gap-4 md:grid-cols-2">
+            <h4 class="text-sm font-semibold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">Заказчик (оферта)</h4>
+            <div class="grid gap-4 md:grid-cols-3">
                 <div class="space-y-2">
-                    <label :class="crmLabel">Ориентир клиента</label>
-                    <input v-model="targetPrice" type="number" min="0" step="0.01" :class="crmFieldFluid" />
-                    <p class="text-xs text-zinc-500 dark:text-zinc-400">Сколько клиент хочет платить — не наша оферта.</p>
+                    <label :class="crmLabel">Цена клиента</label>
+                    <input v-model="targetPrice" type="number" min="0" step="0.01" :class="crmFieldFluid">
+                </div>
+                <div class="space-y-2">
+                    <label :class="crmLabel">Валюта оферты</label>
+                    <select v-model="targetCurrency" :class="crmFieldFluid">
+                        <option v-for="option in currencyOptions" :key="option.value" :value="option.value">
+                            {{ option.label }}
+                        </option>
+                    </select>
                 </div>
                 <div class="space-y-2">
                     <label :class="crmLabel">Форма оплаты</label>
@@ -190,81 +96,69 @@ function formatMoney(value) {
             </div>
         </section>
 
-        <section
-            v-if="canManageClientQuote && leadId"
-            class="space-y-4 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 dark:border-emerald-900/40 dark:bg-emerald-950/20"
-        >
-            <div>
-                <h4 class="text-sm font-semibold uppercase tracking-[0.12em] text-emerald-800 dark:text-emerald-200">Оферта клиенту</h4>
-                <p class="mt-1 text-xs text-emerald-900/80 dark:text-emerald-100/80">
-                    {{ quoteStatusLabel }}. Клиент видит сумму только после «Ответить клиенту».
-                </p>
-            </div>
-            <div class="grid gap-4 md:grid-cols-2">
-                <div class="space-y-2">
-                    <label :class="crmLabel">Наша цена (quoted)</label>
-                    <input
-                        v-model="quoteDraftAmount"
-                        type="number"
-                        min="0.01"
-                        step="0.01"
-                        :class="crmFieldFluid"
-                        :disabled="quoteBusy || quoteStatus === 'agreed'"
-                    />
-                </div>
-                <div class="space-y-2">
-                    <label :class="crmLabel">Валюта оферты</label>
-                    <select v-model="quotedCurrency" :class="crmFieldFluid" :disabled="quoteBusy || quoteStatus === 'agreed'">
-                        <option v-for="option in currencyOptions" :key="`quote-${option.value}`" :value="option.value">
-                            {{ option.label }}
-                        </option>
-                    </select>
-                </div>
-            </div>
-            <p v-if="quoteError" class="text-sm text-rose-600 dark:text-rose-300">{{ quoteError }}</p>
-            <div class="flex flex-wrap gap-2">
-                <button
-                    type="button"
-                    :class="crmBtnSecondary"
-                    :disabled="quoteBusy || quoteStatus === 'agreed'"
-                    @click="saveQuoteDraft"
-                >
-                    Сохранить черновик
-                </button>
-                <button
-                    type="button"
-                    :class="crmBtnPrimary"
-                    :disabled="quoteBusy || quoteStatus === 'agreed' || !(Number(quoteDraftAmount) > 0 || ['draft', 'sent'].includes(quoteStatus))"
-                    @click="sendQuote"
-                >
-                    Ответить клиенту
-                </button>
-                <button
-                    type="button"
-                    :class="crmBtnSecondary"
-                    :disabled="quoteBusy || !['sent', 'agreed'].includes(quoteStatus)"
-                    @click="agreeQuote"
-                >
-                    Цена согласована
-                </button>
-            </div>
-        </section>
-
         <section class="space-y-4 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
-            <h4 class="text-sm font-semibold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">Перевозчик</h4>
-            <div class="grid gap-4 md:grid-cols-2">
-                <div class="space-y-2">
-                    <label :class="crmLabel">Цена перевозчика</label>
-                    <input v-model="calculatedCost" type="number" min="0" step="0.01" :class="crmFieldFluid" />
+            <div class="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <h4 class="text-sm font-semibold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">Перевозчики по плечам</h4>
+                    <p class="mt-1 text-xs text-zinc-500">Редактируются и на вкладке «Маршрут».</p>
                 </div>
                 <div class="space-y-2">
-                    <label :class="crmLabel">Форма оплаты</label>
+                    <label :class="crmLabel">Форма оплаты по умолчанию</label>
                     <select v-model="carrierPaymentForm" :class="crmFieldFluid">
                         <option value="">Не указано</option>
                         <option v-for="option in paymentFormOptions" :key="`carrier-${option.value}`" :value="option.value">
                             {{ option.label }}
                         </option>
                     </select>
+                </div>
+            </div>
+
+            <div
+                v-for="(performer, index) in performers"
+                :key="`finance-leg-${performer.stage}-${index}`"
+                class="grid gap-3 rounded-xl border border-zinc-100 p-3 md:grid-cols-4 dark:border-zinc-800"
+            >
+                <div class="text-sm font-medium md:col-span-4">{{ stageLabel(performer.stage) }}</div>
+                <div class="space-y-2">
+                    <label :class="crmLabel">Ставка</label>
+                    <input v-model.number="performer.estimated_cost" type="number" min="0" step="0.01" :class="crmFieldFluid">
+                </div>
+                <div class="space-y-2">
+                    <label :class="crmLabel">Валюта</label>
+                    <select v-model="performer.currency" :class="crmFieldFluid">
+                        <option v-for="option in currencyOptions" :key="`fin-cur-${option.value}`" :value="option.value">
+                            {{ option.label }}
+                        </option>
+                    </select>
+                </div>
+                <div class="space-y-2 md:col-span-2">
+                    <label :class="crmLabel">Форма оплаты плеча</label>
+                    <select v-model="performer.payment_form" :class="crmFieldFluid">
+                        <option :value="null">Как по умолчанию</option>
+                        <option v-for="option in paymentFormOptions" :key="`fin-pay-${option.value}`" :value="option.value">
+                            {{ option.label }}
+                        </option>
+                    </select>
+                </div>
+            </div>
+
+            <div v-if="rollup.mixed" class="rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-sm text-amber-950 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-100">
+                Разные валюты на плечах:
+                <span v-for="(amount, code) in rollup.by_currency" :key="code" class="ml-2 tabular-nums">
+                    {{ formatMoney(amount) }} {{ code }}
+                </span>
+                . Итоговую оферту соберите на «Предрасчёте» (режим с курсами или расшифровка).
+            </div>
+
+            <div v-else class="grid gap-4 md:grid-cols-2">
+                <div class="space-y-2">
+                    <label :class="crmLabel">Сводная себестоимость (одна валюта)</label>
+                    <input v-model="calculatedCost" type="number" min="0" step="0.01" :class="crmFieldFluid">
+                </div>
+                <div class="flex items-end text-sm text-zinc-500">
+                    <span v-if="rollup.amount !== null">
+                        С плеч: {{ formatMoney(rollup.amount) }} {{ rollup.currency }}
+                    </span>
                 </div>
             </div>
         </section>
@@ -305,8 +199,14 @@ function formatMoney(value) {
         <div class="rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm dark:border-zinc-800 dark:bg-zinc-900/40">
             <span class="text-zinc-500 dark:text-zinc-400">Ожидаемая маржа:</span>
             <span class="ml-2 font-medium tabular-nums text-zinc-900 dark:text-zinc-50">
-                {{ formatMoney(previewMargin) }}
-                <span v-if="previewMargin !== null && targetCurrency" class="text-zinc-500 dark:text-zinc-400">{{ targetCurrency }}</span>
+                <template v-if="previewMargin !== null">
+                    {{ formatMoney(previewMargin) }}
+                    <span class="text-zinc-500 dark:text-zinc-400">{{ targetCurrency }}</span>
+                </template>
+                <template v-else>
+                    —
+                    <span class="text-zinc-500">нужна одна валюта оферты и себестоимости</span>
+                </template>
             </span>
         </div>
     </div>

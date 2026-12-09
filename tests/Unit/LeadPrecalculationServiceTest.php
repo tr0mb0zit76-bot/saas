@@ -124,14 +124,52 @@ class LeadPrecalculationServiceTest extends TestCase
         $service = app(LeadPrecalculationService::class);
 
         $lines = $service->serviceLinesFromPerformers([
-            ['stage' => 'leg_1', 'estimated_cost' => 80000],
-            ['stage' => 'leg_2', 'estimated_cost' => 45000],
+            ['stage' => 'leg_1', 'estimated_cost' => 80000, 'currency' => 'RUB'],
+            ['stage' => 'leg_2', 'estimated_cost' => 45000, 'currency' => 'CNY'],
         ]);
 
         $this->assertCount(2, $lines);
         $this->assertSame('leg_1', $lines[0]['stage'] ?? null);
         $this->assertSame(80000.0, (float) ($lines[0]['amount'] ?? 0));
         $this->assertSame('logistics', $lines[0]['kind'] ?? null);
+        $this->assertSame('RUB', $lines[0]['currency'] ?? null);
+        $this->assertSame('CNY', $lines[1]['currency'] ?? null);
+    }
+
+    public function test_service_lines_convert_with_exchange_rate_and_offer_single(): void
+    {
+        $service = app(LeadPrecalculationService::class);
+
+        $result = $service->calculate([
+            'service_lines' => [
+                [
+                    'id' => 'service_1',
+                    'kind' => 'logistics',
+                    'title' => 'CN leg',
+                    'stage' => 'leg_1',
+                    'amount' => 1000,
+                    'currency' => 'CNY',
+                    'exchange_rate' => 12,
+                ],
+                [
+                    'id' => 'service_2',
+                    'kind' => 'logistics',
+                    'title' => 'RU leg',
+                    'stage' => 'leg_2',
+                    'amount' => 3000,
+                    'currency' => 'RUB',
+                ],
+            ],
+            'offer' => [
+                'mode' => 'single',
+                'currency' => 'RUB',
+                'exchange_rates' => ['CNY' => 12],
+            ],
+        ]);
+
+        $this->assertSame(15000.0, (float) ($result['computed']['services_total'] ?? 0));
+        $this->assertSame(15000.0, (float) ($result['computed']['offer']['single_total'] ?? 0));
+        $this->assertSame('CNY', $result['computed']['service_lines'][0]['currency'] ?? null);
     }
 
     private function ensureImportCostTables(): void
