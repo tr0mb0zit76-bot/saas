@@ -19,6 +19,7 @@ use App\Policies\SalesScriptTransitionPolicy;
 use App\Policies\SalesScriptVersionPolicy;
 use App\Policies\TaskPolicy;
 use App\Services\Inference\DeepSeekChatCompletionClient;
+use App\Services\NextcloudWebDavStorage;
 use App\Services\SalesScripts\TrainerAssistantAutoReactionService;
 use App\Support\InertiaAppSurface;
 use App\Support\PlatformHost;
@@ -39,6 +40,17 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->singleton(NextcloudWebDavStorage::class, function () {
+            return new NextcloudWebDavStorage(
+                baseUrl: config('document_storage.nextcloud.base_url'),
+                username: config('document_storage.nextcloud.webdav_user'),
+                password: config('document_storage.nextcloud.webdav_password'),
+                webdavRoot: (string) config('document_storage.nextcloud.webdav_root', '/remote.php/dav/files'),
+                timeoutSeconds: (int) config('document_storage.nextcloud.timeout', 30),
+                verifySsl: (bool) config('document_storage.nextcloud.verify_ssl', true),
+            );
+        });
+
         $this->app->singleton(DeepSeekChatCompletionClient::class, function (): DeepSeekChatCompletionClient {
             $cfg = config('ai.inference.deepseek', []);
 
