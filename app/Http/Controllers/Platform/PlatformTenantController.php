@@ -39,7 +39,8 @@ class PlatformTenantController extends Controller
 
         $tenants = Tenant::query()
             ->with(['subscription', 'invoices' => fn ($query) => $query->latest('id')->limit(1)])
-            ->withCount('users')
+            // Seat count = CRM staff only (matches settings.users); externals are portal accounts.
+            ->withCount(['crmUsers as users_count'])
             ->orderBy('name')
             ->get()
             ->map(fn (Tenant $tenant): array => [

@@ -32,6 +32,15 @@ class Tenant extends Model
         return $this->hasMany(User::class);
     }
 
+    /**
+     * CRM staff seats (excludes is_external counterparty portal users).
+     * Use for platform admin counters and plan seat metering.
+     */
+    public function crmUsers(): HasMany
+    {
+        return $this->users()->crmStaff();
+    }
+
     public function contractors(): HasMany
     {
         return $this->hasMany(Contractor::class);

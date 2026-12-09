@@ -7,6 +7,7 @@ use App\Support\ExternalParty;
 use App\Support\PlatformAdmin;
 use App\Support\RoleAccess;
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -311,6 +312,21 @@ class User extends Authenticatable
     public function isExternal(): bool
     {
         return (bool) ($this->is_external ?? false);
+    }
+
+    /**
+     * CRM staff seats only — excludes Traklo counterparty portal accounts.
+     * Same filter as settings.users.index / plan seat limits.
+     */
+    public function scopeCrmStaff(Builder $query): Builder
+    {
+        if (! Schema::hasColumn('users', 'is_external')) {
+            return $query;
+        }
+
+        return $query->where(function (Builder $inner): void {
+            $inner->where('is_external', false)->orWhereNull('is_external');
+        });
     }
 
     public function externalParty(): ?ExternalParty
