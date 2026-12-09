@@ -32,11 +32,13 @@ jobs:
           fi
           cd "$APP_DIR"
           # After tips without scripts/ (e.g. lead-multi-leg), bootstrap deploy from the target ref.
-          if [[ ! -f scripts/deploy-prod.sh ]]; then
+          # Write to /tmp — never into the working tree (untracked scripts/ blocks git checkout).
+          if [[ -f scripts/deploy-prod.sh ]]; then
+            bash scripts/deploy-prod.sh "$REF"
+          else
             echo "==> scripts/deploy-prod.sh missing on current HEAD; fetching ${REF}"
             git fetch --prune origin "${REF}"
-            mkdir -p scripts
-            git show "origin/${REF}:scripts/deploy-prod.sh" > scripts/deploy-prod.sh
-            chmod +x scripts/deploy-prod.sh
+            git show "origin/${REF}:scripts/deploy-prod.sh" > /tmp/traklo-deploy-prod.sh
+            chmod +x /tmp/traklo-deploy-prod.sh
+            bash /tmp/traklo-deploy-prod.sh "$REF"
           fi
-          bash scripts/deploy-prod.sh "$REF"
