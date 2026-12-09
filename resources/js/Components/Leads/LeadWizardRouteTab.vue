@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { Minus, Plus } from 'lucide-vue-next';
+import { Minus, Plus, X } from 'lucide-vue-next';
 import {
     addLeadRoutePointAfter,
     canRemoveLeadRoutePoint,
@@ -20,7 +20,7 @@ import {
     routePointsWithIndicesForLeg,
     stageLabel,
 } from '@/support/leadWizardPerformers.js';
-import { crmBtnSecondary, crmFieldFluid } from '@/support/crmUi.js';
+import { crmBtnSecondary, crmFieldFluid, crmLabel } from '@/support/crmUi.js';
 
 const routePointInlineBtn =
     'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 text-zinc-600 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800';
@@ -28,13 +28,22 @@ const routePointInlineBtn =
 const performers = defineModel('performers', { type: Array, required: true });
 const routePoints = defineModel('routePoints', { type: Array, required: true });
 
+const props = defineProps({
+    currencyOptions: { type: Array, default: () => [] },
+    paymentFormOptions: { type: Array, default: () => [] },
+    defaultCurrency: { type: String, default: 'RUB' },
+});
+
 const addressSuggestions = ref({});
 const addressTimers = {};
+const carrierQuery = ref({});
+const carrierResults = ref({});
+const carrierTimers = {};
 
 const routeChainLabel = computed(() => leadRouteChainLabel(routePoints.value));
 
 function addPerformer() {
-    const next = addLeadPerformer(performers.value, routePoints.value);
+    const next = addLeadPerformer(performers.value, routePoints.value, props.defaultCurrency);
     performers.value = next.performers;
     routePoints.value = next.routePoints;
 }
@@ -118,6 +127,71 @@ function selectAddress(index, suggestion) {
     syncRoutePointCityFromAddress(point);
     addressSuggestions.value[index] = [];
 }
+
+function onCarrierQueryInput(legIndex, value) {
+    carrierQuery.value = { ...carrierQuery.value, [legIndex]: value };
+    clearTimeout(carrierTimers[legIndex]);
+
+    if (String(value ?? '').trim().length < 2) {
+        carrierResults.value = { ...carrierResults.value, [legIndex]: [] };
+        return;
+    }
+
+    carrierTimers[legIndex] = window.setTimeout(() => {
+        searchCarriers(legIndex, value.trim());
+    }, 300);
+}
+
+async function searchCarriers(legIndex, query) {
+    try {
+        const response = await fetch(`${route('contractors.search')}?q=${encodeURIComponent(query)}&type=carrier&limit=100`, {
+            headers: {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+        });
+        const data = await response.json();
+        carrierResults.value = {
+            ...carrierResults.value,
+            [legIndex]: Array.isArray(data.contractors) ? data.contractors : [],
+        };
+    } catch (error) {
+        console.error('Carrier search error', error);
+        carrierResults.value = { ...carrierResults.value, [legIndex]: [] };
+    }
+}
+
+function selectCarrier(legIndex, contractor) {
+    const next = [...performers.value];
+    next[legIndex] = {
+        ...next[legIndex],
+        contractor_id: contractor.id,
+        contractor_name: contractor.name ?? '',
+    };
+    performers.value = next;
+    carrierQuery.value = { ...carrierQuery.value, [legIndex]: contractor.name ?? '' };
+    carrierResults.value = { ...carrierResults.value, [legIndex]: [] };
+}
+
+function clearCarrier(legIndex) {
+    const next = [...performers.value];
+    next[legIndex] = {
+        ...next[legIndex],
+        contractor_id: null,
+        contractor_name: null,
+    };
+    performers.value = next;
+    carrierQuery.value = { ...carrierQuery.value, [legIndex]: '' };
+    carrierResults.value = { ...carrierResults.value, [legIndex]: [] };
+}
+
+function carrierDisplay(performer, legIndex) {
+    if (carrierQuery.value[legIndex] !== undefined && carrierQuery.value[legIndex] !== null) {
+        return carrierQuery.value[legIndex];
+    }
+
+    return performer.contractor_name || '';
+}
 </script>
 
 <template>
@@ -125,7 +199,7 @@ function selectAddress(index, suggestion) {
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h3 class="text-base font-semibold">Маршрут</h3>
-                <p class="text-sm text-zinc-500 dark:text-zinc-400">Плечи и точки погрузки / выгрузки до конверсии в заказ.</p>
+                <p class="text-sm text-zinc-500 dark:text-zinc-400">Плечи с валютой, формой оплаты и перевозчиком — как заготовка заказа.</p>
             </div>
             <button type="button" :class="crmBtnSecondary" @click="addPerformer">
                 <Plus class="h-4 w-4" />
@@ -139,7 +213,7 @@ function selectAddress(index, suggestion) {
 
         <div v-if="performers.length > 1" class="rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800">
             <p class="text-sm text-zinc-500 dark:text-zinc-400">
-                Маршрут разбит на {{ performers.length }} плеча. Точки привязаны к своему плечу и перенесутся в заказ при конвертации.
+                Маршрут разбит на {{ performers.length }} плеча. Ставки и валюты по плечам переносятся в заказ при конвертации.
             </p>
         </div>
 
@@ -165,17 +239,74 @@ function selectAddress(index, suggestion) {
                 </button>
             </div>
 
-            <div class="grid gap-3 md:grid-cols-2">
+            <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                <div class="relative space-y-2 md:col-span-2">
+                    <label :class="crmLabel">Перевозчик</label>
+                    <div class="relative">
+                        <input
+                            :value="carrierDisplay(performer, legIndex)"
+                            type="text"
+                            :class="crmFieldFluid"
+                            placeholder="Поиск перевозчика"
+                            autocomplete="off"
+                            @input="onCarrierQueryInput(legIndex, $event.target.value)"
+                        >
+                        <button
+                            v-if="performer.contractor_id"
+                            type="button"
+                            class="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                            title="Очистить"
+                            @click="clearCarrier(legIndex)"
+                        >
+                            <X class="h-4 w-4" />
+                        </button>
+                    </div>
+                    <div
+                        v-if="carrierResults[legIndex]?.length"
+                        class="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-2xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900"
+                    >
+                        <button
+                            v-for="contractor in carrierResults[legIndex]"
+                            :key="contractor.id"
+                            type="button"
+                            class="flex w-full flex-col items-start px-4 py-3 text-left hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                            @click="selectCarrier(legIndex, contractor)"
+                        >
+                            <span class="text-sm font-medium">{{ contractor.name }}</span>
+                            <span class="text-xs text-zinc-500">{{ contractor.inn || 'Без ИНН' }}</span>
+                        </button>
+                    </div>
+                </div>
+
                 <div class="space-y-2">
-                    <label class="text-sm font-medium">Ориентир ставки перевозчика, ₽</label>
+                    <label :class="crmLabel">Ставка перевозчика</label>
                     <input
                         v-model.number="performer.estimated_cost"
                         type="number"
                         min="0"
-                        step="1"
+                        step="0.01"
                         :class="crmFieldFluid"
                         placeholder="Необязательно"
-                    />
+                    >
+                </div>
+
+                <div class="space-y-2">
+                    <label :class="crmLabel">Валюта</label>
+                    <select v-model="performer.currency" :class="crmFieldFluid">
+                        <option v-for="option in currencyOptions" :key="option.value" :value="option.value">
+                            {{ option.label }}
+                        </option>
+                    </select>
+                </div>
+
+                <div class="space-y-2 md:col-span-2 xl:col-span-2">
+                    <label :class="crmLabel">Форма оплаты</label>
+                    <select v-model="performer.payment_form" :class="crmFieldFluid">
+                        <option :value="null">Не указано</option>
+                        <option v-for="option in paymentFormOptions" :key="`leg-pay-${option.value}`" :value="option.value">
+                            {{ option.label }}
+                        </option>
+                    </select>
                 </div>
             </div>
 
@@ -200,7 +331,7 @@ function selectAddress(index, suggestion) {
                                     placeholder="Начни вводить адрес"
                                     @input="onRoutePointAddressInput(item.globalIndex)"
                                     @blur="syncRoutePointCityFromAddress(item.point)"
-                                />
+                                >
                                 <div
                                     v-if="addressSuggestions[item.globalIndex]?.length"
                                     class="absolute z-20 mt-2 max-h-64 w-full overflow-auto rounded-2xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900"
@@ -247,19 +378,19 @@ function selectAddress(index, suggestion) {
                             :class="crmFieldFluid"
                             placeholder="Нормализованное название"
                             @input="setRoutePointCity(item.point, $event.target.value)"
-                        />
+                        >
                     </div>
 
                     <div class="space-y-2">
                         <label class="text-sm font-medium">Плановая дата</label>
-                        <input v-model="item.point.planned_date" type="date" :class="crmFieldFluid" />
+                        <input v-model="item.point.planned_date" type="date" :class="crmFieldFluid">
                     </div>
 
                     <div class="space-y-2">
                         <label class="text-sm font-medium">{{ routePointTimeBlockHeading(item.point.type) }}</label>
                         <div class="grid grid-cols-2 gap-2">
-                            <input v-model="item.point.planned_time_from" type="time" :class="crmFieldFluid" aria-label="Время с" />
-                            <input v-model="item.point.planned_time_to" type="time" :class="crmFieldFluid" aria-label="Время до" />
+                            <input v-model="item.point.planned_time_from" type="time" :class="crmFieldFluid" aria-label="Время с">
+                            <input v-model="item.point.planned_time_to" type="time" :class="crmFieldFluid" aria-label="Время до">
                         </div>
                     </div>
                 </div>
@@ -267,7 +398,7 @@ function selectAddress(index, suggestion) {
                 <div v-if="item.point.type === 'loading'" class="grid gap-3 md:grid-cols-2">
                     <div class="space-y-2">
                         <label class="text-sm font-medium">Отправитель</label>
-                        <input v-model="item.point.sender_name" type="text" :class="crmFieldFluid" />
+                        <input v-model="item.point.sender_name" type="text" :class="crmFieldFluid">
                     </div>
                     <div class="space-y-2">
                         <label class="text-sm font-medium">Контакт на загрузке</label>
@@ -277,14 +408,14 @@ function selectAddress(index, suggestion) {
                             :class="crmFieldFluid"
                             placeholder="Имя и телефон"
                             @input="setRoutePointCombinedContact(item.point, $event.target.value)"
-                        />
+                        >
                     </div>
                 </div>
 
                 <div v-if="item.point.type === 'unloading'" class="grid gap-3 md:grid-cols-2">
                     <div class="space-y-2">
                         <label class="text-sm font-medium">Получатель</label>
-                        <input v-model="item.point.recipient_name" type="text" :class="crmFieldFluid" />
+                        <input v-model="item.point.recipient_name" type="text" :class="crmFieldFluid">
                     </div>
                     <div class="space-y-2">
                         <label class="text-sm font-medium">Контакт на выгрузке</label>
@@ -294,7 +425,7 @@ function selectAddress(index, suggestion) {
                             :class="crmFieldFluid"
                             placeholder="Имя и телефон"
                             @input="setRoutePointCombinedContact(item.point, $event.target.value)"
-                        />
+                        >
                     </div>
                 </div>
             </div>

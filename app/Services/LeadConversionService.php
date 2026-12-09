@@ -7,6 +7,7 @@ use App\Models\LeadOffer;
 use App\Models\Order;
 use App\Models\User;
 use App\Support\LeadPerformerPayloadNormalizer;
+use App\Support\LeadToOrderFinanceMapper;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -140,38 +141,13 @@ class LeadConversionService
      */
     private function buildFinancialTermFromLead(Lead $lead): ?array
     {
-        $performers = LeadPerformerPayloadNormalizer::normalizeList(
+        $clientCurrency = $lead->target_currency ?: 'RUB';
+        $contractorsCosts = LeadToOrderFinanceMapper::contractorsCosts(
             is_array($lead->performers) ? $lead->performers : null,
+            $clientCurrency,
+            $lead->carrier_payment_form ?: 'no_vat',
+            $lead->calculated_cost,
         );
-
-        $currency = $lead->target_currency ?: 'RUB';
-        $contractorsCosts = [];
-
-        foreach ($performers as $performer) {
-            if ($performer['estimated_cost'] === null) {
-                continue;
-            }
-
-            $contractorsCosts[] = [
-                'stage' => $performer['stage'],
-                'contractor_id' => $performer['contractor_id'],
-                'amount' => $performer['estimated_cost'],
-                'currency' => $currency,
-                'payment_form' => $lead->carrier_payment_form ?: 'no_vat',
-                'payment_schedule' => [],
-            ];
-        }
-
-        if ($contractorsCosts === [] && $lead->calculated_cost !== null) {
-            $contractorsCosts[] = [
-                'stage' => 'leg_1',
-                'contractor_id' => null,
-                'amount' => $lead->calculated_cost,
-                'currency' => $currency,
-                'payment_form' => $lead->carrier_payment_form ?: 'no_vat',
-                'payment_schedule' => [],
-            ];
-        }
 
         if ($lead->target_price === null && $contractorsCosts === []) {
             return null;
@@ -179,7 +155,7 @@ class LeadConversionService
 
         return [
             'client_price' => $lead->target_price,
-            'client_currency' => $currency,
+            'client_currency' => $clientCurrency,
             'client_payment_form' => $lead->customer_payment_form,
             'client_payment_schedule' => [],
             'contractors_costs' => $contractorsCosts,

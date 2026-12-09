@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Support\LeadPerformerPayloadNormalizer;
 use App\Support\LeadPrecalculationFreightAllocator;
+use App\Support\LeadPrecalculationOfferCalculator;
 use App\Support\LeadPrecalculationPayloadNormalizer;
 
 final class LeadPrecalculationService
@@ -61,18 +62,29 @@ final class LeadPrecalculationService
         $servicesTotal = 0.0;
 
         foreach ($normalized['service_lines'] as $line) {
-            $amountRub = $this->serviceLineAmountRub($line);
+            $amountRub = $this->serviceLineAmountRub($line, $warnings);
             $serviceResults[] = [
                 'line_id' => $line['id'],
                 'title' => $line['title'],
                 'kind' => $line['kind'],
                 'stage' => $line['stage'],
+                'amount' => $line['amount'],
+                'currency' => $line['currency'],
+                'exchange_rate' => $line['exchange_rate'],
                 'amount_rub' => $amountRub,
             ];
 
             if ($amountRub !== null) {
                 $servicesTotal += $amountRub;
             }
+        }
+
+        $offerComputed = LeadPrecalculationOfferCalculator::compute(
+            $normalized['offer'],
+            $normalized['service_lines'],
+        );
+        foreach ($offerComputed['warnings'] as $warning) {
+            $warnings[] = $warning;
         }
 
         $computed = [
@@ -82,6 +94,7 @@ final class LeadPrecalculationService
             'freight_allocation' => $freightAllocation['allocation'],
             'goods_lines' => $goodsResults,
             'service_lines' => $serviceResults,
+            'offer' => $offerComputed,
             'warnings' => array_values(array_unique(array_filter($warnings))),
             'calculated_at' => now()->toIso8601String(),
         ];
@@ -112,7 +125,7 @@ final class LeadPrecalculationService
                 'title' => 'Логистика · '.$performer['stage'],
                 'stage' => $performer['stage'],
                 'amount' => $performer['estimated_cost'],
-                'currency' => 'RUB',
+                'currency' => $performer['currency'] ?? 'RUB',
             ], $index);
         }
 
@@ -186,19 +199,28 @@ final class LeadPrecalculationService
 
     /**
      * @param  array<string, mixed>  $line
+     * @param  list<string>  $warnings
      */
-    private function serviceLineAmountRub(array $line): ?float
+    private function serviceLineAmountRub(array $line, array &$warnings): ?float
     {
         if ($line['amount'] === null) {
             return null;
         }
 
         $amount = (float) $line['amount'];
+        $currency = strtoupper((string) ($line['currency'] ?? 'RUB'));
 
-        if (($line['currency'] ?? 'RUB') === 'RUB') {
+        if ($currency === 'RUB') {
             return round($amount, 0);
         }
 
-        return round($amount, 0);
+        $rate = $line['exchange_rate'] ?? null;
+        if ($rate === null || ! is_numeric($rate) || (float) $rate <= 0) {
+            $warnings[] = 'Укажите курс валюты к ₽ для услуги '.($line['title'] ?: $line['id']);
+
+            return null;
+        }
+
+        return round($amount * (float) $rate, 0);
     }
 }
