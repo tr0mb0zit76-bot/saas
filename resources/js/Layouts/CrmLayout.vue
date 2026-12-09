@@ -699,7 +699,7 @@ const flashBanner = computed(() => {
 });
 const menuStateStorageKey = 'crm-sidebar-expanded-groups';
 const sidebarCollapsedStorageKey = 'crm-sidebar-collapsed';
-const companyLogoSrc = '/assets/favicon/favicon-96x96.png';
+const companyLogoSrc = '/assets/favicon/sidebar-48.png';
 
 function readSidebarCollapsedFromStorage() {
     if (typeof window === 'undefined') {
