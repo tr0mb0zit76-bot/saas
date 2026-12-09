@@ -31,14 +31,10 @@ jobs:
             REF='${{ github.ref_name }}'
           fi
           cd "$APP_DIR"
-          # After tips without scripts/ (e.g. lead-multi-leg), bootstrap deploy from the target ref.
-          # Write to /tmp — never into the working tree (untracked scripts/ blocks git checkout).
-          if [[ -f scripts/deploy-prod.sh ]]; then
-            bash scripts/deploy-prod.sh "$REF"
-          else
-            echo "==> scripts/deploy-prod.sh missing on current HEAD; fetching ${REF}"
-            git fetch --prune origin "${REF}"
-            git show "origin/${REF}:scripts/deploy-prod.sh" > /tmp/traklo-deploy-prod.sh
-            chmod +x /tmp/traklo-deploy-prod.sh
-            bash /tmp/traklo-deploy-prod.sh "$REF"
-          fi
+          # Drop leftover untracked bootstrap files that block git checkout.
+          rm -f scripts/deploy-prod.sh scripts/deploy-prod.ps1
+          echo "==> fetch ${REF} and run deploy via /tmp bootstrap"
+          git fetch --prune origin "${REF}"
+          git show "origin/${REF}:scripts/deploy-prod.sh" > /tmp/traklo-deploy-prod.sh
+          chmod +x /tmp/traklo-deploy-prod.sh
+          bash /tmp/traklo-deploy-prod.sh "$REF"
