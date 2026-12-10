@@ -12,17 +12,22 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Support\TenantContext;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
  * Idempotent realistic CRM rows for the lab «демо компания» (tenant slug demo).
  * Safe to re-run; keyed by stable showcase markers. Neutral demo names only.
+ * Purges faker / smoke / «Тест …» rows so showcase screenshots stay clean.
  *
  *   php artisan db:seed --class=ShowcaseDemoSeeder --force
  */
 class ShowcaseDemoSeeder extends Seeder
 {
     public const MARKER = 'SHOWCASE-DEMO';
+
+    /** Short company cipher shown in the orders «Компания» column (order numbering). */
+    public const COMPANY_CODE = 'ДЕМОЛОГ';
 
     public function run(): void
     {
@@ -59,12 +64,15 @@ class ShowcaseDemoSeeder extends Seeder
             return;
         }
 
+        $this->polishDemoUsers($admin, $manager);
+        $this->purgeContaminatedRows($tenant);
+
         $own = $this->ensureOwnCompany($tenant, $admin);
         $customers = $this->ensureCustomers($tenant, $admin, $manager);
         $carriers = $this->ensureCarriers($tenant, $admin, $manager);
         $leads = $this->ensureLeads($tenant, $manager, $customers);
         $orders = $this->ensureOrders($tenant, $admin, $manager, $own, $customers, $carriers, $leads);
-        $this->ensurePayments($tenant, $orders, $customers, $carriers);
+        $this->ensurePayments($tenant, $orders);
 
         $summary = sprintf(
             'ShowcaseDemoSeeder OK — contractors=%d leads=%d orders=%d payments=%d',
@@ -81,10 +89,136 @@ class ShowcaseDemoSeeder extends Seeder
         $this->command?->info($summary);
     }
 
+    private function polishDemoUsers(User $admin, User $manager): void
+    {
+        $admin->forceFill(['name' => 'Анна Админ'])->save();
+        $manager->forceFill(['name' => 'Игорь Менеджер'])->save();
+    }
+
+    /**
+     * Drop faker Latin titles, smoke multi-leg rows, and non-showcase orders
+     * so the leads/orders index only shows Demo Logistics content.
+     */
+    private function purgeContaminatedRows(Tenant $tenant): void
+    {
+        // Keep only LD-SHOW-* / ORD-SHOW-* rows visible in showcase shot tables.
+        $purgeLeadIds = Lead::query()
+            ->where('tenant_id', $tenant->id)
+            ->where(function ($q): void {
+                $q->where('number', 'not like', 'LD-SHOW-%')
+                    ->orWhere('title', 'like', 'Smoke%')
+                    ->orWhere('title', 'like', '%multi-leg%');
+            })
+            ->pluck('id');
+
+        if ($purgeLeadIds->isNotEmpty()) {
+            if (Schema::hasColumn('leads', 'deleted_at')) {
+                Lead::query()->whereIn('id', $purgeLeadIds)->forceDelete();
+            } else {
+                Lead::query()->whereIn('id', $purgeLeadIds)->delete();
+            }
+            $this->command?->warn('ShowcaseDemoSeeder: purged '.$purgeLeadIds->count().' contaminated leads.');
+        }
+
+        $purgeOrderIds = Order::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('order_number', 'not like', 'ORD-SHOW-%')
+            ->pluck('id');
+
+        if ($purgeOrderIds->isNotEmpty()) {
+            $this->deleteOrdersCascade($purgeOrderIds->all());
+            $this->command?->warn('ShowcaseDemoSeeder: purged '.$purgeOrderIds->count().' contaminated orders.');
+        }
+
+        // Rename leftover SaasDemoSeeder «Тест …» counterparties out of shot tables.
+        Contractor::query()
+            ->where('tenant_id', $tenant->id)
+            ->where(function ($q): void {
+                $q->where('name', 'like', '%Тест%')
+                    ->orWhere('name', 'like', '%Test%')
+                    ->orWhere('name', 'like', '%Smoke%');
+            })
+            ->each(function (Contractor $contractor): void {
+                if ($contractor->type === 'carrier' || str_contains(mb_strtolower($contractor->name), 'перевоз')) {
+                    $contractor->forceFill([
+                        'name' => 'ООО «Север Трак»',
+                        'full_name' => 'ООО «Север Трак»',
+                        'email' => 'fleet@severtruck.demo',
+                    ])->save();
+                } else {
+                    $contractor->forceFill([
+                        'name' => 'ООО «Партнёр Снаб»',
+                        'full_name' => 'ООО «Партнёр Снаб»',
+                        'email' => 'ops@partner.demo',
+                    ])->save();
+                }
+            });
+    }
+
+    /**
+     * @param  list<int|string>  $orderIds
+     */
+    private function deleteOrdersCascade(array $orderIds): void
+    {
+        if ($orderIds === []) {
+            return;
+        }
+
+        if (Schema::hasTable('payment_schedules')) {
+            PaymentSchedule::query()->whereIn('order_id', $orderIds)->delete();
+        }
+
+        if (Schema::hasTable('order_legs')) {
+            $legIds = OrderLeg::query()->whereIn('order_id', $orderIds)->pluck('id');
+            if ($legIds->isNotEmpty() && Schema::hasTable('route_points')) {
+                RoutePoint::query()->whereIn('order_leg_id', $legIds)->delete();
+            }
+            if ($legIds->isNotEmpty() && Schema::hasTable('leg_contractor_assignments')) {
+                $assignmentIds = DB::table('leg_contractor_assignments')
+                    ->whereIn('order_leg_id', $legIds)
+                    ->pluck('id');
+                if ($assignmentIds->isNotEmpty() && Schema::hasTable('leg_costs')) {
+                    DB::table('leg_costs')->whereIn('leg_contractor_assignment_id', $assignmentIds)->delete();
+                }
+                DB::table('leg_contractor_assignments')->whereIn('order_leg_id', $legIds)->delete();
+            }
+            if ($legIds->isNotEmpty() && Schema::hasTable('leg_costs')) {
+                DB::table('leg_costs')->whereIn('order_leg_id', $legIds)->delete();
+            }
+            if ($legIds->isNotEmpty() && Schema::hasTable('cargo_leg')) {
+                DB::table('cargo_leg')->whereIn('order_leg_id', $legIds)->delete();
+            }
+            OrderLeg::query()->whereIn('order_id', $orderIds)->delete();
+        }
+
+        if (Schema::hasColumn('orders', 'deleted_at')) {
+            Order::query()->whereIn('id', $orderIds)->forceDelete();
+        } else {
+            Order::query()->whereIn('id', $orderIds)->delete();
+        }
+    }
+
     private function ensureOwnCompany(Tenant $tenant, User $admin): ?Contractor
     {
         if (! Schema::hasColumn('contractors', 'is_own_company')) {
             return null;
+        }
+
+        $attrs = [
+            'type' => 'customer',
+            'name' => 'ООО «Демо Экспедиция»',
+            'full_name' => 'ООО «Демо Экспедиция»',
+            'is_own_company' => true,
+            'is_active' => true,
+            'is_verified' => true,
+            'phone' => '+7 (495) 320-10-01',
+            'email' => 'office@demo.traklo.pro',
+            'created_by' => $admin->id,
+            'updated_by' => $admin->id,
+        ];
+
+        if (Schema::hasColumn('contractors', 'metadata')) {
+            $attrs['metadata'] = ['order_company_code' => self::COMPANY_CODE];
         }
 
         return Contractor::query()->updateOrCreate(
@@ -92,18 +226,7 @@ class ShowcaseDemoSeeder extends Seeder
                 'tenant_id' => $tenant->id,
                 'inn' => '7700000001',
             ],
-            [
-                'type' => 'customer',
-                'name' => 'ООО «Демо Экспедиция»',
-                'full_name' => 'ООО «Демо Экспедиция»',
-                'is_own_company' => true,
-                'is_active' => true,
-                'is_verified' => true,
-                'phone' => '+7 (495) 320-10-01',
-                'email' => 'office@demo.traklo.pro',
-                'created_by' => $admin->id,
-                'updated_by' => $admin->id,
-            ],
+            $attrs,
         );
     }
 
@@ -232,6 +355,24 @@ class ShowcaseDemoSeeder extends Seeder
                 'target_price' => 52000,
                 'customer' => 0,
             ],
+            [
+                'number' => 'LD-SHOW-1007',
+                'status' => 'proposal_sent',
+                'title' => 'Воронеж → Краснодар · тент 82 м³',
+                'loading_location' => 'Воронеж',
+                'unloading_location' => 'Краснодар',
+                'target_price' => 118000,
+                'customer' => 1,
+            ],
+            [
+                'number' => 'LD-SHOW-1008',
+                'status' => 'qualification',
+                'title' => 'Ярославль → Нижний Новгород · LTL',
+                'loading_location' => 'Ярославль',
+                'unloading_location' => 'Нижний Новгород',
+                'target_price' => 47000,
+                'customer' => 2,
+            ],
         ];
 
         $out = [];
@@ -251,15 +392,12 @@ class ShowcaseDemoSeeder extends Seeder
                 'target_currency' => 'RUB',
                 'calculated_cost' => round($def['target_price'] * 0.72, 2),
                 'expected_margin' => round($def['target_price'] * 0.18, 2),
+                'counterparty_id' => $customers[$def['customer']]->id,
             ];
-
-            if (Schema::hasColumn('leads', 'customer_id')) {
-                $attrs['customer_id'] = $customers[$def['customer']]->id;
-            }
 
             $out[] = Lead::query()->updateOrCreate(
                 ['tenant_id' => $tenant->id, 'number' => $def['number']],
-                $attrs,
+                $this->onlyExistingColumns('leads', $attrs),
             );
         }
 
@@ -293,7 +431,9 @@ class ShowcaseDemoSeeder extends Seeder
                 'carrier' => 0,
                 'customer_rate' => 148000,
                 'carrier_rate' => 112000,
+                'from_city' => 'Москва',
                 'from' => 'Москва, склад Север',
+                'to_city' => 'Казань',
                 'to' => 'Казань, ТЛЦ',
                 'lead' => 0,
             ],
@@ -304,7 +444,9 @@ class ShowcaseDemoSeeder extends Seeder
                 'carrier' => 1,
                 'customer_rate' => 210000,
                 'carrier_rate' => 168000,
+                'from_city' => 'Санкт-Петербург',
                 'from' => 'Санкт-Петербург, порт',
+                'to_city' => 'Екатеринбург',
                 'to' => 'Екатеринбург, РЦ',
                 'lead' => 1,
             ],
@@ -315,7 +457,9 @@ class ShowcaseDemoSeeder extends Seeder
                 'carrier' => 2,
                 'customer_rate' => 96000,
                 'carrier_rate' => 74000,
+                'from_city' => 'Калуга',
                 'from' => 'Калуга, завод',
+                'to_city' => 'Ростов-на-Дону',
                 'to' => 'Ростов-на-Дону, склад Юг',
                 'lead' => 4,
             ],
@@ -326,9 +470,24 @@ class ShowcaseDemoSeeder extends Seeder
                 'carrier' => 0,
                 'customer_rate' => 255000,
                 'carrier_rate' => 198000,
+                'from_city' => 'Новосибирск',
                 'from' => 'Новосибирск, терминал',
+                'to_city' => 'Красноярск',
                 'to' => 'Красноярск, база',
                 'lead' => 3,
+            ],
+            [
+                'order_number' => 'ORD-SHOW-2005',
+                'status' => 'new',
+                'customer' => 2,
+                'carrier' => 1,
+                'customer_rate' => 72000,
+                'carrier_rate' => 54000,
+                'from_city' => 'Тверь',
+                'from' => 'Тверь, склад',
+                'to_city' => 'Тула',
+                'to' => 'Тула, РЦ',
+                'lead' => 5,
             ],
         ];
 
@@ -337,7 +496,7 @@ class ShowcaseDemoSeeder extends Seeder
             $margin = $def['customer_rate'] - $def['carrier_rate'];
             $attrs = [
                 'tenant_id' => $tenant->id,
-                'company_code' => 'SHOW',
+                'company_code' => self::COMPANY_CODE,
                 'manager_id' => $manager->id,
                 'order_owner_id' => $manager->id,
                 'order_date' => now()->subDays(5 - $i)->toDateString(),
@@ -375,25 +534,44 @@ class ShowcaseDemoSeeder extends Seeder
                 $attrs['lead_id'] = $leads[$def['lead']]->id;
             }
 
-            $attrs = $this->onlyExistingColumns('orders', $attrs);
-
             $order = Order::query()->updateOrCreate(
                 ['tenant_id' => $tenant->id, 'order_number' => $def['order_number']],
-                $attrs,
+                $this->onlyExistingColumns('orders', $attrs),
             );
 
-            // Stash carrier rate for payment rows even when column is absent on orders.
             $order->setAttribute('showcase_carrier_rate', $def['carrier_rate']);
 
-            $this->ensureOrderRoute($tenant, $order, $def['from'], $def['to'], $i);
+            $this->ensureOrderRoute(
+                $tenant,
+                $order,
+                $def['from_city'],
+                $def['from'],
+                $def['to_city'],
+                $def['to'],
+                $i,
+            );
             $out[] = $order;
         }
+
+        // Fix any leftover SHOW/ORD codes on showcase orders.
+        Order::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('order_number', 'like', 'ORD-SHOW-%')
+            ->where('company_code', '!=', self::COMPANY_CODE)
+            ->update(['company_code' => self::COMPANY_CODE]);
 
         return $out;
     }
 
-    private function ensureOrderRoute(Tenant $tenant, Order $order, string $from, string $to, int $seqBias): void
-    {
+    private function ensureOrderRoute(
+        Tenant $tenant,
+        Order $order,
+        string $fromCity,
+        string $from,
+        string $toCity,
+        string $to,
+        int $seqBias,
+    ): void {
         if (! Schema::hasTable('order_legs')) {
             return;
         }
@@ -422,10 +600,16 @@ class ShowcaseDemoSeeder extends Seeder
             'contact_phone' => '+7 (495) 111-00-01',
             'instructions' => $from,
             'sender_name' => $from,
-            'metadata' => ['showcase_address' => $from],
+            'metadata' => [
+                'showcase_address' => $from,
+                'normalized_data' => ['city' => $fromCity],
+            ],
         ];
         if (Schema::hasColumn('route_points', 'address')) {
             $loading['address'] = $from;
+        }
+        if (Schema::hasColumn('route_points', 'normalized_data')) {
+            $loading['normalized_data'] = ['city' => $fromCity];
         }
 
         RoutePoint::query()->updateOrCreate(
@@ -444,10 +628,16 @@ class ShowcaseDemoSeeder extends Seeder
             'contact_phone' => '+7 (843) 222-00-02',
             'instructions' => $to,
             'recipient_name' => $to,
-            'metadata' => ['showcase_address' => $to],
+            'metadata' => [
+                'showcase_address' => $to,
+                'normalized_data' => ['city' => $toCity],
+            ],
         ];
         if (Schema::hasColumn('route_points', 'address')) {
             $unloading['address'] = $to;
+        }
+        if (Schema::hasColumn('route_points', 'normalized_data')) {
+            $unloading['normalized_data'] = ['city' => $toCity];
         }
 
         RoutePoint::query()->updateOrCreate(
@@ -462,10 +652,8 @@ class ShowcaseDemoSeeder extends Seeder
 
     /**
      * @param  list<Order>  $orders
-     * @param  list<Contractor>  $customers
-     * @param  list<Contractor>  $carriers
      */
-    private function ensurePayments(Tenant $tenant, array $orders, array $customers, array $carriers): void
+    private function ensurePayments(Tenant $tenant, array $orders): void
     {
         if (! Schema::hasTable('payment_schedules') || $orders === []) {
             return;

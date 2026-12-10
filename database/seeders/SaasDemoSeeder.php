@@ -231,34 +231,26 @@ class SaasDemoSeeder extends Seeder
             $base['owner_id'] = $manager->id;
         }
 
+        // Minimal placeholders; ShowcaseDemoSeeder replaces these with realistic demo rows.
         Contractor::query()->create(array_merge($base, [
             'type' => 'customer',
-            'name' => 'ООО «Тест Заказчик»',
+            'name' => 'ООО «Партнёр Снаб»',
             'inn' => '7701234567',
             'phone' => '+7 (495) 100-00-01',
-            'email' => 'customer@demo.saas',
+            'email' => 'ops@partner.demo',
         ]));
 
         Contractor::query()->create(array_merge($base, [
             'type' => 'carrier',
-            'name' => 'ИП «Тест Перевозчик»',
+            'name' => 'ООО «Север Трак»',
             'inn' => '780198765432',
             'phone' => '+7 (812) 200-00-02',
-            'email' => 'carrier@demo.saas',
+            'email' => 'fleet@severtruck.demo',
         ]));
     }
 
     private function seedLeads(User $manager, Tenant $tenant): void
     {
-        if (! Schema::hasTable('leads')) {
-            return;
-        }
-
-        Lead::factory()->count(2)->create([
-            'tenant_id' => $tenant->id,
-            'responsible_id' => $manager->id,
-            'loading_location' => 'Москва',
-            'unloading_location' => 'Санкт-Петербург',
-        ]);
+        // ShowcaseDemoSeeder owns demo lead rows (no faker Latin titles).
     }
 }
