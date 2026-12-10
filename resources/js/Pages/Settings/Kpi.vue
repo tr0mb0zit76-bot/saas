@@ -6,7 +6,7 @@
         />
 
         <section :class="`${crmPanel} flex min-h-0 flex-col p-5`">
-            <div class="mb-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div class="mb-4 grid grid-cols-1 gap-3 md:grid-cols-3">
                 <label class="space-y-1">
                     <span class="text-sm font-medium">Множитель бонуса в delta</span>
                     <input
@@ -30,6 +30,21 @@
                     >
                     <span class="text-xs text-zinc-500 dark:text-zinc-400">страховка × {{ formattedInsuranceMultiplier }}</span>
                 </label>
+
+                <label class="space-y-1">
+                    <span class="text-sm font-medium">Доля маржи менеджера по умолчанию, %</span>
+                    <input
+                        v-model.number="settingsForm.default_manager_margin_share_percent"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        max="100"
+                        :class="crmFieldFluid"
+                    >
+                    <span class="text-xs text-zinc-500 dark:text-zinc-400">
+                        Если нет персональных коэффициентов — {{ formattedDefaultManagerMarginShare }}% от delta после вычета
+                    </span>
+                </label>
             </div>
 
             <div class="mb-4 flex justify-end">
@@ -39,7 +54,7 @@
                     :disabled="settingsForm.processing"
                     @click="saveBonusSettings"
                 >
-                    Сохранить множитель
+                    Сохранить настройки
                 </button>
             </div>
         </section>
@@ -347,6 +362,10 @@ const props = defineProps({
         type: Number,
         default: 1.2,
     },
+    defaultManagerMarginSharePercent: {
+        type: Number,
+        default: 50,
+    },
     customRulesCutoffDate: {
         type: String,
         default: '2026-06-01',
@@ -368,6 +387,7 @@ const props = defineProps({
 const settingsForm = useForm({
     bonus_multiplier: props.bonusMultiplier,
     insurance_multiplier: props.insuranceMultiplier,
+    default_manager_margin_share_percent: props.defaultManagerMarginSharePercent,
 });
 
 const createRuleForm = useForm({
@@ -396,6 +416,7 @@ watch(() => props.deductionRules, (rules) => {
 
 const formattedBonusMultiplier = computed(() => Number(settingsForm.bonus_multiplier || 0).toFixed(2));
 const formattedInsuranceMultiplier = computed(() => Number(settingsForm.insurance_multiplier || 0).toFixed(2));
+const formattedDefaultManagerMarginShare = computed(() => Number(settingsForm.default_manager_margin_share_percent || 0).toFixed(2));
 
 const ruleFieldClass = 'block w-full min-w-0 border border-zinc-300 px-2.5 py-1.5 text-sm outline-none transition focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:focus:border-zinc-400';
 
