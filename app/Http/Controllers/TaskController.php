@@ -23,6 +23,7 @@ use App\Services\CabinetNotifier;
 use App\Services\CompanyPlanning\CompanyPlanningTaskSyncService;
 use App\Services\TaskSlaService;
 use App\Support\ActivityEventType;
+use App\Support\CompanyStaffDirectory;
 use App\Support\LeadStatus;
 use App\Support\LeadViewAuthorization;
 use App\Support\RoleAccess;
@@ -807,16 +808,7 @@ class TaskController extends Controller
      */
     private function activeUsers(): array
     {
-        return User::query()
-            ->when(
-                Schema::hasColumn('users', 'is_active'),
-                fn ($query) => $query->where('is_active', true)
-            )
-            ->orderBy('name')
-            ->get(['id', 'name'])
-            ->map(fn (User $user): array => ['id' => $user->id, 'name' => $user->name])
-            ->values()
-            ->all();
+        return CompanyStaffDirectory::idNameOptions();
     }
 
     /**

@@ -5,6 +5,7 @@ namespace App\Services\Budgeting;
 use App\Models\BudgetSalesTarget;
 use App\Models\BudgetScenario;
 use App\Models\User;
+use App\Support\CompanyStaffDirectory;
 use App\Support\RoleAccess;
 use Carbon\CarbonImmutable;
 
@@ -153,9 +154,8 @@ class BudgetSalesTargetService
      */
     private function resolveSellers(): array
     {
-        return User::query()
+        return CompanyStaffDirectory::query()
             ->with('role')
-            ->where('is_active', true)
             ->orderBy('name')
             ->get()
             ->filter(function (User $user): bool {

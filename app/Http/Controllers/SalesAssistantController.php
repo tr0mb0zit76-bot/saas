@@ -32,6 +32,7 @@ use App\Services\SalesMarginCounterService;
 use App\Services\SalesScripts\TrainerCoachingInsightsService;
 use App\Services\SalesScripts\TrainerFeedbackDigestService;
 use App\Services\SalesScripts\TrainerRubricService;
+use App\Support\CompanyStaffDirectory;
 use App\Support\RoleAccess;
 use App\Support\SalesBookContentNormalizer;
 use App\Support\SalesBookPropertyCatalog;
@@ -290,7 +291,7 @@ class SalesAssistantController extends Controller
 
         return to_route('sales-assistant.book', ['article_id' => $salesBookArticle->id])->with('flash', [
             'type' => 'success',
-            'message' => 'РЎРїР°СЃРёР±Рѕ, РѕС†РµРЅРєР° СЃРѕС…СЂР°РЅРµРЅР°.',
+            'message' => 'Спасибо, оценка сохранена.',
         ]);
     }
 
@@ -325,7 +326,7 @@ class SalesAssistantController extends Controller
 
         return to_route('sales-assistant.book', ['article_id' => $article->id])->with('flash', [
             'type' => 'success',
-            'message' => 'РЎС‚Р°С‚СЊСЏ РґРѕР±Р°РІР»РµРЅР°.',
+            'message' => 'Статья добавлена.',
         ]);
     }
 
@@ -344,7 +345,7 @@ class SalesAssistantController extends Controller
         $oldParentId = $salesBookArticle->parent_id;
         if ($treeService->isCircularParent($salesBookArticle, $parentId)) {
             return back()->withErrors([
-                'parent_id' => 'РќРµР»СЊР·СЏ СЃРґРµР»Р°С‚СЊ РґРѕС‡РµСЂРЅРёРј СЌР»РµРјРµРЅС‚РѕРј СЃРѕР±СЃС‚РІРµРЅРЅСѓСЋ РІР»РѕР¶РµРЅРЅСѓСЋ СЃС‚Р°С‚СЊСЋ.',
+                'parent_id' => 'Нельзя сделать дочерним элементом собственную вложенную статью.',
             ]);
         }
 
@@ -386,7 +387,7 @@ class SalesAssistantController extends Controller
 
         return to_route('sales-assistant.book', ['article_id' => $salesBookArticle->id])->with('flash', [
             'type' => 'success',
-            'message' => 'РЎС‚Р°С‚СЊСЏ СЃРѕС…СЂР°РЅРµРЅР°.',
+            'message' => 'Статья сохранена.',
         ]);
     }
 
@@ -414,7 +415,7 @@ class SalesAssistantController extends Controller
 
         return to_route('sales-assistant.book', ['article_id' => $salesBookArticle->id])->with('flash', [
             'type' => 'success',
-            'message' => 'РЎС‚СЂСѓРєС‚СѓСЂР° СЃС‚СЂР°РЅРёС† РѕР±РЅРѕРІР»РµРЅР°.',
+            'message' => 'Структура страниц обновлена.',
         ]);
     }
 
@@ -433,7 +434,7 @@ class SalesAssistantController extends Controller
 
         return to_route('sales-assistant.book')->with('flash', [
             'type' => 'success',
-            'message' => 'РЎС‚Р°С‚СЊСЏ СѓРґР°Р»РµРЅР°.',
+            'message' => 'Статья удалена.',
         ]);
     }
 
@@ -469,7 +470,7 @@ class SalesAssistantController extends Controller
 
         return to_route('sales-assistant.book', ['article_id' => $article->id])->with('flash', [
             'type' => 'success',
-            'message' => 'Markdown-С„Р°Р№Р» РёРјРїРѕСЂС‚РёСЂРѕРІР°РЅ.',
+            'message' => 'Markdown-файл импортирован.',
         ]);
     }
 
@@ -521,7 +522,7 @@ class SalesAssistantController extends Controller
 
         return to_route('sales-assistant.book', ['article_id' => $salesBookArticle->id])->with('flash', [
             'type' => 'success',
-            'message' => 'РћР±Р»РѕР¶РєР° СЃС‚СЂР°РЅРёС†С‹ РѕР±РЅРѕРІР»РµРЅР°.',
+            'message' => 'Обложка страницы обновлена.',
         ]);
     }
 
@@ -542,7 +543,7 @@ class SalesAssistantController extends Controller
 
         return to_route('sales-assistant.book', ['article_id' => $salesBookArticle->id])->with('flash', [
             'type' => 'success',
-            'message' => 'РћР±Р»РѕР¶РєР° СЃС‚СЂР°РЅРёС†С‹ СѓРґР°Р»РµРЅР°.',
+            'message' => 'Обложка страницы удалена.',
         ]);
     }
 
@@ -719,7 +720,7 @@ class SalesAssistantController extends Controller
 
         $by_profile = $byProfileRows->map(fn (object $row): array => [
             'profile_key' => $row->profile_key ? (string) $row->profile_key : null,
-            'profile_title' => $row->profile_title ? (string) $row->profile_title : 'вЂ”',
+            'profile_title' => $row->profile_title ? (string) $row->profile_title : '—',
             'total' => (int) $row->total,
             'avg_score' => round((float) ($row->avg_score ?? 0), 1),
         ])->values()->all();
@@ -790,8 +791,8 @@ class SalesAssistantController extends Controller
                     'trainer_score' => $session->trainer_score,
                     'trainer_rubric_label' => $rubric['label'],
                     'script_label' => $scriptTitle
-                        ? "{$scriptTitle} В· v{$version?->version_number}"
-                        : ($version ? "v{$version->version_number}" : 'вЂ”'),
+                        ? "{$scriptTitle} · v{$version?->version_number}"
+                        : ($version ? "v{$version->version_number}" : '—'),
                 ];
             })
             ->values()
@@ -808,7 +809,7 @@ class SalesAssistantController extends Controller
                 ->distinct()
                 ->pluck('user_id');
 
-            $filterUsers = User::query()
+            $filterUsers = CompanyStaffDirectory::query(activeOnly: false)
                 ->whereIn('id', $participantIds)
                 ->orderBy('name')
                 ->get(['id', 'name'])
@@ -835,7 +836,7 @@ class SalesAssistantController extends Controller
 
                 return [
                     'user_id' => $uid,
-                    'name' => (string) ($userNames[$uid] ?? 'вЂ”'),
+                    'name' => (string) ($userNames[$uid] ?? '—'),
                     'total' => (int) $row->total,
                     'completed' => (int) $row->completed,
                     'avg_score' => round((float) ($row->avg_score ?? 0), 1),
@@ -874,7 +875,7 @@ class SalesAssistantController extends Controller
             if ($version) {
                 $versionOptions[] = [
                     'id' => $version->id,
-                    'label' => "{$script->title} В· v{$version->version_number}",
+                    'label' => "{$script->title} · v{$version->version_number}",
                 ];
             }
         }
@@ -931,12 +932,12 @@ class SalesAssistantController extends Controller
     private function trainerOutcomeLabel(SalesPlaySessionOutcome $o): string
     {
         return match ($o) {
-            SalesPlaySessionOutcome::Won => 'РЈСЃРїРµС…',
-            SalesPlaySessionOutcome::QuoteSent => 'РћС‚РїСЂР°РІР»РµРЅРѕ РљРџ',
-            SalesPlaySessionOutcome::Lost => 'РџРѕС‚РµСЂСЏРЅ',
-            SalesPlaySessionOutcome::Progress => 'Р’ РїСЂРѕС†РµСЃСЃРµ',
-            SalesPlaySessionOutcome::Postponed => 'РћС‚Р»РѕР¶РµРЅ',
-            SalesPlaySessionOutcome::NoContact => 'РќРµС‚ РєРѕРЅС‚Р°РєС‚Р°',
+            SalesPlaySessionOutcome::Won => 'Успех',
+            SalesPlaySessionOutcome::QuoteSent => 'Отправлено КП',
+            SalesPlaySessionOutcome::Lost => 'Потерян',
+            SalesPlaySessionOutcome::Progress => 'В процессе',
+            SalesPlaySessionOutcome::Postponed => 'Отложен',
+            SalesPlaySessionOutcome::NoContact => 'Нет контакта',
         };
     }
 
@@ -964,7 +965,7 @@ class SalesAssistantController extends Controller
             return trim($matches[1]);
         }
 
-        return trim((string) pathinfo($originalFilename, PATHINFO_FILENAME)) ?: 'РќРѕРІР°СЏ СЃС‚Р°С‚СЊСЏ';
+        return trim((string) pathinfo($originalFilename, PATHINFO_FILENAME)) ?: 'Новая статья';
     }
 
     private function bookAssetUrl(?string $path): ?string

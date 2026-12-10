@@ -8,6 +8,7 @@ use App\Models\ManagementStatementLine;
 use App\Models\Order;
 use App\Models\PaymentSchedule;
 use App\Models\User;
+use App\Support\CompanyStaffDirectory;
 use App\Support\ManagementCostCategoryCodes;
 use App\Support\PaymentScheduleSettlementStatus;
 use Illuminate\Database\Eloquent\Builder;
@@ -1373,8 +1374,7 @@ class ManagementAccountingMatchingService
 
     private function matchUserByDescription(string $description): ?User
     {
-        $users = User::query()
-            ->where('is_active', true)
+        $users = CompanyStaffDirectory::query()
             ->get(['id', 'name']);
 
         foreach ($users as $user) {

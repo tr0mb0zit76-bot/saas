@@ -963,6 +963,14 @@ class LeadController extends Controller
             $usersQuery->where('users.is_active', true);
         }
 
+        
+        // Company staff only — never counterparty portal contacts.
+        if (Schema::hasColumn('users', 'is_external')) {
+            $usersQuery->where(function ($query): void {
+                $query->where('users.is_external', false)->orWhereNull('users.is_external');
+            });
+        }
+
         $users = $usersQuery
             ->get(['users.id', 'users.name'])
             ->map(fn ($userRow): array => ['id' => $userRow->id, 'name' => $userRow->name])
