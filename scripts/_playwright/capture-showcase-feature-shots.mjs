@@ -31,8 +31,7 @@ const SHOTS = {
   salesbook: '/sales-assistant/book',
   howmuchfits: '/modules/how-much-fits',
   payroll: '/finance/salary',
-  // JSON API — use capture-showcase-mobile-shot.mjs for real phone UI instead.
-  mobile: '/mobile/messenger',
+  mobile: '/mobile/shell/orders',
   rbac: '/settings/roles',
   ai: '/dashboard',
   accounting: '/finance/management-accounting',
@@ -110,13 +109,6 @@ console.log('LOGIN_OK', page.url());
 
 const results = [];
 for (const key of wanted) {
-  if (key === 'mobile') {
-    // /mobile/shell/* is JSON API; phone UI is captured by capture-showcase-mobile-shot.mjs
-    console.warn('SKIP_MOBILE_USE scripts/_playwright/capture-showcase-mobile-shot.mjs');
-    results.push({ key, status: 0, ok: false, skipped: true });
-    continue;
-  }
-
   const route = SHOTS[key];
   if (!route) {
     console.warn('SKIP_UNKNOWN', key);
@@ -126,7 +118,23 @@ for (const key of wanted) {
   const target = `${BASE}${route}`;
   try {
     const response = await page.goto(target, { waitUntil: 'domcontentloaded', timeout: 45000 });
-    await page.waitForTimeout(1200);
+    // Integrations/settings sometimes paint after Inertia hydrate — wait for title text.
+    const waitText = {
+      integrations: 'Интеграц',
+      disposition: 'Диспозиция',
+      fleet: 'Авто',
+      loadboard: 'Биржа',
+      companyplanning: 'План',
+      payroll: 'Зарплат',
+      howmuchfits: 'Сколько',
+      scripts: 'Скрипт',
+    }[key];
+    if (waitText) {
+      await page.getByText(waitText).first().waitFor({ timeout: 15000 }).catch(() => null);
+      await page.waitForTimeout(800);
+    } else {
+      await page.waitForTimeout(1200);
+    }
     const status = response?.status() ?? 0;
     const stillLogin = page.url().includes('/login');
     const dest = path.join(OUT, `${key}.png`);

@@ -11,6 +11,7 @@ use App\Models\RoutePoint;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\TenantContext;
+use Database\Seeders\Concerns\SeedsShowcaseSparseModules;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -24,6 +25,8 @@ use Illuminate\Support\Facades\Schema;
  */
 class ShowcaseDemoSeeder extends Seeder
 {
+    use SeedsShowcaseSparseModules;
+
     public const MARKER = 'SHOWCASE-DEMO';
 
     /** Short company cipher shown in the orders «Компания» column (order numbering). */
@@ -47,6 +50,8 @@ class ShowcaseDemoSeeder extends Seeder
 
             return;
         }
+
+        TenantContext::set($tenant);
 
         $admin = User::query()
             ->where('tenant_id', $tenant->id)
@@ -73,15 +78,32 @@ class ShowcaseDemoSeeder extends Seeder
         $leads = $this->ensureLeads($tenant, $manager, $customers);
         $orders = $this->ensureOrders($tenant, $admin, $manager, $own, $customers, $carriers, $leads);
         $this->ensurePayments($tenant, $orders);
+        $this->ensureIntegrations($tenant);
+        $this->ensureFleet($tenant, $carriers);
+        $this->ensureLoadBoard($tenant, $manager, $customers, $leads, $orders);
+        $this->ensureDisposition($tenant, $manager, $orders);
+        $this->ensureCompanyPlanning($tenant, $admin, $manager);
+        $this->ensurePayroll($tenant, $admin, $manager);
+        $this->ensureHowMuchFits($tenant, $admin, $manager, $leads, $orders);
+        $this->ensureScripts($tenant);
 
+        $sparse = $this->sparseModuleCounts($tenant);
         $summary = sprintf(
-            'ShowcaseDemoSeeder OK — contractors=%d leads=%d orders=%d payments=%d',
+            'ShowcaseDemoSeeder OK — contractors=%d leads=%d orders=%d payments=%d fleet=%d loadboard=%d disposition=%d initiatives=%d payroll=%d howmuchfits=%d scripts=%d connectors=%d',
             Contractor::query()->where('tenant_id', $tenant->id)->count(),
             Lead::query()->where('tenant_id', $tenant->id)->count(),
             Order::query()->where('tenant_id', $tenant->id)->count(),
             Schema::hasTable('payment_schedules')
                 ? PaymentSchedule::query()->where('tenant_id', $tenant->id)->count()
                 : 0,
+            $sparse['fleet'],
+            $sparse['loadboard'],
+            $sparse['disposition'],
+            $sparse['initiatives'],
+            $sparse['payroll'],
+            $sparse['howmuchfits'],
+            $sparse['scripts'],
+            $sparse['connectors'],
         );
 
         TenantContext::bypass(false);
@@ -503,6 +525,7 @@ class ShowcaseDemoSeeder extends Seeder
                 'loading_date' => now()->addDays($i)->toDateString(),
                 'unloading_date' => now()->addDays($i + 2)->toDateString(),
                 'customer_rate' => $def['customer_rate'],
+                'delta' => $margin,
                 'additional_expenses' => 3500,
                 'insurance' => 0,
                 'bonus' => 0,
@@ -593,9 +616,14 @@ class ShowcaseDemoSeeder extends Seeder
             return;
         }
 
+        // Disposition «В пути»: actual loading set, actual unloading still null.
+        $markInTransit = in_array((string) $order->status, ['in_progress', 'new'], true)
+            && $seqBias <= 1;
+
         $loading = [
             'tenant_id' => $tenant->id,
             'planned_date' => now()->addDays($seqBias)->toDateString(),
+            'actual_date' => $markInTransit ? now()->subDays(max(0, 1 - $seqBias))->toDateString() : null,
             'contact_person' => 'Склад отгрузки',
             'contact_phone' => '+7 (495) 111-00-01',
             'instructions' => $from,
@@ -624,6 +652,7 @@ class ShowcaseDemoSeeder extends Seeder
         $unloading = [
             'tenant_id' => $tenant->id,
             'planned_date' => now()->addDays($seqBias + 2)->toDateString(),
+            'actual_date' => null,
             'contact_person' => 'Склад приёмки',
             'contact_phone' => '+7 (843) 222-00-02',
             'instructions' => $to,
