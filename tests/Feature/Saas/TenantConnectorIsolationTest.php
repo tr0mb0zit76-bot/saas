@@ -241,4 +241,43 @@ class TenantConnectorIsolationTest extends SaasTestCase
         TenantContext::bypass(false);
         $this->assertSame([], app(TenantConnectorService::class)->listForPlatform($external));
     }
+
+    public function test_orientum_single_pub_bind_has_no_aa_publications(): void
+    {
+        TenantContext::bypass(true);
+        $orientum = Tenant::query()->create([
+            'slug' => 'orientum-bind-'.uniqid(),
+            'name' => 'Orientum Bind',
+            'status' => 'active',
+            'plan' => 'enterprise',
+        ]);
+        TenantContext::bypass(false);
+
+        $baseUrl = 'http://80.234.39.116:5088/orient';
+        $bound = app(TenantConnectorService::class)->bind(
+            $orientum,
+            'one_c_bp',
+            ['base_url' => $baseUrl],
+            [
+                'odata' => [
+                    'counterparty_path' => '/odata/standard.odata/Catalog_Контрагенты',
+                ],
+            ],
+            [
+                'username' => 'wman',
+                'password' => 'test-only-not-prod',
+            ],
+            true,
+            null,
+            false,
+            'platform',
+        );
+
+        $this->assertSame('one_c_bp', $bound['adapter_key']);
+        $this->assertSame($baseUrl, $bound['endpoints']['base_url'] ?? null);
+        $this->assertArrayNotHasKey('publications', $bound['endpoints']);
+        $encoded = json_encode($bound, JSON_UNESCAPED_UNICODE) ?: '';
+        $this->assertDoesNotMatchRegularExpression('/avtoaliyans|автоальянс/iu', $encoded);
+        $this->assertStringContainsString('Catalog_Контрагенты', (string) data_get($bound, 'mapping.odata.counterparty_path'));
+    }
 }

@@ -10,8 +10,9 @@ use RegexIterator;
 use SplFileInfo;
 
 /**
- * Guard: Traklo Pro marketing / showcase surface must not mention Avtoaliyans.
+ * Guard: Traklo Pro / Orientum product surfaces must not mention Avtoaliyans.
  * Extends PHPUnit TestCase (no DB) so CI SaaS suite can run it without mysql CLI.
+ * Historical ADRs under docs/architecture/decisions are intentionally excluded.
  */
 class ShowcaseAvtoaliyansScrubTest extends TestCase
 {
@@ -19,16 +20,34 @@ class ShowcaseAvtoaliyansScrubTest extends TestCase
     private const SCAN_ROOTS = [
         'resources/js/Pages/Public',
         'resources/js/Components/Public',
+        'resources/js/Pages/Platform',
+        'resources/js/Pages/Settings',
         'resources/locales/public',
         'public/locales',
         'public/showcase-shots',
         'config/showcase.php',
+        'config/saas-connectors.php',
+        'config/mail_sync.php',
+        'config/app.php',
         'database/seeders/ShowcaseDemoSeeder.php',
         'database/seeders/SaasDemoSeeder.php',
         'scripts/_playwright/capture-showcase-feature-shots.mjs',
+        'scripts/deploy-prod.sh',
+        'app/Support/InertiaAppSurface.php',
+        'app/Support/ProposalHtmlTemplateColdEmailLibrary.php',
+        'app/Support/MailSync/MailSyncMailboxEligibility.php',
+        'app/Services/Agents/CommandBarAgentService.php',
+        'app/Services/Commercial/MailThreadAnalysisService.php',
+        'app/Mcp/Servers/CrmServer.php',
+        'app/Mcp/Tools/RememberOrderIntakePhraseTool.php',
+        'app/Console/Commands/TrakloSmokeCommand.php',
+        'app/Http/Controllers/Platform/PlatformTenantController.php',
+        '.env.example',
+        'README.md',
+        'AGENTS.md',
     ];
 
-    private const FORBIDDEN = '/avtoaliyans|автоальянс/iu';
+    private const FORBIDDEN = '/avtoaliyans|avtoalians|avtoalyns|автоальянс/iu';
 
     #[Test]
     public function showcase_and_marketing_paths_have_no_avtoaliyans_mentions(): void
@@ -50,7 +69,7 @@ class ShowcaseAvtoaliyansScrubTest extends TestCase
 
             $iterator = new RegexIterator(
                 new RecursiveIteratorIterator(new RecursiveDirectoryIterator($path)),
-                '/\.(?:vue|js|ts|tsx|json|php|mjs|css|md|html|svg|txt)$/i',
+                '/\.(?:vue|js|ts|tsx|json|php|mjs|css|md|html|svg|txt|sh|example)$/i',
             );
 
             /** @var SplFileInfo $file */
@@ -65,7 +84,7 @@ class ShowcaseAvtoaliyansScrubTest extends TestCase
         $this->assertSame(
             [],
             $hits,
-            "Avtoaliyans mentions in showcase/marketing paths:\n".implode("\n", $hits),
+            "Avtoaliyans mentions in Traklo/Orientum product paths:\n".implode("\n", $hits),
         );
     }
 

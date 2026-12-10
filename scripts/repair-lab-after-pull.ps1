@@ -1,7 +1,7 @@
 # Быстрое восстановление lab после git pull (503 на логин, пустая главная).
 #
 # Типичные причины:
-#   - CRM_DOMAIN из .env.example (crm.avtoaliyans.local) вместо saas.local → 503 на ссылке «Войти»
+#   - CRM_DOMAIN из .env.example / чужой хост вместо saas.local → 503 на ссылке «Войти»
 #   - public/hot от npm run dev → белая страница без Vite
 #   - нет npm run build / migrate после pull
 #

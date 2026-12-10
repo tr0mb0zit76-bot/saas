@@ -143,7 +143,7 @@
                             :disabled="connectorForm.processing"
                             @click="cloneAa"
                         >
-                            Клонировать шаблон AA → этот tenant
+                            Клонировать legacy multi-IB шаблон 1С → этот tenant
                         </button>
                     </div>
                 </form>

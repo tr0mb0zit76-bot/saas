@@ -12,10 +12,10 @@ final class MailSyncMailboxEligibility
      */
     public static function allowedDomains(): array
     {
-        $raw = config('mail_sync.mailbox_domains', ['avtoaliyans.ru']);
+        $raw = config('mail_sync.mailbox_domains', ['example.com']);
 
         if (! is_array($raw)) {
-            return ['avtoaliyans.ru'];
+            return ['example.com'];
         }
 
         $domains = [];

@@ -184,6 +184,13 @@ if [[ -f "$ORIENTUM_BOOK_MARKER" ]]; then
   rm -f "$ORIENTUM_BOOK_MARKER"
 fi
 
+if [[ -n "${ORIENTUM_ONE_C_BASE_URL:-}" && -n "${ORIENTUM_ONE_C_USERNAME:-}" && -n "${ORIENTUM_ONE_C_PASSWORD:-}" ]]; then
+  echo "==> bind Orientum 1C OData (tenant settings, single-pub)"
+  if ! "$PHP_BIN" artisan saas:bind-orientum-onec --tenant=orientum --smoke; then
+    echo "WARNING: Orientum 1C OData bind/smoke failed." >&2
+  fi
+fi
+
 GUIDE_PACKS_MARKER="database/content-packs/sales_book/.reinstall-guides-on-deploy"
 if [[ -f "$GUIDE_PACKS_MARKER" ]]; then
   echo "==> reinstall user/admin guide content packs"
