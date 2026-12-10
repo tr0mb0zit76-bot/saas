@@ -31,7 +31,8 @@ const SHOTS = {
   salesbook: '/sales-assistant/book',
   howmuchfits: '/modules/how-much-fits',
   payroll: '/finance/salary',
-  mobile: '/mobile/shell/orders',
+  // JSON API — use capture-showcase-mobile-shot.mjs for real phone UI instead.
+  mobile: '/mobile/messenger',
   rbac: '/settings/roles',
   ai: '/dashboard',
   accounting: '/finance/management-accounting',
@@ -109,6 +110,13 @@ console.log('LOGIN_OK', page.url());
 
 const results = [];
 for (const key of wanted) {
+  if (key === 'mobile') {
+    // /mobile/shell/* is JSON API; phone UI is captured by capture-showcase-mobile-shot.mjs
+    console.warn('SKIP_MOBILE_USE scripts/_playwright/capture-showcase-mobile-shot.mjs');
+    results.push({ key, status: 0, ok: false, skipped: true });
+    continue;
+  }
+
   const route = SHOTS[key];
   if (!route) {
     console.warn('SKIP_UNKNOWN', key);
