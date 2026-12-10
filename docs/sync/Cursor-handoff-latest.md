@@ -1,40 +1,102 @@
 # Cursor handoff — Traklo Pro SaaS
 
-**Обновлено:** 2026-12-09 (Europe/Samara) · **Фаза:** Phase 4 + finance redesign · **Checkout branch:** `cursor/uu-widget-gear-layout-6656` (PR #25 tip; handoff docs on tip) · **Code / prod OPEX expand tip:** `d0090ef` (`DEPLOY_OK`) · **Prod domain:** traklo.pro
+**Обновлено:** 2026-12-10 (Europe/Samara) · **Фаза:** Phase 4 + finance + multi-leg + showcase + Orientum OData · **Checkout:** `C:\OSPanel\home\saas\saas.local` · **Repo:** `tr0mb0zit76-bot/saas` · **Prod tip (live):** `83dd72d` (`DEPLOY_OK`, Russian validation) · **Prod domain:** traklo.pro
 
-**Prod Orientum seed check (2026-12-06):** scripts=15, bp=2, book=9, packs class A + demo scripts + AA BP, verification=true.
+**Prod tip lineage:** uu-widget ancestry → … → user-count `3172233` → Orientum `f57c726` → staff/margin `86bd8fa` → showcase rebase `d9abd4d` → **Russian validation `83dd72d`**.
 
-## Current — finance / УУ session (2026-12-09)
+**Prod Orientum seed check (2026-12-06):** scripts=15, bp=2, book=9, packs class A + demo scripts + AA BP, verification=true. **AA never in Traklo/Orientum** (Avtoaliyans scrubbed from showcase seed/tests).
+
+## Current — midday ОТДАТЬ session (2026-12-10)
 
 ### Decisions
 - **VTB IBK** sync parked; cash canon = bank statement **xlsx** import (not IBK API).
-- OData empty until 1C publishes — do not invent data.
+- Orientum 1C OData: EntitySets published (~1736); tenant connector `one_c_bp` bound on orientum (process env / no Avtoaliyans `.env` bleed). OData HTTP+Basic only; never invent data. **AA never in Traklo/Orientum.**
 - **Разнос / Наличные** live under График оплат (cashflow tabs), not separate top URLs.
-- Budgeting hub tile stays; OPEX article cards collapsible; soft-map tip removed.
-- HiveMind SQLite stays **off** Yandex Disk (`%LOCALAPPDATA%\HiveMind\Exchange\vault.db`); tools via `Exchange/for_note/tools/`. Do **not** destructively clean HiveMind sqlite.
+- Lead multi-leg: Option A performers JSON + per-leg currency/payment_form; precalc dual offer.
+- Platform admin user count uses `User::crmStaff()` (excludes `is_external`); Orientum column **5**.
+- Motivation staff pickers: company staff only (`CompanyStaffDirectory` / crmStaff), exclude counterparty `is_external` employees.
+- Margin share «Бонус %» = `salary_coefficients.bonus_percent`; default manager margin % is a **configurable KPI setting** in UI (not hardcode-only).
+- Validation messages: Russian via `lang/ru/validation.php` (e.g. «исходный файл»).
+- Showcase: seed demo + real CRM Playwright shots; Avtoaliyans scrubbed from Traklo showcase seed/tests.
+- HiveMind SQLite stays **off** Yandex Disk (`%LOCALAPPDATA%\HiveMind\Exchange\vault.db`); tools via `Exchange/for_note/tools/`. Do **not** copy `vault.db` to Exchange; do **not** destructively clean HiveMind sqlite.
+- Deploy tip must keep uu-widget ancestry; prefer rollback+rebase over fragile tip without that base.
+- Never put passwords in reports.
+- ОТДАТЬ required for Exchange/local context; Cloud+2 Machines ≠ local HiveMind/docs sync.
 
 ### Open PR stack (do not merge unless asked)
-| PR | Branch | Base | What |
-| --- | --- | --- | --- |
-| #23 | `cursor/uu-svodka-widget-home-0bf9` | AI-key branch | УУ home dense Сводка-style widgets |
-| #24 | `cursor/finance-uu-matrix-ia-6656` | #23 | УУ KPI matrix, workbook IA, Разнос entry |
-| #25 | `cursor/uu-widget-gear-layout-6656` | #24 | УУ widget board + OPEX tip/collapse; expand fix `d0090ef` on prod |
+| PR | What |
+| --- | --- |
+| #23 | УУ widget dashboard strip + layout |
+| #24 | Finance module redesign slice1: cashflow IA tabs, gear, KPI matrix |
+| #25 | OPEX UX + expand fix |
+| #27 | Create-lead wrong “closed” banner: gate/clear flash `lead_follow_up` |
+| #28 | Lead multi-leg routes + finances → order |
+| #30 | Showcase coming-soon cleared |
+| #31 | Admin platform user count: crmStaff not externals (tip `3172233`) |
+| #32 | Showcase demo seeder + sparse real CRM shots; Avtoaliyans purge (tip `d9abd4d`) |
+| #33 | Orientum 1C OData bind path (tip `f57c726`) |
+| #34 | Motivation company staff filter + margin KPI UI (tip `86bd8fa`) |
+| #35 | Russian validation messages (tip `83dd72d`) |
 
-Also earlier in flight (integrate lineage): **#18** VTB xlsx · **#19** Разнести готовые · **#20** sidebar persist · **#21** AI UX bad key · **#22** CRM 500 / prod `.env` www-root.
+Stack order when merging: **#23 УУ → #24 finance → #25 OPEX → #27 create-lead → #28 multi-leg → #30 showcase → #31 user-count → #32 showcase demo shots → #33 Orientum OData → #34 staff/margin → #35 Russian validation**.
+
+Earlier shipped (integrate lineage): **#18** VTB xlsx · **#19** Разнести готовые · **#20** sidebar persist · **#21** AI UX bad key · **#22** CRM 500 / prod `.env` www-root.
 
 Cashflow IA tabs order: **контроль → график → разнос → инструменты**.
 
-### Open / next
-1. Merge stack **#23 → #24 → #25** when user asks (do not merge unprompted).
-2. Finance **slice2** (week/Δ/drill/freshness) — **not started**.
-3. Laptop **ЗАБРАТЬ:** `git pull` + `pwsh -File scripts/sync-docs-to-yandex.ps1` (wait for Yandex Disk `Exchange/saas/`).
-4. Optional later: server-side gear prefs; VTB Сводка→УУ analysis (Project store).
+### Shipped / in flight since evening ОТДАТЬ (2026-12-09)
+- Admin platform user count: crmStaff (PR #31, tip `3172233`) — already in prior handoff
+- Showcase demo seeder + sparse real CRM screenshots; Avtoaliyans purge (PR #32, tip after rebase `d9abd4d`)
+- Orientum 1C OData bind path in saas + connector live (PR #33, tip `f57c726`)
+- Motivation company staff filter + margin fallback KPI UI (PR #34, tip `86bd8fa`)
+- Russian validation messages (PR #35, tip `83dd72d` `DEPLOY_OK`)
 
-### Laptop ЗАБРАТЬ checklist
-1. Wait for Yandex Disk sync of `Exchange/saas/` (+ `Exchange/for_note/tools/` if used).
-2. `cd C:\OSPanel\home\saas\saas.local` → `git pull`
-3. `pwsh -File scripts/sync-docs-to-yandex.ps1 -ExchangeRoot "C:\Sync\Yandex.Disk\Exchange"`
-4. Read this handoff first.
+### Open / next
+1. Merge stack **#23–#35** when user asks (do not merge unprompted).
+2. Confirm UI: showcase shots, Motivation pickers, RU validation «исходный файл».
+3. Finance **slice2** (week/Δ/drill/freshness) — **not started** (PC Finance worker may be offline).
+4. Optional: OData ЭПД naming cleanup.
+5. Laptop MCP: set `HIVEMIND_DB_PATH` if not done.
+6. Home PC **ЗАБРАТЬ** after this ОТДАТЬ (wait Yandex sync).
+
+### Home PC ЗАБРАТЬ checklist
+1. Wait for Yandex Disk sync of `Exchange/saas/` and `Exchange/for_note/tools/`.
+2. `cd` saas checkout → `git pull` (or fetch handoff branch).
+3. `pwsh -File scripts/sync-docs-to-yandex.ps1 -ExchangeRoot "<Exchange>"`
+4. Read `docs/sync/Cursor-handoff-latest.md` (this file) first.
+5. HiveMind (if used): `sync-hivemind-launcher-to-local.ps1` → `HIVEMIND_DB_PATH` → reload MCP.
+
+### Project store refs
+- Store: `/cursor/stores/bc-912c4ae1-fba0-4667-a633-d170412bfdc8/`
+- Multi-leg arch: `docs/lead-multi-leg-architecture.md`
+- Finance plan: `docs/traklo-finance-module-plan.md`
+- VTB decision: `docs/traklo-vtb-sync-decision.md`
+
+---
+
+## Prior Latest — evening ОТДАТЬ (2026-12-09)
+
+**Обновлено then:** 2026-12-09 (Europe/Samara) · **Prod tip then:** `3172233` (user-count, `DEPLOY_OK`) · **Checkout:** `C:\OSPanel\home\saas\saas.local`
+
+**Tip lineage then:** uu-widget → multi-leg `c95dace` → showcase `ff782bb` → user-count `3172233`.
+
+### Decisions (then)
+- VTB IBK parked; cash canon = xlsx import.
+- OData empty until 1C EntitySets; HTTP+Basic OK for Orientum wman.
+- Разнос / Наличные under cashflow tabs.
+- Lead multi-leg Option A performers JSON + per-leg currency/payment_form.
+- Platform user count = `User::crmStaff()`; Orientum **5** not 10.
+- HiveMind sqlite off Yandex; no `vault.db` in Exchange.
+- Deploy tip must keep uu-widget ancestry; no passwords in reports.
+
+### Open PR stack (then)
+#23 УУ → #24 finance → #25 OPEX → #27 create-lead banner → #28 multi-leg → #30 showcase → #31 user-count.
+
+### Shipped then
+PRs #18–#22, #23–#25, #27, #28 (`c95dace`), #30 (`ff782bb`), #31 (`3172233`).
+
+### Open / next then
+Merge #23–#31 when asked; finance slice2; Orientum OData wait; Home PC ЗАБРАТЬ.
 
 ---
 
@@ -730,10 +792,12 @@ Still relevant for lab UX smoke:
 
 ## Следующие шаги
 
-### Immediate (2026-12-09)
-1. Merge PR stack **#23 → #24 → #25** only when asked.
-2. Finance **slice2** not started (week/Δ/drill/freshness).
-3. Laptop: **ЗАБРАТЬ** = `git pull` + `sync-docs-to-yandex.ps1`.
+### Immediate (2026-12-10 midday ОТДАТЬ)
+1. Merge PR stack **#23–#35** only when asked.
+2. Confirm UI: showcase shots, Motivation pickers, RU validation «исходный файл».
+3. Finance **slice2** not started (week/Δ/drill/freshness).
+4. Home PC: **ЗАБРАТЬ** after Yandex sync — see checklist above.
+5. Orientum OData: EntitySets live; no invent data; **AA never in Traklo**.
 
 ### Human (staging — still open)
 1. Confirm OSPanel MySQL is running (lab tests).
@@ -741,6 +805,7 @@ Still relevant for lab UX smoke:
 3. Run `bash scripts/deploy-staging.sh main` and HTTPS smoke checklist.
 
 ### Next agent turn
-1. Do **not** merge finance stack or deploy unless asked.
-2. Do **not** destructively clean HiveMind sqlite.
+1. Do **not** merge stack or deploy unless asked.
+2. Do **not** destructively clean HiveMind sqlite; do **not** copy `vault.db` to Exchange.
 3. Do **not** full bootstrap from v5; do **not** commit `cookies.txt`.
+4. Prefer tip with uu-widget ancestry (`83dd72d` lineage).
