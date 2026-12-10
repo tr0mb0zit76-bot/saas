@@ -22,6 +22,11 @@ jobs:
     environment: production
     steps:
       - name: Deploy on host
+        env:
+          # Orientum tenant 1C OData (production environment secrets). Never echo values.
+          ORIENTUM_ONE_C_BASE_URL: ${{ secrets.ORIENTUM_ONE_C_BASE_URL }}
+          ORIENTUM_ONE_C_USERNAME: ${{ secrets.ORIENTUM_ONE_C_USERNAME }}
+          ORIENTUM_ONE_C_PASSWORD: ${{ secrets.ORIENTUM_ONE_C_PASSWORD }}
         run: |
           set -euo pipefail
           APP_DIR="${PROD_APP_DIR:-/var/www/www-root/data/www/traklo.pro}"
