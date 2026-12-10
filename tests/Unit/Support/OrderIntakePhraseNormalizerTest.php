@@ -17,7 +17,7 @@ class OrderIntakePhraseNormalizerTest extends TestCase
 
     public function test_normalizes_instruction_before_llm(): void
     {
-        $text = 'наша компания Автоальянс, оплата через месяц после выгрузки';
+        $text = 'наша компания Ориентум, оплата через месяц после выгрузки';
 
         $normalized = OrderIntakePhraseNormalizer::normalizeInstruction($text);
 

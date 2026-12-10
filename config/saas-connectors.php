@@ -100,7 +100,7 @@ return [
                 'default_publication' => 'autalliance',
                 'publications' => [
                     'autalliance' => [
-                        'label' => 'Автоальянс-Смоленск',
+                        'label' => 'Смоленск (legacy IB)',
                         'base_url' => '',
                         'organization_inn' => '6732110940',
                         'date_filter_mode' => 'odata',

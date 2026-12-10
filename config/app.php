@@ -75,8 +75,8 @@ return [
     'force_https' => filter_var(env('FORCE_HTTPS', false), FILTER_VALIDATE_BOOL),
 
     /*
-    | Домены витрины и кабинета (разные хосты в проде: avtoaliyans.ru vs crm.avtoaliyans.ru).
-    | Локально по умолчанию: витрина v5.local, кабинет из CRM_DOMAIN (например crm.avtoaliyans.local).
+    | Домены витрины и кабинета (разные хосты в проде: traklo.pro vs *.traklo.pro).
+    | Локально по умолчанию: витрина и кабинет из SHOWCASE_DOMAIN / CRM_DOMAIN (например saas.local).
     */
     'crm_domain' => $crmDomain,
 

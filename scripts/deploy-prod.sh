@@ -184,6 +184,37 @@ if [[ -f "$ORIENTUM_BOOK_MARKER" ]]; then
   rm -f "$ORIENTUM_BOOK_MARKER"
 fi
 
+# Orientum 1C OData: persist process/env secrets into .env (no echo), then bind tenant connector.
+upsert_env_kv() {
+  local key="$1"
+  local val="$2"
+  if [[ -z "$val" ]]; then
+    return 0
+  fi
+  if grep -q "^${key}=" .env; then
+    # Avoid printing secret values; rewrite matching line in-place.
+    awk -v k="$key" -v v="$val" 'BEGIN{FS=OFS="="} $1==k {$0=k"="v} {print}' .env > .env.traklo.tmp
+    mv .env.traklo.tmp .env
+  else
+    printf '\n%s=%s\n' "$key" "$val" >> .env
+  fi
+}
+
+if [[ -n "${ORIENTUM_ONE_C_BASE_URL:-}" && -n "${ORIENTUM_ONE_C_USERNAME:-}" && -n "${ORIENTUM_ONE_C_PASSWORD:-}" ]]; then
+  echo "==> upsert Orientum ONE_C env keys into .env (values redacted)"
+  upsert_env_kv ORIENTUM_ONE_C_BASE_URL "${ORIENTUM_ONE_C_BASE_URL}"
+  upsert_env_kv ORIENTUM_ONE_C_USERNAME "${ORIENTUM_ONE_C_USERNAME}"
+  upsert_env_kv ORIENTUM_ONE_C_PASSWORD "${ORIENTUM_ONE_C_PASSWORD}"
+  # Keep ownership readable by php-fpm after rewrite.
+  chown www-root:www-root .env 2>/dev/null || true
+  echo "==> bind Orientum 1C OData (tenant settings, single-pub)"
+  if ! "$PHP_BIN" artisan saas:bind-orientum-onec --tenant=orientum --smoke; then
+    echo "WARNING: Orientum 1C OData bind/smoke failed." >&2
+  fi
+else
+  echo "==> skip Orientum 1C bind (ORIENTUM_ONE_C_* not all set in process env)"
+fi
+
 GUIDE_PACKS_MARKER="database/content-packs/sales_book/.reinstall-guides-on-deploy"
 if [[ -f "$GUIDE_PACKS_MARKER" ]]; then
   echo "==> reinstall user/admin guide content packs"

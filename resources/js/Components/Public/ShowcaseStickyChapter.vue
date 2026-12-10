@@ -2,8 +2,8 @@
 /**
  * Horizontal story chapter driven by vertical scroll.
  * Tall outer track → sticky viewport → panels slide left/right (100vw each).
- * Soft dissolve past the Traklo brand line (~3cm). Shots are flat for now.
- * ponytail: CSS mocks — swap ShowcaseFeatureShot for real screenshots later.
+ * Soft dissolve past the Traklo brand line (~3cm).
+ * Shots: ShowcaseFeatureShot prefers /showcase-shots/{key}.png, CSS mock fallback.
  */
 import ShowcaseFeatureShot from '@/Components/Public/ShowcaseFeatureShot.vue';
 import { computed, onMounted, onUnmounted, ref } from 'vue';

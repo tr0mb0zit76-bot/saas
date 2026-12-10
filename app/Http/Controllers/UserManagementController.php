@@ -10,6 +10,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\Saas\TenantAuditLogger;
 use App\Services\Saas\TenantUsageLimiter;
+use App\Support\CompanyStaffDirectory;
 use App\Support\RoleAccess;
 use App\Support\UserDepartmentSync;
 use App\Support\UserSigningOwnCompanySync;
@@ -33,7 +34,7 @@ class UserManagementController extends Controller
         $ownCompanies = $this->ownCompaniesPayload();
 
         return Inertia::render('Users/Index', [
-            'users' => User::query()
+            'users' => CompanyStaffDirectory::query(activeOnly: false)
                 ->with([
                     'role:id,name,display_name',
                     'roles:id,name,display_name',
@@ -41,7 +42,6 @@ class UserManagementController extends Controller
                     'departments:id,name',
                 ])
                 // CRM «Пользователи» is staff-only; Traklo externals stay in counterparty invite flow.
-                ->crmStaff()
                 ->orderBy('is_active', 'desc')
                 ->orderBy('name')
                 ->get()

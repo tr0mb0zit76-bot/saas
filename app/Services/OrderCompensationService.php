@@ -391,14 +391,14 @@ class OrderCompensationService
     private function resolveSalaryAccrued(float $delta, ?SalaryCoefficient $salaryCoefficient): float
     {
         if ($salaryCoefficient === null) {
-            return $delta / 2;
+            return $this->kpiConfigurationService->defaultSalaryFromMargin($delta);
         }
 
         $baseSalary = (float) ($salaryCoefficient->base_salary ?? 0);
         $bonusPercent = (float) ($salaryCoefficient->bonus_percent ?? 0);
 
         if ($baseSalary === 0.0 && $bonusPercent === 0.0) {
-            return $delta / 2;
+            return $this->kpiConfigurationService->defaultSalaryFromMargin($delta);
         }
 
         return ($delta * ($bonusPercent / 100)) + $baseSalary;

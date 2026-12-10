@@ -24,6 +24,7 @@ use App\Services\DocumentStorageService;
 use App\Services\PrintForm\ContractorPrintFormChangeRequestService;
 use App\Services\PrintForm\ContractorPrintFormProfileResolver;
 use App\Support\CarrierRateFromFinancialTerms;
+use App\Support\CompanyStaffDirectory;
 use App\Support\ContractorDuplicateGuard;
 use App\Support\ContractorPortraitDictionary;
 use App\Support\ContractorTableColumns;
@@ -1639,18 +1640,7 @@ class ContractorController extends Controller
      */
     private function ownerUserOptionsForContractorForm(?int $retainOwnerId): array
     {
-        $query = User::query()->select('id', 'name')->orderBy('name');
-
-        if (Schema::hasColumn('users', 'is_active')) {
-            $query->where('is_active', true);
-        }
-
-        $rows = $query->get()
-            ->map(fn (User $user): array => [
-                'id' => (int) $user->id,
-                'name' => (string) $user->name,
-            ])
-            ->all();
+        $rows = CompanyStaffDirectory::idNameOptions();
 
         if ($retainOwnerId === null || ! Schema::hasColumn('users', 'is_active')) {
             return $rows;
@@ -1663,7 +1653,10 @@ class ContractorController extends Controller
             return $rows;
         }
 
-        $retained = User::query()->select('id', 'name', 'is_active')->find($retainId);
+        // Keep current owner visible even if inactive; never re-add external portal contacts.
+        $retained = CompanyStaffDirectory::query(activeOnly: false)
+            ->select('id', 'name', 'is_active')
+            ->find($retainId);
 
         if ($retained === null) {
             return $rows;

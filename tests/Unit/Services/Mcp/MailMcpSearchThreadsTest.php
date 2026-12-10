@@ -28,13 +28,13 @@ class MailMcpSearchThreadsTest extends TestCase
         $sadykov = User::factory()->create([
             'role_id' => $role->id,
             'name' => 'Садыков Эмиль',
-            'email' => 'ved@avtoaliyans.ru',
+            'email' => 'ved@example.com',
         ]);
 
         $other = User::factory()->create([
             'role_id' => $role->id,
             'name' => 'Иванов Иван',
-            'email' => 'ivan@avtoaliyans.ru',
+            'email' => 'ivan@example.com',
         ]);
 
         MailThread::query()->create([

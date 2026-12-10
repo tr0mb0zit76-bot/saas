@@ -180,7 +180,7 @@ class TrakloSmokeCommand extends Command
     private function runInviteAndExternalAccessFlow(User $staff): ?User
     {
         $suffix = now()->format('His');
-        $email = "traklo-smoke-{$suffix}@smoke.avtoaliyans.test";
+        $email = "traklo-smoke-{$suffix}@smoke.traklo.test";
         $password = 'SmokePass-'.Str::random(10).'9!';
 
         $contractor = Contractor::query()->create([

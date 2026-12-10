@@ -19,6 +19,10 @@ use RuntimeException;
 
 class SalaryPayrollService
 {
+    public function __construct(
+        private readonly KpiConfigurationService $kpiConfigurationService,
+    ) {}
+
     public function createPeriod(array $payload, ?int $userId): SalaryPeriod
     {
         $periodType = (string) $payload['period_type'];
@@ -656,14 +660,14 @@ class SalaryPayrollService
     private function fallbackSalaryAmount(float $delta, ?SalaryCoefficient $salaryCoefficient): float
     {
         if ($salaryCoefficient === null) {
-            return round($delta / 2, 2);
+            return round($this->kpiConfigurationService->defaultSalaryFromMargin($delta), 2);
         }
 
         $baseSalary = (float) ($salaryCoefficient->base_salary ?? 0);
         $bonusPercent = (float) ($salaryCoefficient->bonus_percent ?? 0);
 
         if ($baseSalary === 0.0 && $bonusPercent === 0.0) {
-            return round($delta / 2, 2);
+            return round($this->kpiConfigurationService->defaultSalaryFromMargin($delta), 2);
         }
 
         return round(($delta * ($bonusPercent / 100)) + $baseSalary, 2);

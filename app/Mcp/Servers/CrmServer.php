@@ -65,10 +65,10 @@ use Laravel\Mcp\Server\Attributes\Version;
 use Laravel\Mcp\Server\Prompt;
 use Laravel\Mcp\Server\Tool;
 
-#[Name('Avtoalyans CRM')]
+#[Name('Traklo CRM')]
 #[Version('0.2.0')]
 #[Instructions(<<<'MARKDOWN'
-        MCP-сервер CRM «Автоальянс»: чтение сущностей, запись задач и диспозиции, Книга продаж.
+        MCP-сервер CRM Traklo: чтение сущностей, запись задач и диспозиции, Книга продаж.
 
         - get_user_context — роль и области видимости
         - search_orders / get_order / get_order_timeline / list_order_documents

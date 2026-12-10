@@ -7,7 +7,7 @@ return [
     | Public showcase mode
     |--------------------------------------------------------------------------
     |
-    | legacy     — Avtoaliyans full-screen scroll site (PublicSiteShell)
+    | legacy     — legacy full-screen scroll site (PublicSiteShell)
     | traklo_pro — Traklo Pro SaaS product landing
     |
     */

@@ -415,7 +415,7 @@ class PlatformTenantController extends Controller
             try {
                 if (! empty($connector['clone_aa_template'])) {
                     $this->connectors->cloneFromTemplate($tenant, 'aa_one_c_bp');
-                    $messages[] = 'Коннектор 1С клонирован из шаблона AA.';
+                    $messages[] = 'Коннектор 1С клонирован из legacy multi-IB шаблона.';
                 } else {
                     $endpoints = [];
                     $baseUrl = trim((string) ($connector['base_url'] ?? ''));

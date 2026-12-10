@@ -13,9 +13,9 @@ use App\Http\Requests\UpdateSalaryCoefficientRequest;
 use App\Models\KpiDeductionRule;
 use App\Models\SalaryCoefficient;
 use App\Models\SalaryPeriod;
-use App\Models\User;
 use App\Services\KpiConfigurationService;
 use App\Services\SalaryPayrollService;
+use App\Support\CompanyStaffDirectory;
 use App\Support\KpiDeductionCarrierRule;
 use App\Support\KpiDeductionRuleAmount;
 use App\Support\KpiDeductionRuleDescription;
@@ -41,6 +41,7 @@ class SettingsKpiController extends Controller
         return Inertia::render('Settings/Kpi', [
             'bonusMultiplier' => $this->kpiConfigurationService->getBonusMultiplier(),
             'insuranceMultiplier' => $this->kpiConfigurationService->getInsuranceMultiplier(),
+            'defaultManagerMarginSharePercent' => $this->kpiConfigurationService->getDefaultManagerMarginSharePercent(),
             'customRulesCutoffDate' => KpiDeductionRule::CUSTOM_RULES_CUTOFF_DATE,
             'paymentFormOptions' => PaymentFormDictionary::options(),
             'carrierRuleOptions' => collect(KpiDeductionCarrierRule::values())
@@ -112,6 +113,9 @@ class SettingsKpiController extends Controller
 
         $this->kpiConfigurationService->saveBonusMultiplier((float) $validated['bonus_multiplier']);
         $this->kpiConfigurationService->saveInsuranceMultiplier((float) $validated['insurance_multiplier']);
+        $this->kpiConfigurationService->saveDefaultManagerMarginSharePercent(
+            (float) $validated['default_manager_margin_share_percent'],
+        );
 
         return to_route('settings.motivation.kpi');
     }
@@ -349,24 +353,7 @@ class SettingsKpiController extends Controller
      */
     private function employeesPayload(): array
     {
-        return User::query()
-            ->leftJoin('roles', 'roles.id', '=', 'users.role_id')
-            ->where('users.is_active', true)
-            ->orderBy('users.name')
-            ->get([
-                'users.id',
-                'users.name',
-                'users.email',
-                'roles.name as role_name',
-            ])
-            ->map(fn (User $user): array => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-                'role_name' => $user->role_name,
-            ])
-            ->values()
-            ->all();
+        return CompanyStaffDirectory::optionsWithRole();
     }
 
     /**

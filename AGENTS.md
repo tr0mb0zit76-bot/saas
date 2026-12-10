@@ -4,7 +4,7 @@
 
 Vertical SaaS: CRM для экспедиторских компаний. Форк/эволюция внутренней CRM v5 (Laravel 13 + Inertia Vue 3).
 
-**Не путать с v5.local** — тот репозиторий остаётся внутренним продуктом Автоальянса. SaaS — отдельный репозиторий с multi-tenancy.
+**Не путать с v5.local** — тот репозиторий остаётся внутренней single-tenant CRM. SaaS (Traklo Pro) — отдельный репозиторий с multi-tenancy.
 
 ## Стек (целевой, из v5)
 
@@ -62,7 +62,7 @@ saas.local/
 
 - Модель: `Tenant` + `tenant_id` на бизнес-таблицах
 - Идентификация: subdomain (`acme.saas.local` / `acme.crm.ru`)
-- Tenant #1 = текущий prod Автоальянс (миграция данных)
+- Pilot tenant = Orientum (slug `orientum`); legacy single-tenant CRM remains in v5.local
 - Файлы: `storage/tenants/{id}/`
 - Global scopes — **ни один query без tenant**
 
