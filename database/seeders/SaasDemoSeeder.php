@@ -49,7 +49,8 @@ class SaasDemoSeeder extends Seeder
             $this->ensureLabDemoTenantEnterprise();
             $this->ensurePlatformLabAdmin();
             TenantContext::bypass(false);
-            $this->command?->warn('SaasDemoSeeder: demo bundle present, ensured enterprise lab + platform admin.');
+            $this->call(ShowcaseDemoSeeder::class);
+            $this->command?->warn('SaasDemoSeeder: demo bundle present, ensured enterprise lab + platform admin + showcase content.');
 
             return;
         }
@@ -57,7 +58,8 @@ class SaasDemoSeeder extends Seeder
         if (User::query()->where('email', self::ADMIN_EMAIL)->exists()) {
             $this->ensureLabDemoTenantEnterprise();
             TenantContext::bypass(false);
-            $this->command?->warn('SaasDemoSeeder: demo users already exist, ensured enterprise lab.');
+            $this->call(ShowcaseDemoSeeder::class);
+            $this->command?->warn('SaasDemoSeeder: demo users already exist, ensured enterprise lab + showcase content.');
 
             return;
         }
@@ -75,6 +77,8 @@ class SaasDemoSeeder extends Seeder
         });
 
         TenantContext::bypass(false);
+
+        $this->call(ShowcaseDemoSeeder::class);
 
         $this->command?->info('SaasDemoSeeder OK');
         $this->command?->info('Login: '.self::ADMIN_EMAIL.' / '.self::MANAGER_EMAIL.' — password: '.self::PASSWORD);

@@ -1,10 +1,12 @@
 <script setup>
 /**
- * Tilted product UI mock for showcase (placeholder until real screenshots).
- * ponytail: CSS mocks — swap for real cabinet shots when ready; keep variant keys stable.
+ * Tilted product shot for showcase: prefers committed PNG in /showcase-shots/{variant}.png,
+ * falls back to CSS mock on missing/broken asset. Keep variant keys stable.
  * variant: leads | orders | payments | print | documents | scripts | salesbook | howmuchfits | payroll | mobile | rbac | ai | accounting | budgeting | companyplanning | aianalytics | loadboard | fleet | disposition | integrations | customdomain
  */
-defineProps({
+import { computed, ref, watch } from 'vue';
+
+const props = defineProps({
     variant: {
         type: String,
         required: true,
@@ -24,10 +26,25 @@ defineProps({
     },
 });
 
+const shotFailed = ref(false);
+const shotSrc = computed(() => `/showcase-shots/${props.variant}.png`);
+const showMock = computed(() => shotFailed.value);
+
+watch(
+    () => props.variant,
+    () => {
+        shotFailed.value = false;
+    },
+);
+
+const onShotError = () => {
+    shotFailed.value = true;
+};
+
 const leadCols = [
     { title: 'Новые', cards: ['ООО Север', 'ИП Орлов'] },
     { title: 'Переговоры', cards: ['Логистик+', 'Транс-Вест'] },
-    { title: 'Сделка', cards: ['Автоальянс'] },
+    { title: 'Сделка', cards: ['СеверЛогистик'] },
 ];
 
 const orderSteps = ['Маршрут', 'Груз', 'Финансы', 'Документы'];
@@ -111,7 +128,17 @@ const integrationRows = [
             </div>
 
             <div class="showcase-shot__screen">
-                <template v-if="variant === 'leads'">
+                <img
+                    v-if="!showMock"
+                    class="showcase-shot__photo"
+                    :src="shotSrc"
+                    :alt="label || variant"
+                    loading="lazy"
+                    decoding="async"
+                    @error="onShotError"
+                >
+
+                <template v-else-if="variant === 'leads'">
                     <div class="shot-row shot-row--head">
                         <span class="shot-pill">Воронка</span>
                         <span class="shot-muted">12 активных</span>
@@ -391,7 +418,7 @@ const integrationRows = [
                     </div>
                     <div class="shot-ai">
                         <div class="shot-ai__reply">
-                            crm.avtoaliyans.ru — постоянная точка входа для команды и партнёров.
+                            demo.traklo.pro — постоянная точка входа для команды и партнёров.
                         </div>
                     </div>
                 </template>
@@ -438,6 +465,28 @@ const integrationRows = [
     min-height: 0;
     height: calc(100% - 2.5rem);
     box-sizing: border-box;
+    position: relative;
+}
+
+.showcase-shot__photo {
+    display: block;
+    width: 100%;
+    min-height: 13.5rem;
+    height: 100%;
+    object-fit: cover;
+    object-position: top left;
+    background: #0b1220;
+}
+
+.showcase-shot--fill .showcase-shot__photo {
+    position: absolute;
+    inset: 0;
+    min-height: 0;
+}
+
+.showcase-shot__screen:has(.showcase-shot__photo) {
+    padding: 0;
+    overflow: hidden;
 }
 
 .showcase-shot__glow {
