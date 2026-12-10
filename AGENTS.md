@@ -4,7 +4,7 @@
 
 Vertical SaaS: CRM для экспедиторских компаний. Форк/эволюция внутренней CRM v5 (Laravel 13 + Inertia Vue 3).
 
-**Не путать с v5.local** — тот репозиторий остаётся внутренним продуктом Автоальянса. SaaS — отдельный репозиторий с multi-tenancy.
+**Не путать с v5.local** — тот репозиторий остаётся внутренней single-tenant CRM. SaaS (Traklo Pro) — отдельный репозиторий с multi-tenancy.
 
 ## Стек (целевой, из v5)
 
@@ -21,6 +21,9 @@ saas.local/
 ├── .cursor/
 │   ├── agents/saas-architect.md              # архитектура, ADR
 │   ├── agents/saas-migration-orchestrator.md # переезд v5→saas (автономно)
+│   ├── agents/saas-security.md               # изоляция, сессия, доступ
+│   ├── agents/saas-qa.md                     # приёмка, тесты изоляции
+│   ├── agents/saas-privacy.md                # персональные данные, 152-ФЗ
 │   └── rules/                                # правила Cursor
 ├── docs/
 │   ├── sync/                      # канон → Yandex Disk Exchange/saas
@@ -59,7 +62,7 @@ saas.local/
 
 - Модель: `Tenant` + `tenant_id` на бизнес-таблицах
 - Идентификация: subdomain (`acme.saas.local` / `acme.crm.ru`)
-- Tenant #1 = текущий prod Автоальянс (миграция данных)
+- Pilot tenant = Orientum (slug `orientum`); legacy single-tenant CRM remains in v5.local
 - Файлы: `storage/tenants/{id}/`
 - Global scopes — **ни один query без tenant**
 
@@ -106,7 +109,10 @@ saas.local/
 | Агент | Когда |
 | --- | --- |
 | **`saas-migration-orchestrator`** | Bootstrap, БД, migrate, seed, smoke, tenancy, handoff — **без участия человека** |
-| **`saas-architect`** | ADR, тарифы, scope MVP, audit remediation strategy |
+| **`saas-architect`** | ADR, тарифы, scope MVP, audit remediation strategy. На ревью зовёт команду ниже |
+| **`saas-security`** | Изоляция, сессия, IDOR, файлы, MCP, секреты. Вердикт, не внедрение |
+| **`saas-qa`** | Приёмка: какой тест покраснеет, если дыра вернётся |
+| **`saas-privacy`** | Персональные данные, 152-ФЗ, оферта, экспорт и удаление |
 
 ## Команды
 

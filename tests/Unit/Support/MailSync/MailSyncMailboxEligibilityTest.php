@@ -10,17 +10,17 @@ class MailSyncMailboxEligibilityTest extends TestCase
 {
     public function test_corporate_mailbox_is_eligible(): void
     {
-        config(['mail_sync.mailbox_domains' => ['avtoaliyans.ru']]);
+        config(['mail_sync.mailbox_domains' => ['example.com']]);
 
-        $this->assertTrue(MailSyncMailboxEligibility::isEligibleEmail('manager@avtoaliyans.ru'));
+        $this->assertTrue(MailSyncMailboxEligibility::isEligibleEmail('manager@example.com'));
         $this->assertNull(MailSyncMailboxEligibility::ineligibilityReason(new User([
-            'email' => 'manager@avtoaliyans.ru',
+            'email' => 'manager@example.com',
         ])));
     }
 
     public function test_personal_mailbox_is_not_eligible(): void
     {
-        config(['mail_sync.mailbox_domains' => ['avtoaliyans.ru']]);
+        config(['mail_sync.mailbox_domains' => ['example.com']]);
 
         $this->assertFalse(MailSyncMailboxEligibility::isEligibleEmail('user@mail.ru'));
 
@@ -29,6 +29,6 @@ class MailSyncMailboxEligibilityTest extends TestCase
         ]));
 
         $this->assertNotNull($reason);
-        $this->assertStringContainsString('@avtoaliyans.ru', $reason);
+        $this->assertStringContainsString('@example.com', $reason);
     }
 }

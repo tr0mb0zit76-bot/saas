@@ -12,7 +12,6 @@ use App\Models\LoadBoardOffer;
 use App\Models\LoadBoardPost;
 use App\Models\Order;
 use App\Models\Task;
-use App\Models\User;
 use App\Services\LoadBoard\LoadBoardAdvisorService;
 use App\Services\LoadBoard\LoadBoardAtiReadinessService;
 use App\Services\LoadBoard\LoadBoardBuyerTaskService;
@@ -24,6 +23,7 @@ use App\Services\LoadBoard\LoadBoardRateObservationService;
 use App\Services\LoadBoard\ProcurementCaseLinkService;
 use App\Services\LoadBoard\ProcurementCaseSyncService;
 use App\Support\AtiDictionaryOptionCatalog;
+use App\Support\CompanyStaffDirectory;
 use App\Support\LoadBoardOfferSource;
 use App\Support\RoleAccess;
 use Illuminate\Http\JsonResponse;
@@ -92,7 +92,7 @@ class LoadBoardController extends Controller
             'filter' => $filter,
             'statusLabels' => self::statusLabels(),
             'priorityLabels' => self::priorityLabels(),
-            'users' => User::query()->select(['id', 'name'])->orderBy('name')->get(),
+            'users' => CompanyStaffDirectory::query()->select(['id', 'name'])->orderBy('name')->get(),
             'contractors' => Contractor::query()->select(['id', 'name'])->orderBy('name')->limit(500)->get(),
             'leadOptions' => Lead::query()->select(['id', 'number', 'title'])->latest('id')->limit(100)->get(),
             'orderOptions' => Order::query()->select(['id', 'order_number'])->latest('id')->limit(100)->get(),
@@ -887,7 +887,7 @@ class LoadBoardController extends Controller
             'carrierPool' => $advisor['carrier_pool'] ?? [],
             'statusLabels' => self::statusLabels(),
             'priorityLabels' => self::priorityLabels(),
-            'users' => User::query()->select(['id', 'name'])->orderBy('name')->get(),
+            'users' => CompanyStaffDirectory::query()->select(['id', 'name'])->orderBy('name')->get(),
             'contractors' => Contractor::query()->select(['id', 'name'])->orderBy('name')->limit(500)->get(),
             'leadOptions' => Lead::query()->select(['id', 'number', 'title'])->latest('id')->limit(100)->get(),
             'orderOptions' => Order::query()->select(['id', 'order_number'])->latest('id')->limit(100)->get(),

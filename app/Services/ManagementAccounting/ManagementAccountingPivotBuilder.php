@@ -63,7 +63,12 @@ class ManagementAccountingPivotBuilder
     {
         $columns = [];
 
-        if ($periodType === ManagementAccountingAnalyticsService::PERIOD_YEAR) {
+        $daySpan = $start->startOfDay()->diffInDays($end->startOfDay()) + 1;
+
+        if (
+            $periodType === ManagementAccountingAnalyticsService::PERIOD_YEAR
+            || ($periodType === ManagementAccountingAnalyticsService::PERIOD_CUSTOM && $daySpan > 180)
+        ) {
             $cursor = $start->startOfMonth();
             while ($cursor <= $end) {
                 $monthEnd = $cursor->endOfMonth()->min($end);
@@ -79,7 +84,10 @@ class ManagementAccountingPivotBuilder
             return $columns;
         }
 
-        if ($periodType === ManagementAccountingAnalyticsService::PERIOD_QUARTER) {
+        if (
+            $periodType === ManagementAccountingAnalyticsService::PERIOD_QUARTER
+            || ($periodType === ManagementAccountingAnalyticsService::PERIOD_CUSTOM && $daySpan > 45)
+        ) {
             $cursor = $start->startOfWeek(CarbonImmutable::MONDAY);
             if ($cursor < $start) {
                 $cursor = $start;

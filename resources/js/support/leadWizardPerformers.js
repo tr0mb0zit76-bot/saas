@@ -6,7 +6,7 @@ import {
     normalizeRoutePointSequences,
 } from '@/support/leadWizardRoute.js';
 
-export function normalizeLeadPerformer(performer = {}) {
+export function normalizeLeadPerformer(performer = {}, defaultCurrency = 'RUB') {
     const normalized = normalizePerformer(performer);
     const estimatedCost = performer?.estimated_cost;
     let parsedEstimatedCost = null;
@@ -18,24 +18,60 @@ export function normalizeLeadPerformer(performer = {}) {
         }
     }
 
+    const currency = String(performer?.currency ?? defaultCurrency ?? 'RUB').trim().toUpperCase() || 'RUB';
+    const paymentForm = performer?.payment_form == null || performer?.payment_form === ''
+        ? null
+        : String(performer.payment_form);
+
     return {
         stage: toStageKey(normalized.stage) || 'leg_1',
         contractor_id: normalized.contractor_id,
         contractor_name: normalized.contractor_name,
         estimated_cost: parsedEstimatedCost,
+        currency,
+        payment_form: paymentForm,
     };
 }
 
-export function defaultLeadPerformers() {
-    return [normalizeLeadPerformer(blankPerformer('leg_1'))];
+export function defaultLeadPerformers(defaultCurrency = 'RUB') {
+    return [normalizeLeadPerformer(blankPerformer('leg_1'), defaultCurrency)];
 }
 
-export function normalizeLeadPerformers(performers) {
+export function normalizeLeadPerformers(performers, defaultCurrency = 'RUB') {
     if (!Array.isArray(performers) || performers.length === 0) {
-        return defaultLeadPerformers();
+        return defaultLeadPerformers(defaultCurrency);
     }
 
-    return performers.map((performer) => normalizeLeadPerformer(performer));
+    return performers.map((performer) => normalizeLeadPerformer(performer, defaultCurrency));
+}
+
+export function leadPerformerCostRollup(performers) {
+    const byCurrency = {};
+
+    (Array.isArray(performers) ? performers : []).forEach((performer) => {
+        const amount = performer?.estimated_cost;
+        if (amount === null || amount === undefined || amount === '') {
+            return;
+        }
+
+        const numeric = Number(amount);
+        if (!Number.isFinite(numeric)) {
+            return;
+        }
+
+        const currency = String(performer?.currency ?? 'RUB').trim().toUpperCase() || 'RUB';
+        byCurrency[currency] = (byCurrency[currency] ?? 0) + numeric;
+    });
+
+    const currencies = Object.keys(byCurrency);
+    const mixed = currencies.length > 1;
+
+    return {
+        amount: mixed || currencies.length === 0 ? null : Math.round(byCurrency[currencies[0]] * 100) / 100,
+        currency: mixed || currencies.length === 0 ? null : currencies[0],
+        mixed,
+        by_currency: byCurrency,
+    };
 }
 
 export function nextLeadLegStage(performers) {
@@ -90,11 +126,11 @@ export function syncLeadRoutePointsFromPerformers(routePoints, performers) {
     return normalizeRoutePointSequences(nextPoints);
 }
 
-export function addLeadPerformer(performers, routePoints) {
+export function addLeadPerformer(performers, routePoints, defaultCurrency = 'RUB') {
     const stage = nextLeadLegStage(performers);
     const nextPerformers = [
-        ...normalizeLeadPerformers(performers),
-        normalizeLeadPerformer(blankPerformer(stage)),
+        ...normalizeLeadPerformers(performers, defaultCurrency),
+        normalizeLeadPerformer(blankPerformer(stage), defaultCurrency),
     ];
 
     return {

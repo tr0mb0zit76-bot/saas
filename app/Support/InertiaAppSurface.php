@@ -49,8 +49,8 @@ enum InertiaAppSurface: string
     public function documentTitleSuffix(): string
     {
         return match ($this) {
-            self::Showcase => (string) config('app.showcase_browser_title', 'Автоальянс Смоленск'),
-            self::Crm => (string) config('app.crm_browser_title', 'CRM компании Автоальянс Смоленск'),
+            self::Showcase => (string) config('app.showcase_browser_title', 'Traklo Pro'),
+            self::Crm => (string) config('app.crm_browser_title', 'Traklo Pro CRM'),
             self::Platform => 'Traklo Pro Platform',
         };
     }

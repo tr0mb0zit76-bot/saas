@@ -23,7 +23,7 @@ final class TenantUsageLimiter
             return;
         }
 
-        $count = User::query()->where('tenant_id', $tenant->id)->count();
+        $count = User::query()->where('tenant_id', $tenant->id)->crmStaff()->count();
 
         if ($count >= $limit) {
             throw ValidationException::withMessages([

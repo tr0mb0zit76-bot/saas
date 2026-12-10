@@ -27,7 +27,7 @@ const showcaseHomeUrl = computed(() => page.props.showcase_home_url ?? '/');
                 >
                     <img
                         :src="logoUrl"
-                        alt="Автоальянс Смоленск"
+                        alt="Traklo Pro"
                         class="h-auto w-full object-contain"
                     />
                 </a>

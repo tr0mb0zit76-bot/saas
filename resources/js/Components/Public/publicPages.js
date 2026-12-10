@@ -1,7 +1,7 @@
 export const publicPages = {
     home: {
         pageKey: 'home',
-        title: 'Автоальянс Смоленск',
+        title: 'Traklo Demo',
         mode: 'vertical',
         sections: [
             {

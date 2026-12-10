@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\GridView;
 use App\Models\Role;
 use App\Models\User;
+use App\Support\CompanyStaffDirectory;
 use App\Support\GridViewCatalog;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -180,8 +181,7 @@ class GridViewService
             ->values()
             ->all();
 
-        $users = User::query()
-            ->where('is_active', true)
+        $users = CompanyStaffDirectory::query()
             ->orderBy('name')
             ->orderBy('email')
             ->get(['id', 'name', 'email'])

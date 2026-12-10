@@ -15,7 +15,7 @@ class ProposalHtmlTemplateParallelImportDemoTest extends TestCase
         $this->assertStringContainsString('{responsible.name}', $html);
         $this->assertStringContainsString('{responsible.phone}', $html);
         $this->assertStringContainsString('{responsible.email}', $html);
-        $this->assertStringContainsString('Автоальянс-Смоленск', $html);
+        $this->assertStringContainsString('Traklo', $html);
         $this->assertStringContainsString('Параллельный импорт', $html);
         $this->assertStringNotContainsString('Логистические решения', $html);
         $this->assertStringNotContainsString('img.hiteml.com', $html);

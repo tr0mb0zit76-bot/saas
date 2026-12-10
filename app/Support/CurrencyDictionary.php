@@ -12,26 +12,30 @@ final class CurrencyDictionary
      */
     public static function options(): array
     {
-        if (! Schema::hasTable('currencies')) {
+        try {
+            if (! Schema::hasTable('currencies')) {
+                return self::fallbackOptions();
+            }
+
+            $rows = Currency::query()
+                ->orderBy('sort_order')
+                ->orderBy('code')
+                ->get(['code', 'name']);
+
+            if ($rows->isEmpty()) {
+                return self::fallbackOptions();
+            }
+
+            return $rows
+                ->map(fn (Currency $currency): array => [
+                    'value' => $currency->code,
+                    'label' => $currency->code.' — '.$currency->name,
+                ])
+                ->values()
+                ->all();
+        } catch (\Throwable) {
             return self::fallbackOptions();
         }
-
-        $rows = Currency::query()
-            ->orderBy('sort_order')
-            ->orderBy('code')
-            ->get(['code', 'name']);
-
-        if ($rows->isEmpty()) {
-            return self::fallbackOptions();
-        }
-
-        return $rows
-            ->map(fn (Currency $currency): array => [
-                'value' => $currency->code,
-                'label' => $currency->code.' — '.$currency->name,
-            ])
-            ->values()
-            ->all();
     }
 
     /**

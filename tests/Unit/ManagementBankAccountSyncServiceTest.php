@@ -12,7 +12,7 @@ class ManagementBankAccountSyncServiceTest extends TestCase
     public function test_syncs_primary_bank_account_from_own_company(): void
     {
         Contractor::query()->create([
-            'name' => 'ООО Автоальянс',
+            'name' => 'ООО Ориентум',
             'is_active' => true,
             'is_own_company' => true,
             'bank_accounts' => [

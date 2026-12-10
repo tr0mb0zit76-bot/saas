@@ -15,6 +15,9 @@ class KpiConfigurationService
 
     public const INSURANCE_MULTIPLIER_KEY = 'delta_insurance_multiplier';
 
+    /** Default manager share of margin (delta) when salary_coefficients are missing/empty. */
+    public const DEFAULT_MANAGER_MARGIN_SHARE_PERCENT_KEY = 'default_manager_margin_share_percent';
+
     public const VAT_PERCENT_KEY = 'vat_kpi_percent';
 
     public const VAT_ALL_PERCENT_KEY = 'vat_all_kpi_percent';
@@ -36,6 +39,9 @@ class KpiConfigurationService
     public const DEFAULT_BONUS_MULTIPLIER = 1.3;
 
     public const DEFAULT_INSURANCE_MULTIPLIER = 1.2;
+
+    /** Preserves historical `delta / 2` fallback. */
+    public const DEFAULT_MANAGER_MARGIN_SHARE_PERCENT = 50.0;
 
     public const DEFAULT_VAT_PERCENT = 3.0;
 
@@ -95,6 +101,45 @@ class KpiConfigurationService
             'delta',
             'Множитель страховки в формуле delta',
         );
+    }
+
+    public function getDefaultManagerMarginSharePercent(): float
+    {
+        if (! Schema::hasTable('kpi_settings')) {
+            return self::DEFAULT_MANAGER_MARGIN_SHARE_PERCENT;
+        }
+
+        $value = KpiSetting::getValue(
+            self::DEFAULT_MANAGER_MARGIN_SHARE_PERCENT_KEY,
+            self::DEFAULT_MANAGER_MARGIN_SHARE_PERCENT,
+        );
+
+        if (! is_numeric($value)) {
+            return self::DEFAULT_MANAGER_MARGIN_SHARE_PERCENT;
+        }
+
+        return max(0.0, min(100.0, (float) $value));
+    }
+
+    public function saveDefaultManagerMarginSharePercent(float $value): void
+    {
+        $normalized = max(0.0, min(100.0, $value));
+
+        KpiSetting::setValue(
+            self::DEFAULT_MANAGER_MARGIN_SHARE_PERCENT_KEY,
+            number_format($normalized, 2, '.', ''),
+            'float',
+            'delta',
+            'Доля маржи менеджера по умолчанию (% от delta), если нет персональных коэффициентов',
+        );
+    }
+
+    /**
+     * Salary from margin when personal salary_coefficients are absent or empty.
+     */
+    public function defaultSalaryFromMargin(float $delta): float
+    {
+        return $delta * ($this->getDefaultManagerMarginSharePercent() / 100);
     }
 
     /**

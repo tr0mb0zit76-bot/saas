@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Commercial\MailMailboxAuthorization;
 use App\Services\Commercial\MailMailboxUserResolver;
 use App\Services\CommercialMailService;
+use App\Support\CompanyStaffDirectory;
 use App\Support\MailSync\MailMessageBodyPresenter;
 use App\Support\RoleAccess;
 use Illuminate\Auth\AuthenticationException;
@@ -199,8 +200,7 @@ class MailMcpService
                 ->groupBy('mailbox_user_id')
                 ->pluck('thread_count', 'mailbox_user_id');
 
-            $team = User::query()
-                ->where('is_active', true)
+            $team = CompanyStaffDirectory::query()
                 ->orderBy('name')
                 ->get(['id', 'name', 'email', 'mail_sync_enabled', 'mail_last_sync_at', 'mail_last_sync_error'])
                 ->map(fn (User $member): array => [

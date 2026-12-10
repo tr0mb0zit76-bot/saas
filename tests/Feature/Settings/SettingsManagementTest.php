@@ -3,12 +3,34 @@
 namespace Tests\Feature\Settings;
 
 use App\Models\User;
+use App\Support\RoleAccess;
+use App\Support\TenantContext;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class SettingsManagementTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->ensureTenantOnboardingCompleted();
+    }
+
+    private function ensureTenantOnboardingCompleted(): void
+    {
+        $tenant = TenantContext::get();
+        if ($tenant === null || $tenant->onboardingCompleted()) {
+            return;
+        }
+
+        $settings = is_array($tenant->settings) ? $tenant->settings : [];
+        $settings['onboarding'] = ['completed_at' => now()->toIso8601String()];
+        $tenant->forceFill(['settings' => $settings])->save();
+        TenantContext::set($tenant->fresh());
+    }
+
     public function test_admin_can_open_settings_hub(): void
     {
         $adminRoleId = $this->createRole('admin', 'Администратор');
@@ -319,6 +341,7 @@ class SettingsManagementTest extends TestCase
             ->has('deductionRules')
             ->where('bonusMultiplier', 1.3)
             ->where('insuranceMultiplier', 1.2)
+            ->where('defaultManagerMarginSharePercent', fn ($value): bool => (float) $value === 50.0)
         );
     }
 
@@ -345,6 +368,7 @@ class SettingsManagementTest extends TestCase
         $response = $this->actingAs($admin)->patch(route('settings.motivation.kpi.update'), [
             'bonus_multiplier' => 1.45,
             'insurance_multiplier' => 1.25,
+            'default_manager_margin_share_percent' => 40,
         ]);
 
         $response->assertRedirect(route('settings.motivation.kpi'));
@@ -358,6 +382,57 @@ class SettingsManagementTest extends TestCase
             'key' => 'delta_insurance_multiplier',
             'value' => '1.25',
         ]);
+
+        $this->assertDatabaseHas('kpi_settings', [
+            'key' => 'default_manager_margin_share_percent',
+            'value' => '40.00',
+        ]);
+    }
+
+    public function test_motivation_salary_employee_picker_excludes_counterparty_contacts(): void
+    {
+        if (! \Illuminate\Support\Facades\Schema::hasColumn('users', 'is_external')) {
+            $this->markTestSkipped('users.is_external migration is not applied.');
+        }
+
+        $adminRoleId = $this->createRole('admin', 'Администратор');
+        $counterpartyRoleId = $this->createRole('counterparty_customer_staff_filter', 'Клиент Traklo');
+        $admin = User::factory()->create([
+            'role_id' => $adminRoleId,
+            'name' => 'Staff Admin',
+            'is_active' => true,
+            'is_external' => false,
+        ]);
+        $staff = User::factory()->create([
+            'role_id' => $adminRoleId,
+            'name' => 'Company Staff',
+            'is_active' => true,
+            'is_external' => false,
+        ]);
+        $external = User::factory()->create([
+            'role_id' => $counterpartyRoleId,
+            'name' => 'Counterparty Contact',
+            'is_active' => true,
+            'is_external' => true,
+            'external_party' => 'customer',
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('settings.motivation.salary'));
+
+        $response->assertOk();
+        $response->assertInertia(function (Assert $page) use ($staff, $external, $admin): Assert {
+            $page->component('Settings/MotivationSalary')
+                ->has('employees')
+                ->where('employees', function ($employees) use ($staff, $external, $admin): bool {
+                    $ids = collect($employees)->pluck('id')->map(fn ($id): int => (int) $id);
+
+                    return $ids->contains((int) $admin->id)
+                        && $ids->contains((int) $staff->id)
+                        && ! $ids->contains((int) $external->id);
+                });
+
+            return $page;
+        });
     }
 
     public function test_user_with_only_settings_motivation_can_access_motivation_routes(): void
@@ -432,12 +507,22 @@ class SettingsManagementTest extends TestCase
 
     private function createRole(string $name, string $displayName): int
     {
-        return (int) DB::table('roles')->insertGetId([
+        $payload = [
             'name' => $name,
             'display_name' => $displayName,
             'created_at' => now(),
             'updated_at' => now(),
-        ]);
+        ];
+
+        if (Schema::hasColumn('roles', 'tenant_id') && TenantContext::id() !== null) {
+            $payload['tenant_id'] = TenantContext::id();
+        }
+
+        if ($name === 'admin' && Schema::hasColumn('roles', 'visibility_areas')) {
+            $payload['visibility_areas'] = json_encode(RoleAccess::defaultVisibilityAreas('admin'), JSON_THROW_ON_ERROR);
+        }
+
+        return (int) DB::table('roles')->insertGetId($payload);
     }
 
     /**
@@ -445,12 +530,18 @@ class SettingsManagementTest extends TestCase
      */
     private function createRoleWithAreas(string $name, string $displayName, array $visibilityAreas): int
     {
-        return (int) DB::table('roles')->insertGetId([
+        $payload = [
             'name' => $name,
             'display_name' => $displayName,
             'visibility_areas' => json_encode($visibilityAreas, JSON_THROW_ON_ERROR),
             'created_at' => now(),
             'updated_at' => now(),
-        ]);
+        ];
+
+        if (Schema::hasColumn('roles', 'tenant_id') && TenantContext::id() !== null) {
+            $payload['tenant_id'] = TenantContext::id();
+        }
+
+        return (int) DB::table('roles')->insertGetId($payload);
     }
 }

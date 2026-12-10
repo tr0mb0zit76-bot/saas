@@ -188,4 +188,82 @@ class ManagementAccountingAnalyticsServiceTest extends TestCase
 
         $this->assertSame(0.0, $result['totals']['actual_in']);
     }
+
+    public function test_builds_custom_period_bounds_and_actuals(): void
+    {
+        $category = $this->createManagementExpenseCategory([
+            'name' => 'Кастомный период',
+            'kind' => 'overhead',
+            'include_in_budget' => true,
+            'sort_order' => 20,
+        ]);
+
+        $bankAccountId = $this->createManagementBankAccount()->id;
+
+        $this->createManagementStatementLine([
+            'bank_account_id' => $bankAccountId,
+            'line_hash' => 'hash-custom-in',
+            'operation_date' => '2026-02-10',
+            'direction' => 'in',
+            'amount' => 25000,
+            'status' => 'allocated',
+            'allocation_category_id' => $category->id,
+        ]);
+
+        $this->createManagementStatementLine([
+            'bank_account_id' => $bankAccountId,
+            'line_hash' => 'hash-custom-out',
+            'operation_date' => '2026-02-20',
+            'direction' => 'out',
+            'amount' => 4000,
+            'status' => 'allocated',
+            'allocation_category_id' => $category->id,
+        ]);
+
+        $this->createManagementStatementLine([
+            'bank_account_id' => $bankAccountId,
+            'line_hash' => 'hash-custom-outside',
+            'operation_date' => '2026-03-01',
+            'direction' => 'in',
+            'amount' => 99999,
+            'status' => 'allocated',
+            'allocation_category_id' => $category->id,
+        ]);
+
+        $result = app(ManagementAccountingAnalyticsService::class)->build(
+            'custom',
+            null,
+            '2026-02-05',
+            '2026-02-25',
+        );
+
+        $this->assertSame('custom', $result['period_type']);
+        $this->assertSame('2026-02-05', $result['period_from']);
+        $this->assertSame('2026-02-25', $result['period_to']);
+        $this->assertSame('2026-02-05', $result['period_start']);
+        $this->assertSame('2026-02-25', $result['period_end']);
+        $this->assertSame('05.02.2026 — 25.02.2026', $result['period_label']);
+        $this->assertSame(25000.0, $result['totals']['actual_in']);
+        $this->assertSame(4000.0, $result['totals']['actual_out']);
+        $this->assertNotEmpty($result['pivot']['columns']);
+    }
+
+    public function test_custom_period_swaps_inverted_bounds_and_clamps_max_span(): void
+    {
+        $result = app(ManagementAccountingAnalyticsService::class)->build(
+            'custom',
+            null,
+            '2026-12-31',
+            '2025-01-01',
+        );
+
+        $this->assertSame('custom', $result['period_type']);
+        $this->assertSame('2025-01-01', $result['period_from']);
+        $this->assertSame('2026-01-02', $result['period_to']);
+        $this->assertSame(
+            ManagementAccountingAnalyticsService::CUSTOM_PERIOD_MAX_DAYS,
+            (int) \Carbon\CarbonImmutable::parse($result['period_from'])
+                ->diffInDays(\Carbon\CarbonImmutable::parse($result['period_to'])),
+        );
+    }
 }

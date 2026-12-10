@@ -9,6 +9,7 @@ use App\Support\PlatformHost;
 use App\Support\RoleAccess;
 use App\Support\TenantContext;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Tests\SaasTestCase;
 
 class PlatformTenantManagementTest extends SaasTestCase
@@ -56,7 +57,12 @@ class PlatformTenantManagementTest extends SaasTestCase
         TenantContext::bypass(false);
         config(['saas.default_tenant_slug' => $tenant->slug]);
 
-        $this->actingAs($user)->get($this->platformUrl('/tenants'))->assertForbidden();
+        $this->actingAs($user)
+            ->get($this->platformUrl('/tenants'))
+            ->assertRedirect(PlatformHost::url('/login'))
+            ->assertSessionHasErrors('email');
+
+        $this->assertGuest();
     }
 
     public function test_platform_admin_can_list_and_create_tenants(): void
@@ -108,8 +114,91 @@ class PlatformTenantManagementTest extends SaasTestCase
 
         TenantContext::bypass(true);
         $this->assertDatabaseHas('tenants', ['slug' => $slug, 'plan' => 'start', 'status' => 'trial']);
-        $this->assertSame(7, Role::query()->withoutGlobalScopes()->where('tenant_id', Tenant::query()->where('slug', $slug)->value('id'))->count());
+        $this->assertSame(9, Role::query()->withoutGlobalScopes()->where('tenant_id', Tenant::query()->where('slug', $slug)->value('id'))->count());
         TenantContext::bypass(false);
+    }
+
+    public function test_platform_tenant_users_count_excludes_external_portal_accounts(): void
+    {
+        if (! Schema::hasColumn('users', 'is_external')) {
+            $this->markTestSkipped('users.is_external migration is not applied.');
+        }
+
+        TenantContext::bypass(true);
+
+        $tenant = Tenant::query()->create([
+            'slug' => 'plat-count-'.uniqid(),
+            'name' => 'Count Co',
+            'status' => 'active',
+            'plan' => 'pro',
+        ]);
+
+        $adminRole = Role::query()->create([
+            'tenant_id' => $tenant->id,
+            'name' => 'admin',
+            'display_name' => 'Admin',
+            'permissions' => RoleAccess::permissionKeys(),
+            'visibility_areas' => RoleAccess::defaultVisibilityAreas('admin'),
+            'visibility_scopes' => RoleAccess::defaultVisibilityScopes('admin'),
+        ]);
+
+        $customerRole = Role::query()->create([
+            'tenant_id' => $tenant->id,
+            'name' => 'counterparty_customer',
+            'display_name' => 'Клиент Traklo',
+            'permissions' => [],
+            'visibility_areas' => ['counterparty_orders'],
+            'visibility_scopes' => [],
+        ]);
+
+        $admin = User::query()->create([
+            'tenant_id' => $tenant->id,
+            'role_id' => $adminRole->id,
+            'name' => 'Platform Admin',
+            'email' => 'platform-admin@saas.local',
+            'password' => Hash::make('password'),
+            'email_verified_at' => now(),
+            'is_active' => true,
+        ]);
+
+        User::query()->create([
+            'tenant_id' => $tenant->id,
+            'role_id' => $adminRole->id,
+            'name' => 'Staff Two',
+            'email' => 'staff-'.uniqid().'@saas.local',
+            'password' => Hash::make('password'),
+            'email_verified_at' => now(),
+            'is_active' => true,
+        ]);
+
+        for ($i = 0; $i < 5; $i++) {
+            User::query()->create([
+                'tenant_id' => $tenant->id,
+                'role_id' => $customerRole->id,
+                'name' => "External {$i}",
+                'email' => "ext-{$i}-".uniqid().'@saas.local',
+                'password' => Hash::make('password'),
+                'email_verified_at' => now(),
+                'is_active' => true,
+                'is_external' => true,
+                'external_party' => 'customer',
+            ]);
+        }
+
+        TenantContext::bypass(false);
+        config(['saas.default_tenant_slug' => $tenant->slug]);
+
+        $this->actingAs($admin)
+            ->get($this->platformUrl('/tenants'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Platform/Tenants/Index')
+                ->where('tenants', function ($tenants) use ($tenant): bool {
+                    $row = collect($tenants)->firstWhere('id', $tenant->id);
+
+                    // 2 CRM staff; 5 externals must not inflate platform seat count.
+                    return $row !== null && (int) ($row['users_count'] ?? -1) === 2;
+                }));
     }
 
     private function platformUrl(string $path = '/'): string

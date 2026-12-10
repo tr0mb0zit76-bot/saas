@@ -75,8 +75,8 @@ class OrderIntakeGoldenLibraryServiceTest extends TestCase
 
         $result = $this->library->recordDialogLearning(
             $user,
-            'наша компания Автоальянс',
-            'Автоальянс',
+            'наша компания Ориентум',
+            'Ориентум',
             'own_company',
         );
 

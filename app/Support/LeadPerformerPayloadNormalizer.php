@@ -10,10 +10,10 @@ final class LeadPerformerPayloadNormalizer
      * @param  list<array<string, mixed>>|null  $performers
      * @return list<array<string, mixed>>
      */
-    public static function normalizeList(?array $performers): array
+    public static function normalizeList(?array $performers, ?string $defaultCurrency = null): array
     {
         if (! is_array($performers) || $performers === []) {
-            return [self::blank('leg_1')];
+            return [self::blank('leg_1', $defaultCurrency)];
         }
 
         $normalized = [];
@@ -22,17 +22,17 @@ final class LeadPerformerPayloadNormalizer
                 continue;
             }
 
-            $normalized[] = self::normalizeOne($performer, $index);
+            $normalized[] = self::normalizeOne($performer, $index, $defaultCurrency);
         }
 
-        return $normalized !== [] ? $normalized : [self::blank('leg_1')];
+        return $normalized !== [] ? $normalized : [self::blank('leg_1', $defaultCurrency)];
     }
 
     /**
      * @param  array<string, mixed>  $performer
      * @return array<string, mixed>
      */
-    public static function normalizeOne(array $performer, int $index = 0): array
+    public static function normalizeOne(array $performer, int $index = 0, ?string $defaultCurrency = null): array
     {
         $stage = self::normalizeStage(
             isset($performer['stage']) ? (string) $performer['stage'] : null,
@@ -53,25 +53,104 @@ final class LeadPerformerPayloadNormalizer
             $estimatedCost = null;
         }
 
+        $currency = self::normalizeCurrency(
+            isset($performer['currency']) ? (string) $performer['currency'] : null,
+            $defaultCurrency,
+        );
+
+        $paymentForm = self::nullIfEmpty($performer['payment_form'] ?? null);
+        if ($paymentForm !== null) {
+            $allowed = PaymentFormDictionary::allowedCodesForValidation();
+            if (! in_array($paymentForm, $allowed, true)) {
+                $paymentForm = null;
+            }
+        }
+
         return [
             'stage' => $stage,
             'contractor_id' => $contractorId,
             'contractor_name' => self::nullIfEmpty($performer['contractor_name'] ?? null),
             'estimated_cost' => $estimatedCost,
+            'currency' => $currency,
+            'payment_form' => $paymentForm,
         ];
     }
 
     /**
      * @return array<string, mixed>
      */
-    public static function blank(string $stage = 'leg_1'): array
+    public static function blank(string $stage = 'leg_1', ?string $defaultCurrency = null): array
     {
         return [
             'stage' => self::normalizeStage($stage, 0),
             'contractor_id' => null,
             'contractor_name' => null,
             'estimated_cost' => null,
+            'currency' => self::normalizeCurrency(null, $defaultCurrency),
+            'payment_form' => null,
         ];
+    }
+
+    /**
+     * Sum estimated costs when every priced leg shares one currency; otherwise null.
+     *
+     * @param  list<array<string, mixed>>  $performers
+     * @return array{amount: float|null, currency: string|null, mixed: bool, by_currency: array<string, float>}
+     */
+    public static function costRollup(array $performers): array
+    {
+        $byCurrency = [];
+
+        foreach ($performers as $performer) {
+            if (! is_array($performer) || $performer['estimated_cost'] === null) {
+                continue;
+            }
+
+            $currency = self::normalizeCurrency(
+                isset($performer['currency']) ? (string) $performer['currency'] : null,
+                null,
+            );
+            $byCurrency[$currency] = ($byCurrency[$currency] ?? 0.0) + (float) $performer['estimated_cost'];
+        }
+
+        if ($byCurrency === []) {
+            return [
+                'amount' => null,
+                'currency' => null,
+                'mixed' => false,
+                'by_currency' => [],
+            ];
+        }
+
+        $currencies = array_keys($byCurrency);
+        $mixed = count($currencies) > 1;
+
+        return [
+            'amount' => $mixed ? null : round(reset($byCurrency), 2),
+            'currency' => $mixed ? null : (string) $currencies[0],
+            'mixed' => $mixed,
+            'by_currency' => array_map(
+                static fn (float $amount): float => round($amount, 2),
+                $byCurrency,
+            ),
+        ];
+    }
+
+    public static function normalizeCurrency(?string $currency, ?string $defaultCurrency = null): string
+    {
+        $value = strtoupper(trim((string) ($currency ?? '')));
+        $allowed = CurrencyDictionary::allowedCodes();
+
+        if ($value !== '' && in_array($value, $allowed, true)) {
+            return $value;
+        }
+
+        $fallback = strtoupper(trim((string) ($defaultCurrency ?? 'RUB')));
+        if ($fallback !== '' && in_array($fallback, $allowed, true)) {
+            return $fallback;
+        }
+
+        return 'RUB';
     }
 
     private static function normalizeStage(?string $stage, int $fallbackIndex): string

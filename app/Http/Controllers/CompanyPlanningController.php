@@ -13,7 +13,6 @@ use App\Models\CompanyInitiativeDependency;
 use App\Models\CompanyInitiativeMilestone;
 use App\Models\ManagementExpenseCategory;
 use App\Models\Task;
-use App\Models\User;
 use App\Services\CompanyPlanning\CompanyInitiativeBudgetFactService;
 use App\Services\CompanyPlanning\CompanyPlanningDependencyCycleGuard;
 use App\Services\CompanyPlanning\CompanyPlanningIndexSummaryService;
@@ -21,6 +20,7 @@ use App\Services\CompanyPlanning\CompanyPlanningMilestoneDependencyGuard;
 use App\Services\CompanyPlanning\CompanyPlanningMilestoneReorderService;
 use App\Services\CompanyPlanning\CompanyPlanningProgressService;
 use App\Support\CompanyPlanningCatalog;
+use App\Support\CompanyStaffDirectory;
 use App\Support\RoleAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -162,7 +162,7 @@ class CompanyPlanningController extends Controller
         ]);
 
         return to_route('company-planning.show', $initiative)
-            ->with('flash', ['type' => 'success', 'message' => 'Ð˜Ð½Ð¸Ñ†Ð¸Ð°Ñ‚Ð¸Ð²Ð° ÑÐ¾Ð·Ð´Ð°Ð½Ð°.']);
+            ->with('flash', ['type' => 'success', 'message' => 'Èíèöèàòèâà ñîçäàíà.']);
     }
 
     public function update(UpdateCompanyInitiativeRequest $request, CompanyInitiative $initiative): RedirectResponse
@@ -176,7 +176,7 @@ class CompanyPlanningController extends Controller
         $initiative->update($payload);
 
         return to_route('company-planning.show', $initiative)
-            ->with('flash', ['type' => 'success', 'message' => 'Ð˜Ð½Ð¸Ñ†Ð¸Ð°Ñ‚Ð¸Ð²Ð° ÑÐ¾Ñ…Ñ€Ð°Ð½ÐµÐ½Ð°.']);
+            ->with('flash', ['type' => 'success', 'message' => 'Èíèöèàòèâà ñîõðàíåíà.']);
     }
 
     public function destroy(Request $request, CompanyInitiative $initiative): RedirectResponse
@@ -186,7 +186,7 @@ class CompanyPlanningController extends Controller
         $initiative->delete();
 
         return to_route('company-planning.index')
-            ->with('flash', ['type' => 'success', 'message' => 'Ð˜Ð½Ð¸Ñ†Ð¸Ð°Ñ‚Ð¸Ð²Ð° ÑƒÐ´Ð°Ð»ÐµÐ½Ð°.']);
+            ->with('flash', ['type' => 'success', 'message' => 'Èíèöèàòèâà óäàëåíà.']);
     }
 
     public function storeMilestone(
@@ -206,7 +206,7 @@ class CompanyPlanningController extends Controller
         $this->progressService->syncMilestoneCompletion($milestone->fresh());
 
         return to_route('company-planning.show', $initiative)
-            ->with('flash', ['type' => 'success', 'message' => 'Ð­Ñ‚Ð°Ð¿ Ð´Ð¾Ð±Ð°Ð²Ð»ÐµÐ½.']);
+            ->with('flash', ['type' => 'success', 'message' => 'Ýòàï äîáàâëåí.']);
     }
 
     public function updateMilestone(
@@ -226,7 +226,7 @@ class CompanyPlanningController extends Controller
         $this->progressService->syncMilestoneCompletion($milestone->fresh());
 
         return to_route('company-planning.show', $milestone->company_initiative_id)
-            ->with('flash', ['type' => 'success', 'message' => 'Ð­Ñ‚Ð°Ð¿ ÑÐ¾Ñ…Ñ€Ð°Ð½Ñ‘Ð½.']);
+            ->with('flash', ['type' => 'success', 'message' => 'Ýòàï ñîõðàí¸í.']);
     }
 
     public function reorderMilestones(
@@ -241,7 +241,7 @@ class CompanyPlanningController extends Controller
         $this->milestoneReorderService->reorder($initiative, $milestoneIds);
 
         return to_route('company-planning.show', $initiative)
-            ->with('flash', ['type' => 'success', 'message' => 'ÐŸÐ¾Ñ€ÑÐ´Ð¾Ðº ÑÑ‚Ð°Ð¿Ð¾Ð² ÑÐ¾Ñ…Ñ€Ð°Ð½Ñ‘Ð½.']);
+            ->with('flash', ['type' => 'success', 'message' => 'Ïîðÿäîê ýòàïîâ ñîõðàí¸í.']);
     }
 
     public function destroyMilestone(Request $request, CompanyInitiativeMilestone $milestone): RedirectResponse
@@ -261,7 +261,7 @@ class CompanyPlanningController extends Controller
         }
 
         return to_route('company-planning.show', $initiativeId)
-            ->with('flash', ['type' => 'success', 'message' => 'Ð­Ñ‚Ð°Ð¿ ÑƒÐ´Ð°Ð»Ñ‘Ð½.']);
+            ->with('flash', ['type' => 'success', 'message' => 'Ýòàï óäàë¸í.']);
     }
 
     public function spawnTask(Request $request, CompanyInitiativeMilestone $milestone): RedirectResponse
@@ -275,7 +275,7 @@ class CompanyPlanningController extends Controller
 
         if ($milestone->task_id !== null) {
             return to_route('company-planning.show', $milestone->company_initiative_id)
-                ->with('flash', ['type' => 'info', 'message' => 'Ð—Ð°Ð´Ð°Ñ‡Ð° Ð´Ð»Ñ ÑÑ‚Ð°Ð¿Ð° ÑƒÐ¶Ðµ ÑÐ¾Ð·Ð´Ð°Ð½Ð°.']);
+                ->with('flash', ['type' => 'info', 'message' => 'Çàäà÷à äëÿ ýòàïà óæå ñîçäàíà.']);
         }
 
         $initiative = $milestone->initiative;
@@ -297,7 +297,7 @@ class CompanyPlanningController extends Controller
         $milestone->update(['task_id' => $task->id]);
 
         return to_route('company-planning.show', $initiative)
-            ->with('flash', ['type' => 'success', 'message' => 'Ð—Ð°Ð´Ð°Ñ‡Ð° Ð´Ð»Ñ ÑÑ‚Ð°Ð¿Ð° ÑÐ¾Ð·Ð´Ð°Ð½Ð°.']);
+            ->with('flash', ['type' => 'success', 'message' => 'Çàäà÷à äëÿ ýòàïà ñîçäàíà.']);
     }
 
     public function storeDependency(
@@ -312,7 +312,7 @@ class CompanyPlanningController extends Controller
 
         if ($this->dependencyCycleGuard->wouldCreateCycle($initiative, $blockedId, $dependsOnId)) {
             throw ValidationException::withMessages([
-                'depends_on_milestone_id' => 'Ð¢Ð°ÐºÐ°Ñ Ð·Ð°Ð²Ð¸ÑÐ¸Ð¼Ð¾ÑÑ‚ÑŒ ÑÐ¾Ð·Ð´Ð°ÑÑ‚ Ñ†Ð¸ÐºÐ» Ð¼ÐµÐ¶Ð´Ñƒ ÑÑ‚Ð°Ð¿Ð°Ð¼Ð¸.',
+                'depends_on_milestone_id' => 'Òàêàÿ çàâèñèìîñòü ñîçäàñò öèêë ìåæäó ýòàïàìè.',
             ]);
         }
 
@@ -325,7 +325,7 @@ class CompanyPlanningController extends Controller
         ]);
 
         return to_route('company-planning.show', $initiative)
-            ->with('flash', ['type' => 'success', 'message' => 'Ð—Ð°Ð²Ð¸ÑÐ¸Ð¼Ð¾ÑÑ‚ÑŒ Ð´Ð¾Ð±Ð°Ð²Ð»ÐµÐ½Ð°.']);
+            ->with('flash', ['type' => 'success', 'message' => 'Çàâèñèìîñòü äîáàâëåíà.']);
     }
 
     public function destroyDependency(Request $request, CompanyInitiativeDependency $dependency): RedirectResponse
@@ -336,7 +336,7 @@ class CompanyPlanningController extends Controller
         $dependency->delete();
 
         return to_route('company-planning.show', $initiativeId)
-            ->with('flash', ['type' => 'success', 'message' => 'Ð—Ð°Ð²Ð¸ÑÐ¸Ð¼Ð¾ÑÑ‚ÑŒ ÑƒÐ´Ð°Ð»ÐµÐ½Ð°.']);
+            ->with('flash', ['type' => 'success', 'message' => 'Çàâèñèìîñòü óäàëåíà.']);
     }
 
     /**
@@ -344,16 +344,7 @@ class CompanyPlanningController extends Controller
      */
     private function managementUsers(): array
     {
-        return User::query()
-            ->where('is_active', true)
-            ->orderBy('name')
-            ->get(['id', 'name'])
-            ->map(fn (User $user): array => [
-                'id' => (int) $user->id,
-                'name' => (string) $user->name,
-            ])
-            ->values()
-            ->all();
+        return CompanyStaffDirectory::idNameOptions();
     }
 
     /**

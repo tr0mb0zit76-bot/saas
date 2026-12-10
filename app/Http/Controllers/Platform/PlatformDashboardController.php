@@ -15,7 +15,7 @@ class PlatformDashboardController extends Controller
     {
         TenantContext::bypass(true);
 
-        $tenants = Tenant::query()->withCount('users')->get();
+        $tenants = Tenant::query()->withCount(['crmUsers as users_count'])->get();
 
         $stats = [
             'tenants_total' => $tenants->count(),

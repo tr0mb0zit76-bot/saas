@@ -1,0 +1,4 @@
+config.json
+gateway.log
+gateway.lock
+*.log
