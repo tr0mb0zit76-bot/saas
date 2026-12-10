@@ -7,6 +7,7 @@ use App\Models\Lead;
 use App\Models\Role;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Saas\TenantProvisioner;
 use App\Support\RoleAccess;
 use App\Support\TenantContext;
 use Illuminate\Database\Seeder;
@@ -20,6 +21,9 @@ use Illuminate\Support\Facades\Schema;
  *   php artisan db:seed --class=SaasDemoSeeder
  *
  * Login: admin@saas.local / password  |  manager@saas.local / password
+ *
+ * Lab tenant `demo` stays on Enterprise so feature-gated modules (budgeting,
+ * management_accounting, …) survive migrate:fresh + re-seed without platform edits.
  */
 class SaasDemoSeeder extends Seeder
 {
@@ -28,6 +32,8 @@ class SaasDemoSeeder extends Seeder
     private const MANAGER_EMAIL = 'manager@saas.local';
 
     private const PASSWORD = 'password';
+
+    private const LAB_PLAN = 'enterprise';
 
     public function run(): void
     {
@@ -40,26 +46,27 @@ class SaasDemoSeeder extends Seeder
         TenantContext::bypass(true);
 
         if (User::query()->where('email', self::MANAGER_EMAIL)->exists()) {
+            $this->ensureLabDemoTenantEnterprise();
             $this->ensurePlatformLabAdmin();
             TenantContext::bypass(false);
-            $this->command?->warn('SaasDemoSeeder: demo bundle present, ensured platform admin.');
+            $this->call(ShowcaseDemoSeeder::class);
+            $this->command?->warn('SaasDemoSeeder: demo bundle present, ensured enterprise lab + platform admin + showcase content.');
 
             return;
         }
 
         if (User::query()->where('email', self::ADMIN_EMAIL)->exists()) {
+            $this->ensureLabDemoTenantEnterprise();
             TenantContext::bypass(false);
-            $this->command?->warn('SaasDemoSeeder: demo users already exist, skipping.');
+            $this->call(ShowcaseDemoSeeder::class);
+            $this->command?->warn('SaasDemoSeeder: demo users already exist, ensured enterprise lab + showcase content.');
 
             return;
         }
 
         $this->call(DatabaseSeeder::class);
 
-        $tenant = Tenant::query()->updateOrCreate(
-            ['slug' => 'demo'],
-            ['name' => 'Demo Logistics', 'status' => 'active', 'plan' => 'start'],
-        );
+        $tenant = $this->ensureLabDemoTenantEnterprise();
 
         DB::transaction(function () use ($tenant): void {
             $roles = $this->seedRoles($tenant);
@@ -71,9 +78,37 @@ class SaasDemoSeeder extends Seeder
 
         TenantContext::bypass(false);
 
+        $this->call(ShowcaseDemoSeeder::class);
+
         $this->command?->info('SaasDemoSeeder OK');
         $this->command?->info('Login: '.self::ADMIN_EMAIL.' / '.self::MANAGER_EMAIL.' — password: '.self::PASSWORD);
         $this->command?->info('Contractors: '.Contractor::query()->count().' | Leads: '.Lead::query()->count());
+    }
+
+    /**
+     * Keep the primary lab tenant on Enterprise so ADR-020 budgeting and other
+     * Enterprise gates are reviewable locally after every seed / migrate:fresh.
+     */
+    private function ensureLabDemoTenantEnterprise(): Tenant
+    {
+        $slug = (string) config('saas.default_tenant_slug', 'demo');
+
+        $tenant = Tenant::query()->updateOrCreate(
+            ['slug' => $slug],
+            [
+                'name' => 'Demo Logistics',
+                'status' => 'active',
+                'plan' => self::LAB_PLAN,
+            ],
+        );
+
+        if ($tenant->planKey() !== self::LAB_PLAN) {
+            $tenant->forceFill(['plan' => self::LAB_PLAN])->save();
+        }
+
+        app(TenantProvisioner::class)->syncSubscription($tenant);
+
+        return $tenant->fresh() ?? $tenant;
     }
 
     private function ensurePlatformLabAdmin(): void
@@ -82,10 +117,7 @@ class SaasDemoSeeder extends Seeder
             return;
         }
 
-        $tenant = Tenant::query()->updateOrCreate(
-            ['slug' => (string) config('saas.default_tenant_slug', 'demo')],
-            ['name' => 'Demo Logistics', 'status' => 'active', 'plan' => 'start'],
-        );
+        $tenant = $this->ensureLabDemoTenantEnterprise();
 
         $role = Role::query()->firstOrCreate(
             ['tenant_id' => $tenant->id, 'name' => 'admin'],
@@ -199,34 +231,26 @@ class SaasDemoSeeder extends Seeder
             $base['owner_id'] = $manager->id;
         }
 
+        // Minimal placeholders; ShowcaseDemoSeeder replaces these with realistic demo rows.
         Contractor::query()->create(array_merge($base, [
             'type' => 'customer',
-            'name' => 'ООО «Тест Заказчик»',
+            'name' => 'ООО «Партнёр Снаб»',
             'inn' => '7701234567',
             'phone' => '+7 (495) 100-00-01',
-            'email' => 'customer@demo.saas',
+            'email' => 'ops@partner.demo',
         ]));
 
         Contractor::query()->create(array_merge($base, [
             'type' => 'carrier',
-            'name' => 'ИП «Тест Перевозчик»',
+            'name' => 'ООО «Север Трак»',
             'inn' => '780198765432',
             'phone' => '+7 (812) 200-00-02',
-            'email' => 'carrier@demo.saas',
+            'email' => 'fleet@severtruck.demo',
         ]));
     }
 
     private function seedLeads(User $manager, Tenant $tenant): void
     {
-        if (! Schema::hasTable('leads')) {
-            return;
-        }
-
-        Lead::factory()->count(2)->create([
-            'tenant_id' => $tenant->id,
-            'responsible_id' => $manager->id,
-            'loading_location' => 'Москва',
-            'unloading_location' => 'Санкт-Петербург',
-        ]);
+        // ShowcaseDemoSeeder owns demo lead rows (no faker Latin titles).
     }
 }

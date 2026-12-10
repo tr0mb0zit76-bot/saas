@@ -41,6 +41,7 @@ final class LeadPrecalculationPayloadNormalizer
             'freight' => self::normalizeFreight(is_array($precalculation['freight'] ?? null) ? $precalculation['freight'] : []),
             'goods_lines' => $goodsLines,
             'service_lines' => $serviceLines,
+            'offer' => self::normalizeOffer(is_array($precalculation['offer'] ?? null) ? $precalculation['offer'] : []),
             'computed' => is_array($precalculation['computed'] ?? null) ? $precalculation['computed'] : null,
         ];
     }
@@ -55,7 +56,36 @@ final class LeadPrecalculationPayloadNormalizer
             'freight' => self::normalizeFreight([]),
             'goods_lines' => [],
             'service_lines' => [],
+            'offer' => self::normalizeOffer([]),
             'computed' => null,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $offer
+     * @return array{mode: string, currency: string, exchange_rates: array<string, float>}
+     */
+    public static function normalizeOffer(array $offer): array
+    {
+        $mode = ($offer['mode'] ?? 'breakdown') === 'single' ? 'single' : 'breakdown';
+        $currency = LeadPerformerPayloadNormalizer::normalizeCurrency(
+            isset($offer['currency']) ? (string) $offer['currency'] : null,
+            'RUB',
+        );
+
+        $rates = [];
+        foreach ($offer['exchange_rates'] ?? [] as $code => $rate) {
+            if (! is_numeric($rate) || (float) $rate <= 0) {
+                continue;
+            }
+            $normalizedCode = LeadPerformerPayloadNormalizer::normalizeCurrency((string) $code, null);
+            $rates[$normalizedCode] = round((float) $rate, 6);
+        }
+
+        return [
+            'mode' => $mode,
+            'currency' => $currency,
+            'exchange_rates' => $rates,
         ];
     }
 
@@ -140,6 +170,7 @@ final class LeadPrecalculationPayloadNormalizer
             'stage' => $stage,
             'amount' => self::nullableAmount($line['amount'] ?? null),
             'currency' => $currency,
+            'exchange_rate' => self::nullableAmount($line['exchange_rate'] ?? null),
         ];
     }
 

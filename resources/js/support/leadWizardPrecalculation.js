@@ -8,6 +8,7 @@ export function blankLeadPrecalculation() {
         freight: blankLeadPrecalculationFreight(),
         goods_lines: [],
         service_lines: [],
+        offer: blankLeadPrecalculationOffer(),
         computed: null,
     };
 }
@@ -20,10 +21,23 @@ export function blankLeadPrecalculationFreight() {
     };
 }
 
+export function blankLeadPrecalculationOffer() {
+    return {
+        mode: 'breakdown',
+        currency: 'RUB',
+        exchange_rates: {},
+    };
+}
+
 export const precalculationStatusOptions = [
     { value: 'draft', label: 'Черновик' },
     { value: 'ready', label: 'Готов' },
     { value: 'archived', label: 'Архив' },
+];
+
+export const offerModeOptions = [
+    { value: 'breakdown', label: 'Расшифровка по валютам' },
+    { value: 'single', label: 'Одна общая стоимость' },
 ];
 
 export const freightDistributionOptions = [
@@ -46,6 +60,7 @@ export function normalizeLeadPrecalculation(precalculation) {
         service_lines: Array.isArray(precalculation.service_lines)
             ? precalculation.service_lines.map((line, index) => normalizeServiceLine(line, index))
             : [],
+        offer: normalizeLeadPrecalculationOffer(precalculation.offer),
         computed: precalculation.computed ?? null,
     };
 }
@@ -59,6 +74,27 @@ export function normalizeLeadPrecalculationFreight(freight = {}) {
         to_border_total: parseOptionalNumber(freight.to_border_total) ?? 0,
         after_border_total: parseOptionalNumber(freight.after_border_total) ?? 0,
         distribution_basis: basis,
+    };
+}
+
+export function normalizeLeadPrecalculationOffer(offer = {}) {
+    const mode = offer?.mode === 'single' ? 'single' : 'breakdown';
+    const currency = String(offer?.currency ?? 'RUB').trim().toUpperCase() || 'RUB';
+    const exchangeRates = {};
+
+    Object.entries(offer?.exchange_rates ?? {}).forEach(([code, rate]) => {
+        const normalizedCode = String(code).trim().toUpperCase();
+        const numeric = parseOptionalNumber(rate);
+        if (!normalizedCode || numeric === null || numeric <= 0) {
+            return;
+        }
+        exchangeRates[normalizedCode] = numeric;
+    });
+
+    return {
+        mode,
+        currency,
+        exchange_rates: exchangeRates,
     };
 }
 
@@ -99,6 +135,7 @@ export function normalizeServiceLine(line = {}, index = 0) {
         stage: line.stage ?? null,
         amount: parseOptionalNumber(line.amount),
         currency: String(line.currency ?? 'RUB').trim().toUpperCase() || 'RUB',
+        exchange_rate: parseOptionalNumber(line.exchange_rate),
     };
 }
 
@@ -135,7 +172,8 @@ export function serviceLinesFromPerformers(performers) {
             title: `Логистика · ${stageLabel(performer.stage)}`,
             stage: performer.stage,
             amount,
-            currency: 'RUB',
+            currency: performer?.currency ?? 'RUB',
+            exchange_rate: performer?.exchange_rate ?? null,
         }, index));
     });
 
@@ -148,6 +186,24 @@ export function mergeServiceLinesFromPerformers(existingLines, performers) {
         .filter((line) => line.kind !== 'logistics');
 
     return [...performerLines, ...nonLogistics.map((line, index) => normalizeServiceLine(line, index))];
+}
+
+export function currenciesNeedingOfferRates(serviceLines, offerCurrency = 'RUB') {
+    const needed = new Set();
+    const offer = String(offerCurrency ?? 'RUB').trim().toUpperCase() || 'RUB';
+
+    if (offer !== 'RUB') {
+        needed.add(offer);
+    }
+
+    (Array.isArray(serviceLines) ? serviceLines : []).forEach((line) => {
+        const currency = String(line?.currency ?? 'RUB').trim().toUpperCase() || 'RUB';
+        if (currency !== 'RUB') {
+            needed.add(currency);
+        }
+    });
+
+    return [...needed];
 }
 
 export async function calculateLeadPrecalculation(precalculation) {
@@ -205,16 +261,20 @@ function parseOptionalNumber(value) {
     return numeric;
 }
 
-export function formatPrecalculationMoney(value) {
+export function formatPrecalculationMoney(value, currency = 'RUB') {
     if (value === null || value === undefined || value === '') {
         return '—';
     }
 
-    return new Intl.NumberFormat('ru-RU', {
-        style: 'currency',
-        currency: 'RUB',
-        maximumFractionDigits: 0,
-    }).format(Number(value));
+    try {
+        return new Intl.NumberFormat('ru-RU', {
+            style: 'currency',
+            currency: currency || 'RUB',
+            maximumFractionDigits: 2,
+        }).format(Number(value));
+    } catch {
+        return `${Number(value).toLocaleString('ru-RU')} ${currency || ''}`.trim();
+    }
 }
 
 export { stageLabel };

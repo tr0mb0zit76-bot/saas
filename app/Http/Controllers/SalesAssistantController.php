@@ -130,8 +130,12 @@ class SalesAssistantController extends Controller
         }
 
         if ($selectedArticle !== null) {
-            $childLinksService->ensureChildLinksSynced($selectedArticle);
-            $selectedArticle->refresh();
+            try {
+                $childLinksService->ensureChildLinksSynced($selectedArticle);
+                $selectedArticle->refresh();
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
         }
 
         $directChildPages = $selectedArticle === null
@@ -474,7 +478,12 @@ class SalesAssistantController extends Controller
         abort_unless(RoleAccess::canWriteSalesBook($request->user()), 403);
 
         $uploaded = $request->file('file');
-        $path = $uploaded->store('sales-book-assets', 'local');
+        $storeAs = trim((string) $request->input('as', ''));
+        if ($storeAs !== '' && preg_match('/^[A-Za-z0-9._-]+$/', $storeAs) === 1) {
+            $path = $uploaded->storeAs('sales-book-assets', $storeAs, 'local');
+        } else {
+            $path = $uploaded->store('sales-book-assets', 'local');
+        }
         $url = route('sales-assistant.book.assets.show', ['path' => $path]);
         $name = $uploaded->getClientOriginalName();
 

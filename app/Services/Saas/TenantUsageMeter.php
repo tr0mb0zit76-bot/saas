@@ -17,7 +17,7 @@ final class TenantUsageMeter
         $recordedOn = $asOf->toDateString();
 
         TenantContext::runAs($tenant, function () use ($tenant, $recordedOn): void {
-            $usersCount = User::query()->where('tenant_id', $tenant->id)->count();
+            $usersCount = User::query()->where('tenant_id', $tenant->id)->crmStaff()->count();
             $ordersMonth = Order::query()
                 ->where('tenant_id', $tenant->id)
                 ->where('created_at', '>=', now()->startOfMonth())

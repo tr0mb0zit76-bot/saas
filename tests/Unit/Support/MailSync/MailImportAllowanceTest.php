@@ -20,7 +20,7 @@ class MailImportAllowanceTest extends TestCase
             internetMessageId: '<unknown@marketing.ru>',
             direction: 'inbound',
             fromEmail: 'newsletter@marketing.ru',
-            toEmails: ['manager@avtoaliyans.ru'],
+            toEmails: ['manager@example.com'],
             ccEmails: [],
             subject: 'Рассылка',
             bodyText: 'Текст',
@@ -30,7 +30,7 @@ class MailImportAllowanceTest extends TestCase
             folder: 'INBOX',
         );
 
-        $this->assertTrue($checker->shouldImport($message, 'manager@avtoaliyans.ru'));
+        $this->assertTrue($checker->shouldImport($message, 'manager@example.com'));
     }
 
     public function test_blocks_inbound_sender_from_spam_list(): void
@@ -50,7 +50,7 @@ class MailImportAllowanceTest extends TestCase
             internetMessageId: '<spam@marketing.ru>',
             direction: 'inbound',
             fromEmail: 'newsletter@marketing.ru',
-            toEmails: ['manager@avtoaliyans.ru'],
+            toEmails: ['manager@example.com'],
             ccEmails: [],
             subject: 'Рассылка',
             bodyText: 'Текст',
@@ -60,7 +60,7 @@ class MailImportAllowanceTest extends TestCase
             folder: 'INBOX',
         );
 
-        $this->assertFalse($checker->shouldImport($message, 'manager@avtoaliyans.ru'));
+        $this->assertFalse($checker->shouldImport($message, 'manager@example.com'));
     }
 
     public function test_does_not_block_outbound_messages_by_spam_list(): void
@@ -68,7 +68,7 @@ class MailImportAllowanceTest extends TestCase
         config(['mail_sync.require_contractor_match' => false]);
 
         MailBlockedSender::query()->create([
-            'email' => 'manager@avtoaliyans.ru',
+            'email' => 'manager@example.com',
         ]);
 
         MailSyncSpamBlocklist::forgetCache();
@@ -76,9 +76,9 @@ class MailImportAllowanceTest extends TestCase
         $checker = new MailImportAllowance;
 
         $message = new ImportedMailMessage(
-            internetMessageId: '<sent@avtoaliyans.ru>',
+            internetMessageId: '<sent@example.com>',
             direction: 'outbound',
-            fromEmail: 'manager@avtoaliyans.ru',
+            fromEmail: 'manager@example.com',
             toEmails: ['client@example.com'],
             ccEmails: [],
             subject: 'Ответ',
@@ -89,6 +89,6 @@ class MailImportAllowanceTest extends TestCase
             folder: 'Sent',
         );
 
-        $this->assertTrue($checker->shouldImport($message, 'manager@avtoaliyans.ru'));
+        $this->assertTrue($checker->shouldImport($message, 'manager@example.com'));
     }
 }

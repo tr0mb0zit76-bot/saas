@@ -51,7 +51,7 @@ return [
     */
     'mailbox_domains' => array_values(array_filter(array_map(
         static fn (string $value): string => strtolower(ltrim(trim($value), '@')),
-        explode(',', (string) env('MAIL_SYNC_MAILBOX_DOMAINS', 'avtoaliyans.ru')),
+        explode(',', (string) env('MAIL_SYNC_MAILBOX_DOMAINS', 'example.com')),
     ))),
 
     /*

@@ -11,6 +11,7 @@ use App\Support\RoleAccess;
 use App\Support\TenantContext;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Tests\SaasTestCase;
 
 class TenantUsageMeterTest extends SaasTestCase
@@ -45,6 +46,20 @@ class TenantUsageMeterTest extends SaasTestCase
             'is_active' => true,
         ]);
 
+        if (Schema::hasColumn('users', 'is_external')) {
+            User::query()->create([
+                'tenant_id' => $tenant->id,
+                'role_id' => $role->id,
+                'name' => 'External Portal',
+                'email' => 'usage-ext-'.uniqid().'@saas.local',
+                'password' => Hash::make('password'),
+                'email_verified_at' => now(),
+                'is_active' => true,
+                'is_external' => true,
+                'external_party' => 'customer',
+            ]);
+        }
+
         TenantContext::bypass(false);
 
         Artisan::call('saas:record-usage');
@@ -52,6 +67,7 @@ class TenantUsageMeterTest extends SaasTestCase
         TenantContext::bypass(true);
         $log = TenantUsageLog::query()->where('tenant_id', $tenant->id)->first();
         $this->assertNotNull($log);
+        // Externals must not inflate seat metering.
         $this->assertSame(1, $log->users_count);
         TenantContext::bypass(false);
     }

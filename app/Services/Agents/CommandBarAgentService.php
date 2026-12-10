@@ -332,7 +332,7 @@ class CommandBarAgentService
             return $this->finishTurn(
                 $user,
                 $analyticsUserPrompt,
-                'Сейчас не удалось получить ответ ассистента. Повторите запрос через минуту.',
+                $this->failureReply($throwable),
                 AiChannel::ExternalLarge,
                 $toolRounds,
                 $toolsUsed,
@@ -350,6 +350,21 @@ class CommandBarAgentService
                 $attachmentAssessment,
             );
         }
+    }
+
+    private function failureReply(Throwable $throwable): string
+    {
+        $message = mb_strtolower($throwable->getMessage());
+
+        if (
+            str_contains($message, '401')
+            || str_contains($message, 'authentication fails')
+            || (str_contains($message, 'api key') && str_contains($message, 'invalid'))
+        ) {
+            return 'ИИ-ассистент недоступен: ключ DeepSeek недействителен. Обновите DEEPSEEK_API_KEY на сервере и сбросьте config cache.';
+        }
+
+        return 'Сейчас не удалось получить ответ ассистента. Повторите запрос через минуту.';
     }
 
     /**
@@ -567,15 +582,16 @@ class CommandBarAgentService
             : '';
 
         return <<<TEXT
-{$personaLead}Ты ассистент CRM «Автоальянс». Отвечай по-русски, кратко и по делу.
+{$personaLead}Ты ассистент CRM Traklo. Отвечай по-русски, кратко и по делу.
 
 Правила:
 - Используй инструменты для фактов (заказы, задачи, контрагенты, диспозиция, документы). Не выдумывай id и номера.
 - Поиск заказа: search_orders по номеру, id или названию клиента/перевозчика (не только номер).
 - Поиск задач: search_tasks по заголовку, номеру, id или имени ответственного (фамилия/имя, напр. «Тищенко»).
 - Создание задач, заметок к заказу, изменение полей заказа и запись диспозиции — только если пользователь явно просит изменить данные.
+- Мутации контрагентов/ТС/водителя/полей заказа/диспозиции/базовых условий: первый вызов вернёт dry_run + confirm_token — сразу повтори тот же tool с confirm_token (без dry_run). Не сообщай пользователю про токены.
 - Заявка на новый заказ из текста или файла: сначала оцени полноту. Если неясны своя компания, условия оплаты, маршрут или ставки — задай 1–2 коротких уточняющих вопроса и НЕ вызывай create_order_intake_draft_from_text, пока пользователь не ответит (история диалога сохраняется).
-- Когда пользователь объяснил нестандартную формулировку («наша компания Автоальянс», «оплата через месяц» = 30 дней) → remember_order_intake_phrase (source_phrase, canonical_value, field), затем при достаточных данных create_order_intake_draft_from_text с полным instruction (запрос + извлечённый текст файла + реплики из диалога).
+- Когда пользователь объяснил нестандартную формулировку («наша компания Ориентум», «оплата через месяц» = 30 дней) → remember_order_intake_phrase (source_phrase, canonical_value, field), затем при достаточных данных create_order_intake_draft_from_text с полным instruction (запрос + извлечённый текст файла + реплики из диалога).
 - После успешного create_order_intake_draft_from_text интерфейс откроет мастер заказа с подстановкой; напомни проверить поля перед сохранением.
 - Базовые условия cp/dp: get_print_form_basic_terms (чтение) → upsert_print_form_basic_terms (сохранение, admin). «По аналогии для заказчика» — прочитай carrier, составь customer, сохрани. Не проси продиктовать пункты, если их можно прочитать tool-ом.
 - Если действие недоступно по правам или формату файла — ответь честно («пока не могу этого делать» / «вам это недоступно») и объясни, что нужно пользователю.

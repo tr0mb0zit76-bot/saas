@@ -159,7 +159,7 @@ const t = (key, fallback = '') => {
     return fallback;
 };
 
-const companyBrand = computed(() => t('site_brand', 'Автоальянс Смоленск'));
+const companyBrand = computed(() => t('site_brand', 'Traklo Demo'));
 const companyEmailLabel = computed(() => t('footer_email', '').trim());
 const companyEmailHref = computed(() => `mailto:${companyEmailLabel.value}`);
 
@@ -309,7 +309,7 @@ onBeforeUnmount(() => {
                 <Link href="/" class="site-title-link">
                     <img
                         :src="headerLogoUrl"
-                        alt="Автоальянс Смоленск"
+                        alt="Traklo Demo"
                         class="site-title-logo"
                     >
                 </Link>

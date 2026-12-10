@@ -460,6 +460,12 @@ const childAreaMap = {
     dashboard: ['dashboard_tiles'],
     own_fleet: ['fleet_trips', 'fleet_efficiency'],
     settings: ['settings_system', 'settings_motivation'],
+    executive_assistant: [
+        'disposition',
+        'pipeline',
+        'company_planning',
+        'sales_assistant_book_analytics',
+    ],
     scripts: [
         'sales_assistant_scripts',
         'sales_assistant_book',
@@ -488,10 +494,10 @@ const visibilityGroupDefinitions = [
     {
         id: 'sales',
         label: 'Продажи',
-        description: 'Дашборд, лиды, заказы, контрагенты, ТС, задачи, канбан, pipeline',
+        description: 'Дашборд, лиды, заказы, контрагенты, ТС, задачи, канбан',
         collapsible: true,
-        keys: ['dashboard', 'leads', 'mail', 'orders', 'pipeline', 'contractors', 'drivers', 'tasks', 'kanban'],
-        groupScopeKeys: ['orders', 'pipeline', 'leads', 'tasks', 'kanban', 'contractors'],
+        keys: ['dashboard', 'leads', 'mail', 'orders', 'contractors', 'drivers', 'tasks', 'kanban'],
+        groupScopeKeys: ['orders', 'leads', 'tasks', 'kanban', 'contractors'],
     },
     {
         id: 'own_fleet',
@@ -513,7 +519,15 @@ const visibilityGroupDefinitions = [
         label: 'Отчёты',
         description: 'Сводные отчёты и аналитика обучения',
         collapsible: true,
-        keys: ['reports', 'sales_assistant_trainer_analytics', 'sales_assistant_book_analytics'],
+        keys: ['reports', 'sales_assistant_trainer_analytics'],
+    },
+    {
+        id: 'executive_assistant',
+        label: 'Помощник руководителя',
+        description: 'План компании, диспозиция, Pipeline, статистика тестов',
+        collapsible: true,
+        keys: ['executive_assistant'],
+        groupScopeKeys: ['pipeline'],
     },
     {
         id: 'sales_assistant',
@@ -580,13 +594,13 @@ function deriveModuleModes(visibilityAreas) {
                 return [areaKey, 'all'];
             }
 
-            const legacyScriptsFull =
-                areaKey === 'scripts' &&
-                areas.includes('scripts') &&
+            const legacyParentFull =
+                (areaKey === 'scripts' || areaKey === 'executive_assistant') &&
+                areas.includes(areaKey) &&
                 !childKeys.some((k) => areas.includes(k));
             const allChildren = childKeys.every((k) => areas.includes(k));
 
-            return [areaKey, legacyScriptsFull || allChildren ? 'all' : 'selective'];
+            return [areaKey, legacyParentFull || allChildren ? 'all' : 'selective'];
         }),
     );
 }

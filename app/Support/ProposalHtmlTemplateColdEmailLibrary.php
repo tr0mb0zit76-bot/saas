@@ -18,7 +18,7 @@ class ProposalHtmlTemplateColdEmailLibrary
                 subject: 'Логистика для параллельного импорта',
                 preheader: 'Если поставки идут через сложные маршруты, можем подсказать более устойчивую схему.',
                 title: 'Параллельный импорт без лишних перегрузок',
-                intro: 'Пишу коротко: мы в «Автоальянс-Смоленск» помогаем выстраивать поставки, где важны сроки, документы и понятная схема движения груза.',
+                intro: 'Пишу коротко: мы помогаем выстраивать поставки, где важны сроки, документы и понятная схема движения груза.',
                 angle: 'Чаще всего подключаемся, когда маршрут уже есть, но хочется проверить стоимость, сроки или риски на границе.',
                 points: [
                     'подбираем маршрут под товар, ограничения и нужный срок;',
@@ -280,7 +280,7 @@ CSS;
                           <tbody>
                             <tr>
                               <td valign="top" style="padding-top:4px;padding-right:10px;">
-                                <img src="/assets/favicon/favicon.svg" width="28" height="28" alt="Автоальянс-Смоленск" style="display:block;width:28px;height:28px;">
+                                <img src="/assets/favicon/favicon.svg" width="28" height="28" alt="Traklo" style="display:block;width:28px;height:28px;">
                               </td>
                               <td valign="top" style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,Helvetica,sans-serif;">
                                 <div style="font-family:Georgia,'Times New Roman',serif;font-size:22px;font-weight:700;line-height:1.2;color:#5b5b5f;">{responsible.name}</div>
@@ -296,11 +296,11 @@ CSS;
                           <tbody>
                             <tr>
                               <td valign="middle" style="padding-right:12px;">
-                                <img src="/assets/favicon/favicon.svg" width="54" height="54" alt="Автоальянс-Смоленск" style="display:block;width:54px;height:54px;">
+                                <img src="/assets/favicon/favicon.svg" width="54" height="54" alt="Traklo" style="display:block;width:54px;height:54px;">
                               </td>
                               <td valign="middle" align="left">
-                                <div style="font-size:24px;font-weight:900;line-height:1;color:#f97316;text-transform:uppercase;letter-spacing:.02em;">Автоальянс</div>
-                                <div style="margin-top:3px;font-size:27px;font-weight:900;line-height:1;color:#3f3f46;text-transform:uppercase;letter-spacing:.02em;">Смоленск</div>
+                                <div style="font-size:24px;font-weight:900;line-height:1;color:#f97316;text-transform:uppercase;letter-spacing:.02em;">Traklo</div>
+                                <div style="margin-top:3px;font-size:27px;font-weight:900;line-height:1;color:#3f3f46;text-transform:uppercase;letter-spacing:.02em;">Pro</div>
                               </td>
                             </tr>
                           </tbody>
@@ -365,7 +365,7 @@ CSS;
             </tr>
             <tr>
               <td align="right" style="padding:14px 18px 0;font-family:Georgia,'Times New Roman',serif;">
-                <div style="font-size:12px;line-height:1.6;color:#6b6b70;">Автоальянс-Смоленск. Если письмо не по адресу, ответьте на него — больше не будем отвлекать.</div>
+                <div style="font-size:12px;line-height:1.6;color:#6b6b70;">Traklo. Если письмо не по адресу, ответьте на него — больше не будем отвлекать.</div>
               </td>
             </tr>
           </tbody>

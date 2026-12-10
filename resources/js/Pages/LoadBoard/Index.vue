@@ -284,11 +284,14 @@
             </Link>
         </div>
 
-        <section v-if="allPosts.length === 0" :class="`${crmPanel} p-6 text-sm text-zinc-500 dark:text-zinc-400`">
+        <section
+            v-if="allPosts.length === 0"
+            :class="`${crmPanel} p-4 text-sm text-zinc-500 dark:text-zinc-400`"
+        >
             Грузов по выбранному фильтру пока нет.
         </section>
 
-        <section v-else class="grid gap-4">
+        <section class="grid gap-4">
             <div :class="`${crmPanel} space-y-3 p-3`">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="flex flex-wrap items-center gap-2">
@@ -301,12 +304,52 @@
                             />
                         </div>
 
+                        <button
+                            type="button"
+                            :class="crmGridToolbarBtn"
+                            @click="openColumnModal"
+                        >
+                            <Settings2 class="h-4 w-4" />
+                            Колонки
+                        </button>
+
+                        <div class="relative">
+                            <button
+                                type="button"
+                                :class="`${crmGridToolbarBtn} justify-center p-2`"
+                                :title="`Плотность таблицы: ${currentDensityLabel}`"
+                                @click="toggleDensityMenu"
+                            >
+                                <Rows3 class="h-4 w-4" />
+                            </button>
+
+                            <div
+                                v-if="showDensityMenu"
+                                :class="crmGridDropdown"
+                            >
+                                <button
+                                    v-for="option in gridDensityOptions"
+                                    :key="option.key"
+                                    type="button"
+                                    class="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                                    @click="applyDensity(option.key)"
+                                >
+                                    <span>{{ option.label }}</span>
+                                    <span
+                                        v-if="currentDensity === option.key"
+                                        class="text-xs text-zinc-500 dark:text-zinc-400"
+                                    >Текущая</span>
+                                </button>
+                            </div>
+                        </div>
+
                         <GridViewsBar
                             grid-key="load_board"
                             :user-id="gridUserId"
                             :get-grid-api="() => gridApi"
                             :column-storage-key="columnStorageKey"
                             :filter-storage-key="filterModelStorageKey"
+                            :quick-search-storage-key="quickSearchStorageKey"
                             :quick-search="quickSearch"
                             :on-reset-defaults="resetGridViewState"
                             @update:quick-search="quickSearch = $event"
@@ -324,8 +367,12 @@
                     :class="crmGridInnerPanel"
                     class="h-[34rem]"
                     @contextmenu.capture="suppressNativeContextMenuCapture"
+                    @contextmenu="onGridPanelEmptyContextMenu"
                 >
-                    <div class="ag-theme-alpine orders-grid-theme h-full min-h-0 min-w-0 overflow-hidden">
+                    <div
+                        class="ag-theme-alpine orders-grid-theme h-full min-h-0 min-w-0 overflow-hidden"
+                        :class="densityClass"
+                    >
                         <AgGridVue
                             :grid-options="gridOptions"
                             :row-data="gridRows"
@@ -337,6 +384,7 @@
                             style="height: 100%; width: 100%;"
                             @grid-ready="onGridReady"
                             @row-clicked="onGridRowClicked"
+                            @row-double-clicked="onGridRowDoubleClicked"
                             @filter-changed="onFilterChanged"
                             @column-visible="saveColumnState"
                             @column-resized="saveColumnState"
@@ -375,20 +423,105 @@
                 :lead-options="leadOptions"
             />
         </section>
+
+        <Teleport to="body">
+            <div
+                v-if="showColumnModal"
+                class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+                @click.self="closeColumnModal"
+            >
+                <div :class="`${crmModalPanel} w-full max-w-2xl shadow-2xl`">
+                    <div class="flex items-center justify-between border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
+                        <div>
+                            <div class="text-lg font-semibold">Настройка колонок</div>
+                            <div class="text-sm text-zinc-500 dark:text-zinc-400">
+                                Видимость, порядок и ширина сохраняются для текущего пользователя
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            class="rounded-xl p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                            @click="closeColumnModal"
+                        >
+                            <X class="h-5 w-5" />
+                        </button>
+                    </div>
+
+                    <div class="grid max-h-[60vh] grid-cols-1 gap-3 overflow-y-auto p-5 md:grid-cols-2">
+                        <label
+                            v-for="column in modalColumns"
+                            :key="column.field"
+                            class="flex cursor-pointer items-start gap-3 rounded-2xl border border-zinc-200 px-4 py-3 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-800/60"
+                            draggable="true"
+                            @dragstart="onColumnDragStart(column.field)"
+                            @dragover.prevent
+                            @drop="onColumnDrop(column.field)"
+                        >
+                            <button
+                                type="button"
+                                class="mt-0.5 cursor-grab text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
+                                @click.prevent
+                            >
+                                ⋮⋮
+                            </button>
+                            <input
+                                type="checkbox"
+                                class="mt-1 rounded border-zinc-300"
+                                :checked="column.visible"
+                                @change="toggleColumnVisibility(column.field)"
+                            />
+                            <div class="min-w-0">
+                                <div class="text-sm font-medium">{{ column.headerName }}</div>
+                            </div>
+                        </label>
+                    </div>
+
+                    <div class="flex items-center justify-between border-t border-zinc-200 px-5 py-4 dark:border-zinc-800">
+                        <button
+                            type="button"
+                            :class="crmBtnNeutral"
+                            @click="stageDefaultColumns"
+                        >
+                            Сбросить по умолчанию
+                        </button>
+
+                        <div class="flex items-center gap-3">
+                            <button
+                                type="button"
+                                :class="crmBtnNeutral"
+                                @click="closeColumnModal"
+                            >
+                                Закрыть
+                            </button>
+                            <button
+                                type="button"
+                                :class="crmBtnCreate"
+                                @click="applyColumnModalChanges"
+                            >
+                                Сохранить
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </Teleport>
     </div>
 </template>
 
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 import { AgGridVue } from 'ag-grid-vue3';
 import { AllCommunityModule, ModuleRegistry } from 'ag-grid-community';
+import { Rows3, Settings2, X } from 'lucide-vue-next';
 import CrmPageHeader from '@/Components/Crm/CrmPageHeader.vue';
 import CrmLayout from '@/Layouts/CrmLayout.vue';
 import LoadBoardPostCard from '@/Components/LoadBoard/LoadBoardPostCard.vue';
 import GridContextMenu from '@/Components/Grid/GridContextMenu.vue';
 import GridViewsBar from '@/Components/Grid/GridViewsBar.vue';
+import { defaultGridDensity, gridDensityOptions, resolveGridDensity } from '@/Components/Grid/grid-density';
+import { openLoadBoardCase } from '@/support/crmWorkArea.js';
 import { useAgGridInfiniteScroll } from '@/composables/useAgGridInfiniteScroll.js';
 import { agGridLocaleRu } from '@/Components/Grid/ag-grid-locale-ru';
 import { applyAgSetListColumn } from '@/Components/Grid/agSetListFilter.js';
@@ -396,6 +529,12 @@ import { suppressNativeContextMenuCapture } from '@/Components/Grid/suppressNati
 import { useGridContextMenu } from '@/Components/Grid/useGridContextMenu.js';
 import { applySavedToColDef, buildLayoutIndex, readPersistedAgGridColumnState } from '@/support/agGridColumnLayout.js';
 import { createAgGridFilterModelPersister, loadAgGridFilterModel } from '@/support/agGridFilterModelPersistence.js';
+import {
+    CRM_AG_GRID_DENSITY_CHANGED,
+    readPersistedAgGridDensity,
+    schedulePersistAgGridDensityToProfile,
+    writeLocalAgGridDensity,
+} from '@/support/agGridUserDensity.js';
 import 'ag-grid-community/styles/ag-grid.css';
 import 'ag-grid-community/styles/ag-theme-alpine.css';
 import '@/Components/Grid/grid-theme.css';
@@ -411,10 +550,12 @@ import {
     crmBtnNeutral,
     crmFieldFluid,
     crmFilterField,
+    crmGridDropdown,
     crmGridInnerPanel,
     crmGridSearchField,
     crmGridToolbarBtn,
     crmLabelCompact,
+    crmModalPanel,
     crmPanel,
 } from '@/support/crmUi.js';
 
@@ -502,13 +643,23 @@ const quickSearch = ref('');
 const gridApi = ref(null);
 const gridViewsRevision = ref(0);
 const columnStateSaveTimer = ref(null);
-const { contextMenu, closeContextMenu, openCellContextMenu } = useGridContextMenu();
+const currentDensity = ref(defaultGridDensity);
+const showDensityMenu = ref(false);
+const showColumnModal = ref(false);
+const modalColumns = ref([]);
+const draggedColumnField = ref(null);
+const columnModalFilterSnapshot = ref(null);
+const { contextMenu, closeContextMenu, openCellContextMenu, openEmptyContextMenu } = useGridContextMenu();
 const persistFilterModel = createAgGridFilterModelPersister();
 
 const loadBoardGridKey = 'load_board';
 const gridUserId = computed(() => currentUserId.value ?? 'guest');
-const columnStorageKey = computed(() => `${loadBoardGridKey}_grid_columns_v1_${gridUserId.value}_${gridViewsRevision.value}`);
+// Stable key (Orders pattern): revision only triggers recomputation, must not change localStorage key.
+const columnStorageKey = computed(() => `${loadBoardGridKey}_grid_columns_v2_${gridUserId.value}`);
 const filterModelStorageKey = computed(() => `${loadBoardGridKey}_grid_filter_model_v1_${gridUserId.value}`);
+const quickSearchStorageKey = computed(() => `${loadBoardGridKey}_grid_quick_search_v1_${gridUserId.value}`);
+const densityClass = computed(() => `orders-grid-density--${currentDensity.value}`);
+const currentDensityLabel = computed(() => resolveGridDensity(currentDensity.value).label);
 
 const selectedPost = computed(() => {
     const current = allPosts.value.find((post) => Number(post.id) === Number(selectedPostId.value));
@@ -731,6 +882,7 @@ const baseColumnDefs = computed(() => [
 ]);
 
 const dynamicColumnDefs = computed(() => {
+    void gridViewsRevision.value;
     const fields = baseColumnDefs.value.map((column) => column.field);
     const savedState = readPersistedAgGridColumnState(columnStorageKey.value);
     const { orderedFields, byColId } = buildLayoutIndex(fields, savedState);
@@ -746,9 +898,10 @@ const dynamicColumnDefs = computed(() => {
 });
 
 const gridOptions = computed(() => ({
+    theme: 'legacy',
     localeText: agGridLocaleRu,
-    rowHeight: 44,
-    headerHeight: 42,
+    animateRows: false,
+    preventDefaultOnContextMenu: true,
     suppressCellFocus: true,
     suppressDragLeaveHidesColumns: true,
     maintainColumnOrder: true,
@@ -758,6 +911,15 @@ const gridOptions = computed(() => ({
     },
     onCellContextMenu: (params) => openCellContextMenu(params, buildRowContextMenuItems),
 }));
+
+function getAllColumns() {
+    return baseColumnDefs.value.map((column) => ({
+        field: column.field,
+        headerName: column.headerName ?? column.field,
+        width: column.width ?? 140,
+        minWidth: column.minWidth ?? 80,
+    }));
+}
 
 function buildDefaultColumnState() {
     return baseColumnDefs.value.map((column, index) => ({
@@ -788,6 +950,7 @@ function saveColumnState() {
         }));
 
         localStorage.setItem(columnStorageKey.value, JSON.stringify(state));
+        syncModalColumnsWithGrid();
     }, 250);
 }
 
@@ -800,6 +963,7 @@ function resetGridViewState() {
     if (typeof window !== 'undefined') {
         localStorage.removeItem(columnStorageKey.value);
         localStorage.removeItem(filterModelStorageKey.value);
+        localStorage.removeItem(quickSearchStorageKey.value);
     }
 
     quickSearch.value = '';
@@ -818,6 +982,8 @@ function onGridReady(params) {
     if (quickSearch.value.trim() !== '') {
         gridApi.value.setGridOption('quickFilterText', quickSearch.value);
     }
+
+    syncModalColumnsWithGrid();
 }
 
 function onFilterChanged() {
@@ -830,13 +996,29 @@ function onGridRowClicked(event) {
     }
 }
 
+function onGridRowDoubleClicked(event) {
+    if (event.data?.id) {
+        selectedPostId.value = event.data.id;
+        openLoadBoardCase(event.data, route('load-board.cases.show', event.data.id));
+    }
+}
+
+function refreshGrid() {
+    if (!gridApi.value) {
+        return;
+    }
+
+    nextTick(() => {
+        gridApi.value.resetRowHeights();
+        gridApi.value.refreshCells({ force: true });
+    });
+}
+
 function onGridViewApplied() {
     gridViewsRevision.value++;
 
     nextTick(() => {
-        if (gridApi.value) {
-            gridApi.value.refreshCells({ force: true });
-        }
+        refreshGrid();
     });
 }
 
@@ -846,6 +1028,212 @@ function onGridViewsPinnedChanged() {
 
 function closeRowContextMenu() {
     closeContextMenu();
+}
+
+function onGridPanelEmptyContextMenu(event) {
+    openEmptyContextMenu(event, [
+        {
+            label: 'Выставить груз',
+            run: () => {
+                createOpen.value = true;
+            },
+        },
+    ]);
+}
+
+function loadDensity() {
+    currentDensity.value = readPersistedAgGridDensity(gridUserId.value, page.props.auth?.user);
+}
+
+function loadQuickSearch() {
+    if (typeof window === 'undefined') {
+        return;
+    }
+
+    const savedQuickSearch = localStorage.getItem(quickSearchStorageKey.value);
+    quickSearch.value = typeof savedQuickSearch === 'string' ? savedQuickSearch : '';
+}
+
+function applyDensity(densityKey) {
+    currentDensity.value = resolveGridDensity(densityKey).key;
+    writeLocalAgGridDensity(gridUserId.value, currentDensity.value);
+    schedulePersistAgGridDensityToProfile(currentDensity.value);
+    showDensityMenu.value = false;
+    refreshGrid();
+}
+
+function toggleDensityMenu() {
+    showDensityMenu.value = !showDensityMenu.value;
+}
+
+function onExternalAgGridDensityChange(event) {
+    const detail = event?.detail;
+    if (!detail) {
+        return;
+    }
+
+    const key = resolveGridDensity(detail).key;
+    if (key === currentDensity.value) {
+        return;
+    }
+
+    currentDensity.value = key;
+    refreshGrid();
+}
+
+function cloneAgFilterModel(model) {
+    try {
+        return model ? JSON.parse(JSON.stringify(model)) : null;
+    } catch {
+        return null;
+    }
+}
+
+function restoreColumnModalFilters() {
+    if (!gridApi.value || columnModalFilterSnapshot.value === null) {
+        return;
+    }
+
+    gridApi.value.setFilterModel(columnModalFilterSnapshot.value);
+}
+
+function syncModalColumnsWithGrid() {
+    const allColumns = getAllColumns();
+
+    if (!gridApi.value) {
+        modalColumns.value = allColumns.map((column) => ({
+            ...column,
+            visible: true,
+        }));
+
+        return;
+    }
+
+    const columnsByField = new Map(allColumns.map((column) => [column.field, column]));
+
+    modalColumns.value = gridApi.value
+        .getAllGridColumns()
+        .map((gridColumn) => {
+            const column = columnsByField.get(gridColumn.getColId());
+
+            if (!column) {
+                return null;
+            }
+
+            return {
+                ...column,
+                width: gridColumn.getActualWidth(),
+                visible: gridColumn.isVisible(),
+            };
+        })
+        .filter(Boolean);
+}
+
+function openColumnModal() {
+    showDensityMenu.value = false;
+    columnModalFilterSnapshot.value = gridApi.value
+        ? cloneAgFilterModel(gridApi.value.getFilterModel())
+        : null;
+    syncModalColumnsWithGrid();
+    showColumnModal.value = true;
+    nextTick(() => {
+        restoreColumnModalFilters();
+    });
+}
+
+function closeColumnModal() {
+    showColumnModal.value = false;
+    draggedColumnField.value = null;
+    syncModalColumnsWithGrid();
+    nextTick(() => {
+        restoreColumnModalFilters();
+        columnModalFilterSnapshot.value = null;
+    });
+}
+
+function toggleColumnVisibility(field) {
+    modalColumns.value = modalColumns.value.map((column) => (
+        column.field === field
+            ? { ...column, visible: !column.visible }
+            : column
+    ));
+}
+
+function onColumnDragStart(field) {
+    draggedColumnField.value = field;
+}
+
+function onColumnDrop(targetField) {
+    if (!draggedColumnField.value || draggedColumnField.value === targetField) {
+        draggedColumnField.value = null;
+
+        return;
+    }
+
+    const reorderedColumns = [...modalColumns.value];
+    const draggedIndex = reorderedColumns.findIndex((column) => column.field === draggedColumnField.value);
+    const targetIndex = reorderedColumns.findIndex((column) => column.field === targetField);
+
+    if (draggedIndex === -1 || targetIndex === -1) {
+        draggedColumnField.value = null;
+
+        return;
+    }
+
+    const [draggedColumn] = reorderedColumns.splice(draggedIndex, 1);
+    reorderedColumns.splice(targetIndex, 0, draggedColumn);
+    modalColumns.value = reorderedColumns;
+    draggedColumnField.value = null;
+}
+
+function stageDefaultColumns() {
+    const columnsByField = new Map(getAllColumns().map((column) => [column.field, column]));
+
+    modalColumns.value = buildDefaultColumnState()
+        .map((state) => {
+            const column = columnsByField.get(state.colId);
+
+            if (!column) {
+                return null;
+            }
+
+            return {
+                ...column,
+                width: state.width,
+                visible: !state.hide,
+            };
+        })
+        .filter(Boolean);
+}
+
+function applyColumnModalChanges() {
+    if (!gridApi.value) {
+        showColumnModal.value = false;
+        columnModalFilterSnapshot.value = null;
+
+        return;
+    }
+
+    const snapshot = columnModalFilterSnapshot.value;
+
+    gridApi.value.applyColumnState({
+        state: modalColumns.value.map((column) => ({
+            colId: column.field,
+            hide: !column.visible,
+            width: column.width,
+        })),
+        applyOrder: true,
+    });
+
+    saveColumnState();
+    showColumnModal.value = false;
+    columnModalFilterSnapshot.value = null;
+
+    nextTick(() => {
+        if (snapshot !== null && gridApi.value) {
+            gridApi.value.setFilterModel(snapshot);
+        }
+    });
 }
 
 function buildRowContextMenuItems(post) {
@@ -858,6 +1246,13 @@ function buildRowContextMenuItems(post) {
             label: 'Открыть детали',
             run: () => {
                 selectedPostId.value = post.id;
+            },
+        },
+        {
+            label: 'Открыть во вкладке',
+            run: () => {
+                selectedPostId.value = post.id;
+                openLoadBoardCase(post, route('load-board.cases.show', post.id));
             },
         },
         {
@@ -1136,6 +1531,10 @@ function formatDate(value) {
 }
 
 watch(quickSearch, (value) => {
+    if (typeof window !== 'undefined') {
+        localStorage.setItem(quickSearchStorageKey.value, value ?? '');
+    }
+
     if (gridApi.value) {
         gridApi.value.setGridOption('quickFilterText', value);
     }
@@ -1162,6 +1561,20 @@ watch(
 watch(selectedPostId, () => {
     if (gridApi.value) {
         gridApi.value.redrawRows();
+    }
+});
+
+onMounted(() => {
+    loadQuickSearch();
+    loadDensity();
+    window.addEventListener(CRM_AG_GRID_DENSITY_CHANGED, onExternalAgGridDensityChange);
+});
+
+onUnmounted(() => {
+    window.removeEventListener(CRM_AG_GRID_DENSITY_CHANGED, onExternalAgGridDensityChange);
+
+    if (columnStateSaveTimer.value) {
+        clearTimeout(columnStateSaveTimer.value);
     }
 });
 </script>

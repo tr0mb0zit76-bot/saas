@@ -1,78 +1,87 @@
 <template>
-    <div class="space-y-4">
-        <section :class="`${crmPanel} p-5`">
-            <h2 :class="crmSectionTitle">Динамика за период</h2>
-            <div class="mt-4 overflow-x-auto">
-                <svg
-                    :viewBox="`0 0 ${chartWidth} ${chartHeight}`"
-                    class="mx-auto h-auto w-full min-w-[40rem]"
-                    role="img"
-                    aria-label="График доходов, расходов и прибыли"
-                >
-                    <line
-                        :x1="chartPad.left"
-                        :x2="chartWidth - chartPad.right"
-                        :y1="chartHeight - chartPad.bottom"
-                        :y2="chartHeight - chartPad.bottom"
-                        class="stroke-zinc-300 dark:stroke-zinc-600"
-                        stroke-width="1"
-                    />
-                    <polyline
-                        :points="linePoints('revenue')"
-                        fill="none"
-                        class="stroke-emerald-600 dark:stroke-emerald-400"
-                        stroke-width="2"
-                    />
-                    <polyline
-                        :points="linePoints('expense')"
-                        fill="none"
-                        class="stroke-rose-600 dark:stroke-rose-400"
-                        stroke-width="2"
-                    />
-                    <polyline
-                        :points="linePoints('profit')"
-                        fill="none"
-                        class="stroke-sky-600 dark:stroke-sky-400"
-                        stroke-width="2"
-                        stroke-dasharray="4 3"
-                    />
-                    <g v-for="(point, index) in timeSeries" :key="point.key">
-                        <text
-                            :x="pointX(index)"
-                            :y="chartHeight - chartPad.bottom + 16"
-                            text-anchor="middle"
-                            class="fill-zinc-500 text-[10px]"
-                        >
-                            {{ point.label }}
-                        </text>
-                    </g>
-                </svg>
+    <div :class="section === 'all' ? 'space-y-4' : ''">
+        <section v-if="showDynamics" :class="`${crmPanel} overflow-hidden`">
+            <div class="border-b border-zinc-200 px-4 py-3 dark:border-zinc-700">
+                <h2 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Динамика</h2>
+                <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                    Доходы, расходы и прибыль по периоду.
+                </p>
             </div>
-            <div class="mt-3 flex flex-wrap justify-center gap-4 text-xs text-zinc-500">
-                <span class="inline-flex items-center gap-2"><span class="h-0.5 w-6 bg-emerald-600" /> Доходы</span>
-                <span class="inline-flex items-center gap-2"><span class="h-0.5 w-6 bg-rose-600" /> Расходы</span>
-                <span class="inline-flex items-center gap-2"><span class="h-0.5 w-6 border-t-2 border-dashed border-sky-600" /> Прибыль</span>
+            <div class="p-4">
+                <div class="overflow-x-auto">
+                    <svg
+                        :viewBox="`0 0 ${chartWidth} ${chartHeight}`"
+                        class="mx-auto h-auto w-full min-w-[36rem]"
+                        role="img"
+                        aria-label="График доходов, расходов и прибыли"
+                    >
+                        <line
+                            :x1="chartPad.left"
+                            :x2="chartWidth - chartPad.right"
+                            :y1="chartHeight - chartPad.bottom"
+                            :y2="chartHeight - chartPad.bottom"
+                            class="stroke-zinc-300 dark:stroke-zinc-600"
+                            stroke-width="1"
+                        />
+                        <polyline
+                            :points="linePoints('revenue')"
+                            fill="none"
+                            class="stroke-emerald-600 dark:stroke-emerald-400"
+                            stroke-width="2"
+                        />
+                        <polyline
+                            :points="linePoints('expense')"
+                            fill="none"
+                            class="stroke-rose-600 dark:stroke-rose-400"
+                            stroke-width="2"
+                        />
+                        <polyline
+                            :points="linePoints('profit')"
+                            fill="none"
+                            class="stroke-sky-600 dark:stroke-sky-400"
+                            stroke-width="2"
+                            stroke-dasharray="4 3"
+                        />
+                        <g v-for="(point, index) in timeSeries" :key="point.key">
+                            <text
+                                :x="pointX(index)"
+                                :y="chartHeight - chartPad.bottom + 14"
+                                text-anchor="middle"
+                                class="fill-zinc-500 text-[10px]"
+                            >
+                                {{ point.label }}
+                            </text>
+                        </g>
+                    </svg>
+                </div>
+                <div class="mt-2 flex flex-wrap justify-center gap-3 text-[11px] text-zinc-500">
+                    <span class="inline-flex items-center gap-1.5"><span class="h-0.5 w-5 bg-emerald-600" /> Доходы</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="h-0.5 w-5 bg-rose-600" /> Расходы</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="h-0.5 w-5 border-t-2 border-dashed border-sky-600" /> Прибыль</span>
+                </div>
             </div>
         </section>
 
-        <section :class="`${crmPanel} p-5`">
-            <h2 :class="crmSectionTitle">Отчёт по статьям</h2>
-            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                В ячейке расходов: сумма и доля в доходе периода. Доходы и сводные строки — только сумма.
-            </p>
-            <div class="mt-3 overflow-x-auto">
+        <section v-if="showStructure" :class="`${crmPanel} overflow-hidden`">
+            <div class="border-b border-zinc-200 px-4 py-3 dark:border-zinc-700">
+                <h2 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Структура по статьям</h2>
+                <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                    В ячейке расходов: сумма и доля в доходе периода. Доходы и сводные — только сумма.
+                </p>
+            </div>
+            <div class="overflow-x-auto p-4">
                 <table class="min-w-full text-sm">
                     <thead>
-                        <tr class="border-b border-zinc-200 text-left text-xs uppercase text-zinc-500 dark:border-zinc-700">
-                            <th class="sticky left-0 z-10 min-w-[14rem] bg-white px-2 py-2 dark:bg-zinc-900">Статья</th>
+                        <tr class="border-b border-zinc-200 text-left text-[10px] uppercase tracking-wide text-zinc-500 dark:border-zinc-700">
+                            <th class="sticky left-0 z-10 min-w-[12rem] bg-white px-2 py-1.5 dark:bg-zinc-900">Статья</th>
                             <th
                                 v-for="column in pivot.columns"
                                 :key="column.key"
-                                class="min-w-[5.5rem] px-2 py-2 text-right"
+                                class="min-w-[5rem] px-2 py-1.5 text-right"
                             >
                                 {{ column.label }}
                             </th>
-                            <th class="min-w-[6rem] px-2 py-2 text-right">Итого</th>
+                            <th class="min-w-[5.5rem] px-2 py-1.5 text-right">Итого</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -81,7 +90,7 @@
                                 class="border-b border-zinc-100 dark:border-zinc-800"
                                 :class="row.is_summary ? 'bg-zinc-50 font-semibold dark:bg-zinc-950/50' : ''"
                             >
-                                <td class="sticky left-0 z-10 bg-white px-2 py-2 dark:bg-zinc-900">
+                                <td class="sticky left-0 z-10 bg-white px-2 py-1.5 dark:bg-zinc-900">
                                     <div class="flex items-center gap-1" :style="{ paddingLeft: `${row.depth * 0.75}rem` }">
                                         <button
                                             v-if="row.has_children"
@@ -98,14 +107,14 @@
                                 <td
                                     v-for="cell in row.cells"
                                     :key="`${rowKey(row)}-${cell.key}`"
-                                    class="px-2 py-2 text-right tabular-nums"
+                                    class="px-2 py-1.5 text-right tabular-nums"
                                 >
                                     <div>{{ formatMoney(cell.amount) }}</div>
                                     <div v-if="showPercent(row, cell)" class="text-[10px] text-zinc-500">
                                         {{ cell.percent }}%
                                     </div>
                                 </td>
-                                <td class="px-2 py-2 text-right tabular-nums font-medium">
+                                <td class="px-2 py-1.5 text-right font-medium tabular-nums">
                                     {{ formatMoney(rowTotal(row)) }}
                                 </td>
                             </tr>
@@ -139,18 +148,27 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { crmPanel, crmSectionTitle } from '@/support/crmUi.js';
+import { crmPanel } from '@/support/crmUi.js';
 
 const props = defineProps({
     pivot: {
         type: Object,
         default: () => ({ columns: [], rows: [], time_series: [] }),
     },
+    /** all | dynamics | structure — widget board can place chart and pivot separately */
+    section: {
+        type: String,
+        default: 'all',
+        validator: (value) => ['all', 'dynamics', 'structure'].includes(value),
+    },
 });
 
-const chartWidth = 900;
+const showDynamics = computed(() => props.section === 'all' || props.section === 'dynamics');
+const showStructure = computed(() => props.section === 'all' || props.section === 'structure');
+
+const chartWidth = 1100;
 const chartHeight = 260;
-const chartPad = { top: 20, right: 20, bottom: 36, left: 48 };
+const chartPad = { top: 16, right: 16, bottom: 32, left: 44 };
 
 const expandedIds = ref([]);
 

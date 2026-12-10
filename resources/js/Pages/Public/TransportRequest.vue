@@ -43,7 +43,7 @@ function submit() {
                 <div class="text-xs font-semibold uppercase tracking-[0.35em] text-sky-300">Traklo</div>
                 <h1 class="mt-3 text-3xl font-semibold">Заявка на перевозку</h1>
                 <p class="mt-3 text-sm leading-6 text-slate-300">
-                    Оставьте маршрут и параметры груза. Менеджер «Автоальянс-Смоленск» свяжется с вами и уточнит детали расчёта.
+                    Оставьте маршрут и параметры груза. Менеджер свяжется с вами и уточнит детали расчёта.
                 </p>
             </div>
 

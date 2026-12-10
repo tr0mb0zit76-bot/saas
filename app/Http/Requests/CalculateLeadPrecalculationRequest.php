@@ -47,6 +47,12 @@ class CalculateLeadPrecalculationRequest extends FormRequest
             'service_lines.*.stage' => ['nullable', 'string', 'max:50'],
             'service_lines.*.amount' => ['nullable', 'numeric', 'min:0'],
             'service_lines.*.currency' => ['nullable', 'string', 'max:8'],
+            'service_lines.*.exchange_rate' => ['nullable', 'numeric', 'min:0'],
+            'offer' => ['nullable', 'array'],
+            'offer.mode' => ['nullable', Rule::in(['breakdown', 'single'])],
+            'offer.currency' => ['nullable', 'string', 'max:8'],
+            'offer.exchange_rates' => ['nullable', 'array'],
+            'offer.exchange_rates.*' => ['nullable', 'numeric', 'min:0'],
         ];
     }
 }

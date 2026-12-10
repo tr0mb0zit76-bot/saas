@@ -31,7 +31,7 @@ class MailInboxSyncServiceTest extends TestCase
         ]);
 
         $manager = User::factory()->create([
-            'email' => 'manager@avtoaliyans.ru',
+            'email' => 'manager@example.com',
         ]);
 
         $service = $this->syncService();
@@ -40,7 +40,7 @@ class MailInboxSyncServiceTest extends TestCase
             internetMessageId: 'abc-123@mail',
             direction: MailMessage::DIRECTION_INBOUND,
             fromEmail: 'client@example.com',
-            toEmails: ['manager@avtoaliyans.ru'],
+            toEmails: ['manager@example.com'],
             ccEmails: [],
             subject: 'Re: Запрос ставки',
             bodyText: 'Нужна перевозка Москва — Казань',

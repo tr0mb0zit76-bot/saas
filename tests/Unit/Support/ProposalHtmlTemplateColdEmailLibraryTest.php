@@ -23,7 +23,7 @@ class ProposalHtmlTemplateColdEmailLibraryTest extends TestCase
         foreach (ProposalHtmlTemplateColdEmailLibrary::templates() as $template) {
             $html = $template['html_body'];
 
-            $this->assertStringContainsString('Автоальянс-Смоленск', $html, $template['slug']);
+            $this->assertStringContainsString('Traklo', $html, $template['slug']);
             $this->assertStringContainsString('{counterparty.contact_person}', $html, $template['slug']);
             $this->assertStringContainsString('{responsible.name}', $html, $template['slug']);
             $this->assertStringContainsString('{responsible.phone}', $html, $template['slug']);

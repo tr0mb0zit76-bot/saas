@@ -58,7 +58,7 @@ class RememberOrderIntakePhraseTool extends Tool
                 ->max(255)
                 ->required(),
             'canonical_value' => $schema->string()
-                ->description('Как понимать в CRM (например «30 календарных дней» или «Автоальянс»).')
+                ->description('Как понимать в CRM (например «30 календарных дней» или «Ориентум»).')
                 ->min(1)
                 ->max(255)
                 ->required(),
