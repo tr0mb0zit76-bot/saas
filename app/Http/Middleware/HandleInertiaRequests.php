@@ -11,6 +11,7 @@ use App\Support\CommandBarHistoryLimits;
 use App\Support\ContractorTableColumns;
 use App\Support\CrmAppearance;
 use App\Support\CrmFeatureCatalog;
+use App\Support\CrmTour;
 use App\Support\DocumentUploadLimits;
 use App\Support\InertiaAppSurface;
 use App\Support\LeadTableColumns;
@@ -156,6 +157,7 @@ class HandleInertiaRequests extends Middleware
                 'ui_preferences' => CrmAppearance::resolve(
                     is_array($user->ui_preferences) ? $user->ui_preferences : null,
                 ),
+                'crm_tour' => CrmTour::forInertiaUser($user),
                 'mobile_nav' => MobileNavResolver::forInertiaUser($user),
                 'sidebar_favorites' => SidebarMenuFavoritesResolver::forInertiaUser($user),
                 'pinned_grid_views' => app(GridViewService::class)->pinnedForSidebar($user),
