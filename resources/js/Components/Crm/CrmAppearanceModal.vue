@@ -20,7 +20,7 @@ const props = defineProps({
     show: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['close']);
+const emit = defineEmits(['close', 'show-tour']);
 
 const page = usePage();
 const authUser = computed(() => page.props.auth?.user ?? null);
@@ -331,10 +331,19 @@ const selectedSkin = computed(() => (
                 </div>
             </div>
 
-            <div class="flex flex-col items-end gap-2 border-t border-zinc-200 px-5 py-4 dark:border-zinc-800 sm:flex-row sm:items-center sm:justify-between">
-                <p v-if="saveError" class="text-sm text-rose-600 dark:text-rose-400">
-                    {{ saveError }}
-                </p>
+            <div class="flex flex-col gap-3 border-t border-zinc-200 px-5 py-4 dark:border-zinc-800 sm:flex-row sm:items-center sm:justify-between">
+                <div class="min-w-0 space-y-1">
+                    <button
+                        type="button"
+                        class="text-sm text-zinc-600 underline-offset-2 hover:text-zinc-900 hover:underline dark:text-zinc-300 dark:hover:text-zinc-100"
+                        @click="emit('show-tour')"
+                    >
+                        Показать ознакомительный тур
+                    </button>
+                    <p v-if="saveError" class="text-sm text-rose-600 dark:text-rose-400">
+                        {{ saveError }}
+                    </p>
+                </div>
                 <div class="flex justify-end gap-2">
                     <button
                         type="button"

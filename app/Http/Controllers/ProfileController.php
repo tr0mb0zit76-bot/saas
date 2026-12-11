@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Http\Requests\UpdateCrmTourRequest;
 use App\Http\Requests\UpdateMobileBottomNavRequest;
 use App\Http\Requests\UpdateSidebarFavoritesRequest;
 use App\Http\Requests\UpdateUiPreferencesRequest;
 use App\Support\CrmAppearance;
+use App\Support\CrmTour;
 use App\Support\MobileNavResolver;
 use App\Support\SidebarMenuFavoritesResolver;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -109,6 +111,34 @@ class ProfileController extends Controller
             $request->validated(),
             is_array($user->ui_preferences) ? $user->ui_preferences : null,
         );
+        $user->save();
+
+        return Redirect::back(303);
+    }
+
+    /**
+     * Ознакомительный тур кабинета: отметить просмотренным или сбросить для повторного показа.
+     */
+    public function updateCrmTour(UpdateCrmTourRequest $request): RedirectResponse
+    {
+        if (! Schema::hasColumn('users', 'ui_preferences')) {
+            abort(404);
+        }
+
+        if (! $request->wantsDismiss() && ! $request->wantsReset()) {
+            return Redirect::back(303);
+        }
+
+        $user = $request->user();
+        $preferences = is_array($user->ui_preferences) ? $user->ui_preferences : [];
+
+        if ($request->wantsReset()) {
+            $preferences = CrmTour::reset($preferences);
+        } else {
+            $preferences = CrmTour::markSeen($preferences);
+        }
+
+        $user->ui_preferences = $preferences;
         $user->save();
 
         return Redirect::back(303);

@@ -891,6 +891,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::patch('/profile/ui-preferences', [ProfileController::class, 'updateUiPreferences'])->name('profile.ui-preferences');
+    Route::patch('/profile/crm-tour', [ProfileController::class, 'updateCrmTour'])->name('profile.crm-tour');
     Route::patch('/profile/mobile-bottom-nav', [ProfileController::class, 'updateMobileBottomNav'])->name('profile.mobile-bottom-nav');
     Route::patch('/profile/sidebar-favorites', [ProfileController::class, 'updateSidebarFavorites'])->name('profile.sidebar-favorites');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');

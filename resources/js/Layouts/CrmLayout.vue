@@ -803,7 +803,15 @@
             </footer>
         </div>
 
-        <CrmAppearanceModal :show="appearanceModalOpen" @close="appearanceModalOpen = false" />
+        <CrmAppearanceModal
+            :show="appearanceModalOpen"
+            @close="appearanceModalOpen = false"
+            @show-tour="openCrmTourFromHelp"
+        />
+        <CrmFirstLoginTour
+            :show="crmTourOpen"
+            @close="crmTourOpen = false"
+        />
 
         <DocumentUploadOptimizeModal
             :show="documentUploadModalOpen"
@@ -862,6 +870,7 @@ import CrmWorkAreaPageHost from '@/Components/Layout/CrmWorkAreaPageHost.vue';
 import CrmWorkAreaTabs from '@/Components/Layout/CrmWorkAreaTabs.vue';
 import ThemeToggle from '@/Components/Layout/ThemeToggle.vue';
 import CrmAppearanceModal from '@/Components/Crm/CrmAppearanceModal.vue';
+import CrmFirstLoginTour from '@/Components/Crm/CrmFirstLoginTour.vue';
 import DocumentUploadOptimizeModal from '@/Components/Documents/DocumentUploadOptimizeModal.vue';
 import { provideDocumentUploadGate } from '@/support/documentUploadGate.js';
 import { crmBtnCreate } from '@/support/crmUi.js';
@@ -1069,10 +1078,65 @@ const draggingFavoriteKey = ref(null);
 const draggingGroupChild = ref(null);
 const draggingSettingsKey = ref(null);
 const appearanceModalOpen = ref(false);
+const crmTourOpen = ref(false);
+const crmTourForceOpen = ref(false);
+const CRM_TOUR_VERSION = 1;
 const dynamicCabinetBadges = ref(null);
 const cabinetBadges = computed(
     () => dynamicCabinetBadges.value ?? page.props.cabinet_notification_badges ?? { total: 0, orders: 0, tasks: 0 },
 );
+
+function isOnboardingRoute() {
+    try {
+        return typeof route === 'function' && Boolean(route().current?.('onboarding.*'));
+    } catch {
+        return String(page.url ?? '').includes('/onboarding');
+    }
+}
+
+function shouldAutoOpenCrmTour() {
+    if (!authUser.value || isOnboardingRoute()) {
+        return false;
+    }
+    if (page.props.tenant?.onboarding_required) {
+        return false;
+    }
+    const tour = authUser.value.crm_tour ?? {};
+    const seenAt = tour.seen_at;
+    const version = Number(tour.version ?? 0);
+    return !seenAt || version < CRM_TOUR_VERSION;
+}
+
+function syncCrmTourOpen() {
+    crmTourOpen.value = crmTourForceOpen.value || shouldAutoOpenCrmTour();
+}
+
+function openCrmTourFromHelp() {
+    appearanceModalOpen.value = false;
+    router.patch(route('profile.crm-tour'), { reset: true }, {
+        preserveScroll: true,
+        preserveState: true,
+        onSuccess: () => {
+            crmTourForceOpen.value = true;
+            crmTourOpen.value = true;
+        },
+    });
+}
+
+watch(
+    () => [authUser.value?.crm_tour?.seen_at, authUser.value?.crm_tour?.version, page.props.tenant?.onboarding_required],
+    () => {
+        if (!crmTourForceOpen.value) {
+            syncCrmTourOpen();
+        }
+    },
+);
+
+watch(crmTourOpen, (open) => {
+    if (!open) {
+        crmTourForceOpen.value = false;
+    }
+});
 
 function menuBadgeFor(key) {
     if (key === 'orders') {
@@ -2318,6 +2382,7 @@ onMounted(() => {
         visitInertiaPath(href);
     });
     ensureCrmWorkAreaInertiaBridge(router);
+    syncCrmTourOpen();
 
     window.addEventListener('resize', updateMobileEnvironment);
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
