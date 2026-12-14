@@ -37,11 +37,11 @@
             >
                 <div
                     v-if="!canEmbedPdfPreview"
-                    class="flex min-h-[480px] flex-col items-center justify-center gap-4 p-8 text-center"
+                    class="flex flex-col items-center justify-center gap-3 border-b border-amber-200 bg-amber-50 px-4 py-3 text-center dark:border-amber-900/60 dark:bg-amber-950/40"
                 >
-                    <p class="max-w-lg text-sm text-zinc-600 dark:text-zinc-300">
-                        Встроенный PDF-предпросмотр недоступен (нужен Gotenberg). Откройте черновик отдельно —
-                        подпись и печать видны в DOCX, если плейсхолдеры совпадают.
+                    <p class="max-w-lg text-sm text-amber-950 dark:text-amber-100">
+                        PDF через Gotenberg недоступен — подпись/печать показаны HTML-слоем по якорям.
+                        DOCX можно открыть отдельно.
                     </p>
                     <a
                         :href="embedUrl"
@@ -53,8 +53,9 @@
                     </a>
                 </div>
 
-                <div v-else ref="overlayCanvas" class="relative mx-auto w-full min-w-0 max-w-none" :style="canvasStyle">
+                <div ref="overlayCanvas" class="relative mx-auto w-full min-w-0 max-w-none bg-white dark:bg-zinc-950" :style="canvasStyle">
                     <iframe
+                        v-if="canEmbedPdfPreview"
                         :src="embedUrl"
                         class="pointer-events-auto absolute inset-0 h-full w-full border-0"
                         title="Предпросмотр черновика шаблона"

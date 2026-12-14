@@ -21,12 +21,10 @@ class SettingsTemplateOverlayPersistTest extends TestCase
         $this->assertStringContainsString('makeDirectory($directory)', $contents);
         $this->assertStringContainsString('overlayAssetExists', $contents);
         $this->assertStringContainsString('previewOrderBrowser', $contents);
-        $this->assertStringContainsString("Не удалось сохранить файл подписи/печати на диск", $contents);
-        $this->assertMatchesRegularExpression(
-            '/\$path\s*=\s*\$uploadedFile->storeAs\([\s\S]*?Storage::disk\(\$currentDisk\)->delete\(\$currentPath\)/s',
-            $contents
-        );
+        $this->assertStringContainsString('file_put_contents($absoluteFile', $contents);
+        $this->assertStringContainsString('storage/app/private', $contents);
         $this->assertStringContainsString('$printFormTemplate->refresh();', $contents);
+        $this->assertStringContainsString('Storage::disk($currentDisk)->delete($currentPath)', $contents);
     }
 
     public function test_preview_order_route_is_registered(): void

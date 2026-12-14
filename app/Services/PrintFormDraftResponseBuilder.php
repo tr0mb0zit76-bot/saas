@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\PrintFormTemplate;
+use App\Services\Pdf\PrintFormOverlayPdfStampService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -14,18 +16,26 @@ class PrintFormDraftResponseBuilder
 {
     public function __construct(
         private readonly DocxPdfPreviewService $docxPdfPreviewService,
+        private readonly PrintFormOverlayPdfStampService $overlayPdfStampService,
     ) {}
 
     /**
      * @param  array{disk: string, path: string, download_name: string}  $generatedFile
      */
-    public function fromGeneratedFile(Request $request, array $generatedFile): Response|BinaryFileResponse
-    {
+    public function fromGeneratedFile(
+        Request $request,
+        array $generatedFile,
+        ?PrintFormTemplate $overlayTemplate = null,
+    ): Response|BinaryFileResponse {
         $absolutePath = Storage::disk($generatedFile['disk'])->path($generatedFile['path']);
         $docxContents = Storage::disk($generatedFile['disk'])->get($generatedFile['path']);
 
         if ($this->isBrowserPreviewRequested($request)) {
-            $pdfResponse = $this->buildPdfPreviewResponseFromDocx($docxContents, $generatedFile['download_name']);
+            $pdfResponse = $this->buildPdfPreviewResponseFromDocx(
+                $docxContents,
+                $generatedFile['download_name'],
+                $overlayTemplate,
+            );
             if ($pdfResponse !== null) {
                 return $pdfResponse;
             }
@@ -116,14 +126,32 @@ class PrintFormDraftResponseBuilder
             && strtolower($request->query('preview_mode', '')) === 'browser';
     }
 
-    public function previewPdfFromDocxContent(string $docxContents, string $downloadName): ?string
-    {
-        return $this->docxPdfPreviewService->convertToPdf($docxContents, $downloadName);
+    public function previewPdfFromDocxContent(
+        string $docxContents,
+        string $downloadName,
+        ?PrintFormTemplate $overlayTemplate = null,
+    ): ?string {
+        $pdf = $this->docxPdfPreviewService->convertToPdf($docxContents, $downloadName);
+        if ($pdf === null) {
+            return null;
+        }
+
+        if ($overlayTemplate instanceof PrintFormTemplate) {
+            $stamped = $this->overlayPdfStampService->stamp($pdf, $overlayTemplate);
+            if (is_string($stamped) && str_starts_with($stamped, '%PDF')) {
+                return $stamped;
+            }
+        }
+
+        return $pdf;
     }
 
-    private function buildPdfPreviewResponseFromDocx(string $docxContents, string $downloadName): ?Response
-    {
-        $pdf = $this->previewPdfFromDocxContent($docxContents, $downloadName);
+    private function buildPdfPreviewResponseFromDocx(
+        string $docxContents,
+        string $downloadName,
+        ?PrintFormTemplate $overlayTemplate = null,
+    ): ?Response {
+        $pdf = $this->previewPdfFromDocxContent($docxContents, $downloadName, $overlayTemplate);
         if ($pdf === null) {
             return null;
         }

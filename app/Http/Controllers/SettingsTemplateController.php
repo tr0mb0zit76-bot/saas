@@ -401,19 +401,20 @@ class SettingsTemplateController extends Controller
         $order = Order::query()->findOrFail($validated['order_id']);
         $settings = is_array($printFormTemplate->settings) ? $printFormTemplate->settings : [];
 
+        $previewMeta = DocumentPreview::inertiaMeta();
+        // Когда Gotenberg доступен, PNG уже вшиваются в PDF (PrintFormOverlayPdfStampService).
+        // HTML-слой нужен только как fallback без PDF — иначе двойные печати.
+        $useHtmlOverlayFallback = ! (bool) ($previewMeta['pdf_preview_available'] ?? false);
+
         $signatureOverlayImageUrl = null;
         $stampOverlayImageUrl = null;
-        if (filled(data_get($settings, 'image_overlays.internal_signature.path'))
-            && Storage::disk((string) data_get($settings, 'image_overlays.internal_signature.disk', 'local'))
-                ->exists((string) data_get($settings, 'image_overlays.internal_signature.path'))) {
+        if ($useHtmlOverlayFallback && $this->overlayAssetExists($printFormTemplate, 'internal_signature')) {
             $signatureOverlayImageUrl = route('settings.templates.overlay-asset', [
                 'printFormTemplate' => $printFormTemplate->id,
                 'overlayKey' => 'internal_signature',
             ]);
         }
-        if (filled(data_get($settings, 'image_overlays.internal_stamp.path'))
-            && Storage::disk((string) data_get($settings, 'image_overlays.internal_stamp.disk', 'local'))
-                ->exists((string) data_get($settings, 'image_overlays.internal_stamp.path'))) {
+        if ($useHtmlOverlayFallback && $this->overlayAssetExists($printFormTemplate, 'internal_stamp')) {
             $stampOverlayImageUrl = route('settings.templates.overlay-asset', [
                 'printFormTemplate' => $printFormTemplate->id,
                 'overlayKey' => 'internal_stamp',
@@ -435,7 +436,7 @@ class SettingsTemplateController extends Controller
             'orderNumber' => (string) ($order->order_number ?? $order->id),
             'embedUrl' => $embedUrl,
             'backUrl' => route('settings.templates.index', ['edit' => $printFormTemplate->id]),
-            'documentPreview' => DocumentPreview::inertiaMeta(),
+            'documentPreview' => $previewMeta,
             'readonlyOverlayDecorations' => $signatureOverlayImageUrl !== null || $stampOverlayImageUrl !== null,
             'signatureOverlayImageUrl' => $signatureOverlayImageUrl,
             'stampOverlayImageUrl' => $stampOverlayImageUrl,
@@ -463,14 +464,18 @@ class SettingsTemplateController extends Controller
         $printFormTemplate->refresh();
 
         $order = Order::query()->findOrFail($validated['order_id']);
+        $includeOverlays = ! $request->boolean('exclude_overlays');
         $generatedFile = $this->orderDraftService->generate(
             $printFormTemplate,
             $order,
-            ! $request->boolean('exclude_overlays'),
+            $includeOverlays,
             OrderPrintFormContext::forTemplatePreview((int) $order->id),
         );
 
-        return $this->draftResponseBuilder->fromGeneratedFile($request, $generatedFile);
+        // Browser PDF: Gotenberg часто роняет VML из DOCX — дорисовываем PNG поверх PDF.
+        $overlayTemplate = $includeOverlays ? $printFormTemplate : null;
+
+        return $this->draftResponseBuilder->fromGeneratedFile($request, $generatedFile, $overlayTemplate);
     }
 
     public function generateLeadDraft(Request $request, PrintFormTemplate $printFormTemplate): \Symfony\Component\HttpFoundation\Response
@@ -795,25 +800,34 @@ class SettingsTemplateController extends Controller
         $directory = 'print-form-template-assets/'.$template->id;
         Storage::disk('local')->makeDirectory($directory);
 
-        // Store first — never delete the previous asset until the new file is on disk.
-        // Prefer unique name so storeAs never silently no-ops on same-name overwrite races.
+        // Native write — Flysystem local disk has throw=false and can silently no-op on prod perms.
         $uniqueName = pathinfo($fileName, PATHINFO_FILENAME).'-'.Str::lower(Str::random(6)).'.'.$extension;
-        $path = $uploadedFile->storeAs($directory, $uniqueName, 'local');
-        if (! is_string($path) || $path === '' || ! Storage::disk('local')->exists($path)) {
-            $path = $directory.'/'.$uniqueName;
-            $absolute = $uploadedFile->getRealPath();
-            $contents = is_string($absolute) && $absolute !== '' ? @file_get_contents($absolute) : false;
-            if ($contents === false) {
-                $contents = $uploadedFile->get();
-            }
-            $stored = is_string($contents) && $contents !== ''
-                && Storage::disk('local')->put($path, $contents);
-            if (! $stored || ! Storage::disk('local')->exists($path)) {
-                $field = $overlayKey === 'internal_signature' ? 'signature_image_file' : 'stamp_image_file';
-                throw ValidationException::withMessages([
-                    $field => 'Не удалось сохранить файл подписи/печати на диск. Проверьте права на storage.',
-                ]);
-            }
+        $path = $directory.'/'.$uniqueName;
+        $absoluteDir = Storage::disk('local')->path($directory);
+        if (! is_dir($absoluteDir) && ! @mkdir($absoluteDir, 0775, true) && ! is_dir($absoluteDir)) {
+            $field = $overlayKey === 'internal_signature' ? 'signature_image_file' : 'stamp_image_file';
+            throw ValidationException::withMessages([
+                $field => 'Не удалось создать каталог для подписи/печати (storage/app/private). Проверьте права.',
+            ]);
+        }
+
+        $absoluteFile = $absoluteDir.DIRECTORY_SEPARATOR.$uniqueName;
+        $uploadPath = $uploadedFile->getRealPath();
+        $contents = is_string($uploadPath) && $uploadPath !== '' ? @file_get_contents($uploadPath) : false;
+        if ($contents === false) {
+            $contents = $uploadedFile->get();
+        }
+        if (! is_string($contents) || $contents === '' || @file_put_contents($absoluteFile, $contents) === false) {
+            $field = $overlayKey === 'internal_signature' ? 'signature_image_file' : 'stamp_image_file';
+            throw ValidationException::withMessages([
+                $field => 'Не удалось сохранить файл подписи/печати на диск. Проверьте права на storage/app/private.',
+            ]);
+        }
+        if (! is_file($absoluteFile) || ! Storage::disk('local')->exists($path)) {
+            $field = $overlayKey === 'internal_signature' ? 'signature_image_file' : 'stamp_image_file';
+            throw ValidationException::withMessages([
+                $field => 'Файл подписи/печати не найден после записи. Проверьте права на storage/app/private.',
+            ]);
         }
 
         if (is_string($currentPath) && $currentPath !== '' && $currentPath !== $path) {

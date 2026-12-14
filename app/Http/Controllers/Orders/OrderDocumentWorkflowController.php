@@ -281,10 +281,15 @@ class OrderDocumentWorkflowController extends Controller
         $applyCrmOverlayOffsets = $template instanceof PrintFormTemplate
             && $template->shouldApplyCrmOverlayOffsets();
 
+        // PDF browser-preview дорисовывает PNG (PrintFormOverlayPdfStampService). HTML — только
+        // если PDF/Gotenberg недоступен и ещё нет финального PDF (иначе двойные печати).
+        $useHtmlOverlayFallback = ! $hasAuthoritativeWorkflowPdf
+            && ! (bool) ($previewMeta['pdf_preview_available'] ?? false);
+
         $overlayCacheBuster = (int) ($template?->updated_at?->getTimestamp() ?? time());
         $signatureOverlayImageUrl = null;
         $stampOverlayImageUrl = null;
-        if (! $hasAuthoritativeWorkflowPdf && $template instanceof PrintFormTemplate) {
+        if ($useHtmlOverlayFallback && $template instanceof PrintFormTemplate) {
             if ($this->templateOverlayAssetExists($template, 'internal_signature')) {
                 $signatureOverlayImageUrl = route('orders.documents.overlay-asset', [
                     $order,
@@ -615,11 +620,19 @@ class OrderDocumentWorkflowController extends Controller
             return $this->inlinePdfResponse($pdfContents, $order, $orderDocument);
         }
 
+        $overlayTemplate = $orderDocument->template_id
+            ? PrintFormTemplate::query()->find($orderDocument->template_id)
+            : null;
+        if ($overlayFingerprint === '') {
+            $overlayTemplate = null;
+        }
+
         $previewDocx = $this->workflowService->docxContentsForBrowserPreview($order, $orderDocument);
         $docxContents = (string) $previewDocx['contents'];
         $pdfContents = $this->draftResponseBuilder->previewPdfFromDocxContent(
             $docxContents,
-            $orderDocument->original_name ?: 'draft.docx'
+            $orderDocument->original_name ?: 'draft.docx',
+            $overlayTemplate,
         );
 
         if ($pdfContents === null && ($previewDocx['used_overlay_injection'] ?? false)) {
@@ -627,7 +640,8 @@ class OrderDocumentWorkflowController extends Controller
             $docxContents = (string) $fallbackDocx['contents'];
             $pdfContents = $this->draftResponseBuilder->previewPdfFromDocxContent(
                 $docxContents,
-                $orderDocument->original_name ?: 'draft.docx'
+                $orderDocument->original_name ?: 'draft.docx',
+                $overlayTemplate,
             );
         }
 
@@ -636,7 +650,8 @@ class OrderDocumentWorkflowController extends Controller
             $docxContents = $this->documentStorage->get($orderDocument->file_path, $docxDriver);
             $pdfContents = $this->draftResponseBuilder->previewPdfFromDocxContent(
                 $docxContents,
-                $orderDocument->original_name ?: 'draft.docx'
+                $orderDocument->original_name ?: 'draft.docx',
+                $overlayTemplate,
             );
         }
 

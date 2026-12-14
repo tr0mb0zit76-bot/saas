@@ -1712,6 +1712,7 @@ function submit() {
                     form.transform((data) => data);
                     clearOverlayFileInputs();
                     revokePendingOverlayPreview('both');
+                    resyncEditingTemplateFromTemplatesList(props.templates);
                 },
                 onError: () => {
                     form.transform((data) => data);
@@ -1733,17 +1734,21 @@ function submit() {
                 form.transform((data) => data);
                 await nextTick();
                 const id = editingTemplate.value?.id;
+                const hadSignatureUpload = Boolean(pendingSignaturePreviewUrl.value);
+                const hadStampUpload = Boolean(pendingStampPreviewUrl.value);
+                // Always drop blob thumbs after save — otherwise «saved» looks real while disk is empty.
+                clearOverlayFileInputs();
+                revokePendingOverlayPreview('both');
                 const fresh = Array.isArray(props.templates)
                     ? props.templates.find((t) => t.id === id)
                     : null;
                 if (fresh) {
                     editingTemplate.value = fresh;
-                    clearOverlayFileInputs();
-                    if (fresh.has_signature_image && fresh.signature_image_preview_url) {
-                        revokePendingOverlayPreview('signature');
+                    if (hadSignatureUpload && !fresh.has_signature_image) {
+                        window.alert('Подпись не сохранилась на сервере. Проверьте формат PNG/JPG и права storage/app/private.');
                     }
-                    if (fresh.has_stamp_image && fresh.stamp_image_preview_url) {
-                        revokePendingOverlayPreview('stamp');
+                    if (hadStampUpload && !fresh.has_stamp_image) {
+                        window.alert('Печать не сохранилась на сервере. Проверьте формат PNG/JPG и права storage/app/private.');
                     }
                 }
                 resyncEditingTemplateFromTemplatesList(props.templates);
