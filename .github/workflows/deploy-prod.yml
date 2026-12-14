@@ -11,6 +11,11 @@ on:
         description: Git ref to deploy on the server
         required: false
         default: ''
+      gotenberg_only:
+        description: Skip app deploy; only ensure Docker + Gotenberg sidecar
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: deploy-prod
@@ -22,6 +27,7 @@ jobs:
     environment: production
     steps:
       - name: Deploy on host
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.gotenberg_only != true }}
         env:
           # Orientum tenant 1C OData (production environment secrets). Never echo values.
           ORIENTUM_ONE_C_BASE_URL: ${{ secrets.ORIENTUM_ONE_C_BASE_URL }}
@@ -43,3 +49,20 @@ jobs:
           git show "origin/${REF}:scripts/deploy-prod.sh" > /tmp/traklo-deploy-prod.sh
           chmod +x /tmp/traklo-deploy-prod.sh
           DEPLOY_ROOT="$APP_DIR" bash /tmp/traklo-deploy-prod.sh "$REF"
+
+      - name: Ensure Gotenberg sidecar
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.gotenberg_only == true }}
+        run: |
+          set -euo pipefail
+          APP_DIR="${PROD_APP_DIR:-/var/www/www-root/data/www/traklo.pro}"
+          if [ -n "${{ github.event.inputs.ref }}" ]; then
+            REF='${{ github.event.inputs.ref }}'
+          else
+            REF='${{ github.ref_name }}'
+          fi
+          cd "$APP_DIR"
+          echo "==> fetch ${REF} and ensure Gotenberg via /tmp bootstrap"
+          git fetch --prune origin "${REF}"
+          git show "origin/${REF}:scripts/ensure-gotenberg-prod.sh" > /tmp/traklo-ensure-gotenberg-prod.sh
+          chmod +x /tmp/traklo-ensure-gotenberg-prod.sh
+          APP_DIR="$APP_DIR" bash /tmp/traklo-ensure-gotenberg-prod.sh
