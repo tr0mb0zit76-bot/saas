@@ -144,13 +144,19 @@ class SettingsTemplateController extends Controller
                         'stamp_image_offset_x_mm' => (float) data_get($template->settings, 'image_overlays.internal_stamp.offset_x_mm', 0),
                         'stamp_image_offset_y_mm' => (float) data_get($template->settings, 'image_overlays.internal_stamp.offset_y_mm', 0),
                         'apply_crm_overlay_offsets' => (bool) data_get($template->settings, 'image_overlays.apply_crm_overlay_offsets', true),
-                        'has_signature_image' => $this->overlayAssetExists($template, 'internal_signature'),
-                        'has_stamp_image' => $this->overlayAssetExists($template, 'internal_stamp'),
-                        'signature_image_preview_url' => $this->overlayAssetExists($template, 'internal_signature')
+                        // v5: has_* / preview URL follow settings.path (not live disk exists). Disk-missing
+                        // used to hide «Текущий файл» and thumbs after tip deploys wiped storage.
+                        'has_signature_image' => filled(data_get($template->settings, 'image_overlays.internal_signature.path')),
+                        'has_stamp_image' => filled(data_get($template->settings, 'image_overlays.internal_stamp.path')),
+                        'signature_image_original_filename' => $this->overlayOriginalFilename($template, 'internal_signature'),
+                        'stamp_image_original_filename' => $this->overlayOriginalFilename($template, 'internal_stamp'),
+                        'signature_image_preview_url' => filled(data_get($template->settings, 'image_overlays.internal_signature.path'))
                             ? route('settings.templates.overlay-asset', ['printFormTemplate' => $template->id, 'overlayKey' => 'internal_signature'])
+                                .'?v='.(int) ($template->updated_at?->getTimestamp() ?? time())
                             : null,
-                        'stamp_image_preview_url' => $this->overlayAssetExists($template, 'internal_stamp')
+                        'stamp_image_preview_url' => filled(data_get($template->settings, 'image_overlays.internal_stamp.path'))
                             ? route('settings.templates.overlay-asset', ['printFormTemplate' => $template->id, 'overlayKey' => 'internal_stamp'])
+                                .'?v='.(int) ($template->updated_at?->getTimestamp() ?? time())
                             : null,
                         'updated_at' => $template->updated_at?->toIso8601String(),
                     ];
@@ -688,6 +694,7 @@ class SettingsTemplateController extends Controller
                 'offset_y_mm' => (float) ($validated['signature_image_offset_y_mm'] ?? 0),
                 'path' => null,
                 'disk' => null,
+                'original_filename' => null,
             ],
             'internal_stamp' => [
                 'placeholder' => $stampPlaceholder !== '' ? $stampPlaceholder : PrintFormImageOverlayPlaceholders::DEFAULT_STAMP,
@@ -697,6 +704,7 @@ class SettingsTemplateController extends Controller
                 'offset_y_mm' => (float) ($validated['stamp_image_offset_y_mm'] ?? 0),
                 'path' => null,
                 'disk' => null,
+                'original_filename' => null,
             ],
         ];
     }
@@ -727,6 +735,7 @@ class SettingsTemplateController extends Controller
             'offset_y_mm' => (float) ($validated['signature_image_offset_y_mm'] ?? ($signature['offset_y_mm'] ?? 0)),
             'path' => $signature['path'] ?? null,
             'disk' => $signature['disk'] ?? null,
+            'original_filename' => $signature['original_filename'] ?? null,
         ];
 
         $overlays['internal_stamp'] = [
@@ -737,6 +746,7 @@ class SettingsTemplateController extends Controller
             'offset_y_mm' => (float) ($validated['stamp_image_offset_y_mm'] ?? ($stamp['offset_y_mm'] ?? 0)),
             'path' => $stamp['path'] ?? null,
             'disk' => $stamp['disk'] ?? null,
+            'original_filename' => $stamp['original_filename'] ?? null,
         ];
         $overlays['apply_crm_overlay_offsets'] = $applyCrmOverlayOffsets;
 
@@ -839,12 +849,30 @@ class SettingsTemplateController extends Controller
 
         $overlay['path'] = $path;
         $overlay['disk'] = 'local';
+        $overlay['original_filename'] = $uploadedFile->getClientOriginalName() ?: basename($path);
         $overlays[$overlayKey] = $overlay;
         $settings['image_overlays'] = $overlays;
 
         $template->forceFill([
             'settings' => $settings,
         ])->save();
+    }
+
+    private function overlayOriginalFilename(PrintFormTemplate $template, string $overlayKey): ?string
+    {
+        $stored = data_get($template->settings, 'image_overlays.'.$overlayKey.'.original_filename');
+        if (is_string($stored) && trim($stored) !== '') {
+            return trim($stored);
+        }
+
+        $path = data_get($template->settings, 'image_overlays.'.$overlayKey.'.path');
+        if (! is_string($path) || trim($path) === '') {
+            return null;
+        }
+
+        $base = basename($path);
+
+        return $base !== '' ? $base : null;
     }
 
     private function overlayAssetExists(PrintFormTemplate $template, string $overlayKey): bool

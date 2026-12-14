@@ -616,6 +616,15 @@
                                                 class="field file:mr-3 file:border-0 file:bg-zinc-100 file:px-3 file:py-2 file:text-sm dark:file:bg-zinc-800"
                                                 @change="onSignatureImageFileChange"
                                             />
+                                            <div
+                                                v-if="editingTemplate?.has_signature_image && editingTemplate?.signature_image_original_filename"
+                                                class="text-xs text-zinc-500 dark:text-zinc-400"
+                                            >
+                                                Текущий файл: {{ editingTemplate.signature_image_original_filename }}
+                                            </div>
+                                            <div v-else-if="editingTemplate?.has_signature_image" class="text-xs text-zinc-500 dark:text-zinc-400">
+                                                Текущий файл сохранён на сервере
+                                            </div>
                                             <div v-if="form.errors.signature_image_file" class="text-sm text-rose-600">{{ form.errors.signature_image_file }}</div>
                                             <img
                                                 v-if="signatureImagePreviewSrc"
@@ -634,6 +643,15 @@
                                                 class="field file:mr-3 file:border-0 file:bg-zinc-100 file:px-3 file:py-2 file:text-sm dark:file:bg-zinc-800"
                                                 @change="onStampImageFileChange"
                                             />
+                                            <div
+                                                v-if="editingTemplate?.has_stamp_image && editingTemplate?.stamp_image_original_filename"
+                                                class="text-xs text-zinc-500 dark:text-zinc-400"
+                                            >
+                                                Текущий файл: {{ editingTemplate.stamp_image_original_filename }}
+                                            </div>
+                                            <div v-else-if="editingTemplate?.has_stamp_image" class="text-xs text-zinc-500 dark:text-zinc-400">
+                                                Текущий файл сохранён на сервере
+                                            </div>
                                             <div v-if="form.errors.stamp_image_file" class="text-sm text-rose-600">{{ form.errors.stamp_image_file }}</div>
                                             <img
                                                 v-if="stampImagePreviewSrc"
@@ -1316,14 +1334,14 @@ function clearOverlayFileInputs() {
 }
 
 /**
- * Drop empty file slots so Inertia does not append "" (which can confuse multipart uploads).
+ * Drop empty / non-File slots so Inertia does not append "" (wipes / confuses multipart).
  * Use toRaw — never test proxied values with instanceof File alone.
  */
 function withTemplateFiles(data) {
     const payload = { ...toRaw(data) };
     for (const key of ['signature_image_file', 'stamp_image_file', 'source_file']) {
         const value = toRaw(payload[key]);
-        if (value == null || value === '') {
+        if (!(value instanceof File) || value.size <= 0) {
             delete payload[key];
             continue;
         }

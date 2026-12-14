@@ -47,4 +47,41 @@ class SettingsTemplateOverlayPersistTest extends TestCase
         $this->assertStringContainsString('resolveOverlayAssetContents', $contents);
         $this->assertStringContainsString('storage_path(\'app/\'.$path)', $contents);
     }
+
+    public function test_index_payload_has_overlay_flags_follow_settings_path_not_disk(): void
+    {
+        $path = dirname(__DIR__, 2).'/app/Http/Controllers/SettingsTemplateController.php';
+        $contents = (string) file_get_contents($path);
+
+        // v5 contract: reopen modal must see has_* when path is in settings JSON.
+        $this->assertStringContainsString(
+            "'has_signature_image' => filled(data_get(\$template->settings, 'image_overlays.internal_signature.path'))",
+            $contents,
+        );
+        $this->assertStringContainsString(
+            "'has_stamp_image' => filled(data_get(\$template->settings, 'image_overlays.internal_stamp.path'))",
+            $contents,
+        );
+        $this->assertStringContainsString('signature_image_original_filename', $contents);
+        $this->assertStringContainsString('overlayOriginalFilename', $contents);
+        $this->assertStringContainsString("\$overlay['original_filename']", $contents);
+    }
+
+    public function test_templates_modal_shows_current_file_for_overlays(): void
+    {
+        $path = dirname(__DIR__, 2).'/resources/js/Pages/Settings/Templates.vue';
+        $contents = (string) file_get_contents($path);
+
+        $this->assertStringContainsString('editingTemplate?.signature_image_original_filename', $contents);
+        $this->assertStringContainsString('editingTemplate?.stamp_image_original_filename', $contents);
+        $this->assertMatchesRegularExpression(
+            '/Текущий файл:\s*\{\{\s*editingTemplate\.signature_image_original_filename\s*\}\}/',
+            $contents,
+        );
+        $this->assertMatchesRegularExpression(
+            '/Текущий файл:\s*\{\{\s*editingTemplate\.stamp_image_original_filename\s*\}\}/',
+            $contents,
+        );
+        $this->assertStringContainsString('value instanceof File', $contents);
+    }
 }
