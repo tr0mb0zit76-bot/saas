@@ -948,7 +948,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, toRaw, watch } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
 import { FileText, ChevronDown, ChevronUp, Pencil, Plus, Trash2, X } from 'lucide-vue-next';
 import CrmLayout from '@/Layouts/CrmLayout.vue';
@@ -980,6 +980,10 @@ const props = defineProps({
     templates: {
         type: Array,
         default: () => [],
+    },
+    editTemplateId: {
+        type: Number,
+        default: null,
     },
     contractorOptions: {
         type: Array,
@@ -1311,13 +1315,19 @@ function clearOverlayFileInputs() {
     }
 }
 
-/** Drop null file fields so multipart does not send empty upload slots that wipe assets. */
+/**
+ * Drop empty file slots so Inertia does not append "" (which can confuse multipart uploads).
+ * Use toRaw — never test proxied values with instanceof File alone.
+ */
 function withTemplateFiles(data) {
-    const payload = { ...data };
+    const payload = { ...toRaw(data) };
     for (const key of ['signature_image_file', 'stamp_image_file', 'source_file']) {
-        if (!(payload[key] instanceof File)) {
+        const value = toRaw(payload[key]);
+        if (value == null || value === '') {
             delete payload[key];
+            continue;
         }
+        payload[key] = value;
     }
     return payload;
 }
@@ -1471,12 +1481,9 @@ function previewTemplateFromRow(template) {
         }
         previewOrderId.value = orderId;
         window.open(
-            route('settings.templates.generate-order-draft', {
+            route('settings.templates.preview-order', {
                 printFormTemplate: template.id,
                 order_id: orderId,
-                preview: 1,
-                preview_mode: 'browser',
-                cb: draftPreviewCacheBust(template),
             }),
             '_blank'
         );
@@ -1519,7 +1526,7 @@ function onSignatureImageFileChange(event) {
     const file = event.target.files?.[0] ?? null;
     form.signature_image_file = file;
     revokePendingOverlayPreview('signature');
-    if (file instanceof File) {
+    if (file && typeof file === 'object' && typeof file.size === 'number') {
         pendingSignaturePreviewUrl.value = URL.createObjectURL(file);
     }
 }
@@ -1528,7 +1535,7 @@ function onStampImageFileChange(event) {
     const file = event.target.files?.[0] ?? null;
     form.stamp_image_file = file;
     revokePendingOverlayPreview('stamp');
-    if (file instanceof File) {
+    if (file && typeof file === 'object' && typeof file.size === 'number') {
         pendingStampPreviewUrl.value = URL.createObjectURL(file);
     }
 }
@@ -1632,10 +1639,26 @@ function resyncEditingTemplateFromTemplatesList(templatesList) {
     if (sourceDocxFileInputRef.value) {
         sourceDocxFileInputRef.value.value = '';
     }
-    // Server now owns the thumbnails — drop local blob previews / stale File handles.
+    // Drop stale File handles; keep blob thumbs until server URLs arrive.
     clearOverlayFileInputs();
-    revokePendingOverlayPreview('both');
+    if (fresh.has_signature_image && fresh.signature_image_preview_url) {
+        revokePendingOverlayPreview('signature');
+    }
+    if (fresh.has_stamp_image && fresh.stamp_image_preview_url) {
+        revokePendingOverlayPreview('stamp');
+    }
 }
+
+onMounted(() => {
+    const editId = Number(props.editTemplateId || 0);
+    if (!editId) {
+        return;
+    }
+    const row = (props.templates ?? []).find((t) => Number(t.id) === editId);
+    if (row) {
+        openEditModal(row);
+    }
+});
 
 watch(
     () => props.templates,
@@ -1709,17 +1732,21 @@ function submit() {
             onSuccess: async () => {
                 form.transform((data) => data);
                 await nextTick();
-                // Force pick the fresh row even if updated_at string-compare races.
                 const id = editingTemplate.value?.id;
                 const fresh = Array.isArray(props.templates)
                     ? props.templates.find((t) => t.id === id)
                     : null;
                 if (fresh) {
                     editingTemplate.value = fresh;
+                    clearOverlayFileInputs();
+                    if (fresh.has_signature_image && fresh.signature_image_preview_url) {
+                        revokePendingOverlayPreview('signature');
+                    }
+                    if (fresh.has_stamp_image && fresh.stamp_image_preview_url) {
+                        revokePendingOverlayPreview('stamp');
+                    }
                 }
                 resyncEditingTemplateFromTemplatesList(props.templates);
-                clearOverlayFileInputs();
-                revokePendingOverlayPreview('both');
             },
             onError: () => {
                 form.transform((data) => data);
@@ -1750,12 +1777,9 @@ function previewOrderDraft() {
     }
 
     window.open(
-        route('settings.templates.generate-order-draft', {
+        route('settings.templates.preview-order', {
             printFormTemplate: editingTemplate.value.id,
             order_id: orderId,
-            preview: 1,
-            preview_mode: 'browser',
-            cb: draftPreviewCacheBust(editingTemplate.value),
         }),
         '_blank'
     );

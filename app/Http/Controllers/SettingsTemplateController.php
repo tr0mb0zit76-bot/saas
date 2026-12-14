@@ -33,6 +33,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -143,12 +144,12 @@ class SettingsTemplateController extends Controller
                         'stamp_image_offset_x_mm' => (float) data_get($template->settings, 'image_overlays.internal_stamp.offset_x_mm', 0),
                         'stamp_image_offset_y_mm' => (float) data_get($template->settings, 'image_overlays.internal_stamp.offset_y_mm', 0),
                         'apply_crm_overlay_offsets' => (bool) data_get($template->settings, 'image_overlays.apply_crm_overlay_offsets', true),
-                        'has_signature_image' => filled(data_get($template->settings, 'image_overlays.internal_signature.path')),
-                        'has_stamp_image' => filled(data_get($template->settings, 'image_overlays.internal_stamp.path')),
-                        'signature_image_preview_url' => filled(data_get($template->settings, 'image_overlays.internal_signature.path'))
+                        'has_signature_image' => $this->overlayAssetExists($template, 'internal_signature'),
+                        'has_stamp_image' => $this->overlayAssetExists($template, 'internal_stamp'),
+                        'signature_image_preview_url' => $this->overlayAssetExists($template, 'internal_signature')
                             ? route('settings.templates.overlay-asset', ['printFormTemplate' => $template->id, 'overlayKey' => 'internal_signature'])
                             : null,
-                        'stamp_image_preview_url' => filled(data_get($template->settings, 'image_overlays.internal_stamp.path'))
+                        'stamp_image_preview_url' => $this->overlayAssetExists($template, 'internal_stamp')
                             ? route('settings.templates.overlay-asset', ['printFormTemplate' => $template->id, 'overlayKey' => 'internal_stamp'])
                             : null,
                         'updated_at' => $template->updated_at?->toIso8601String(),
@@ -225,6 +226,7 @@ class SettingsTemplateController extends Controller
                 ->values()
                 ->all(),
             'documentPreview' => DocumentPreview::inertiaMeta(),
+            'editTemplateId' => $request->integer('edit') ?: null,
             'basicTermsEditor' => [
                 'enabled' => $this->basicTermsService->tablesReady(),
                 'activeParty' => $basicTermsParty,
@@ -335,7 +337,9 @@ class SettingsTemplateController extends Controller
             $this->syncScopedDefault($template);
         }
 
-        return to_route('settings.templates.index');
+        return to_route('settings.templates.index', array_filter([
+            'edit' => $template->id,
+        ]));
     }
 
     public function update(UpdatePrintFormTemplateRequest $request, PrintFormTemplate $printFormTemplate): RedirectResponse
@@ -378,7 +382,72 @@ class SettingsTemplateController extends Controller
             $this->syncScopedDefault($printFormTemplate);
         }
 
-        return to_route('settings.templates.index');
+        return to_route('settings.templates.index', array_filter([
+            'edit' => $printFormTemplate->id,
+        ]));
+    }
+
+    public function previewOrderBrowser(Request $request, PrintFormTemplate $printFormTemplate): Response
+    {
+        abort_unless(RoleAccess::canAccessSettingsSystem($request->user()), 403);
+        abort_if($printFormTemplate->entity_type !== 'order', 422, 'Предпросмотр доступен только для шаблона заказа.');
+        abort_if(blank($printFormTemplate->file_path), 422, 'У шаблона не загружен исходный DOCX-файл.');
+
+        $validated = $request->validate([
+            'order_id' => ['required', 'integer', 'exists:orders,id'],
+        ]);
+
+        $printFormTemplate->refresh();
+        $order = Order::query()->findOrFail($validated['order_id']);
+        $settings = is_array($printFormTemplate->settings) ? $printFormTemplate->settings : [];
+
+        $signatureOverlayImageUrl = null;
+        $stampOverlayImageUrl = null;
+        if (filled(data_get($settings, 'image_overlays.internal_signature.path'))
+            && Storage::disk((string) data_get($settings, 'image_overlays.internal_signature.disk', 'local'))
+                ->exists((string) data_get($settings, 'image_overlays.internal_signature.path'))) {
+            $signatureOverlayImageUrl = route('settings.templates.overlay-asset', [
+                'printFormTemplate' => $printFormTemplate->id,
+                'overlayKey' => 'internal_signature',
+            ]);
+        }
+        if (filled(data_get($settings, 'image_overlays.internal_stamp.path'))
+            && Storage::disk((string) data_get($settings, 'image_overlays.internal_stamp.disk', 'local'))
+                ->exists((string) data_get($settings, 'image_overlays.internal_stamp.path'))) {
+            $stampOverlayImageUrl = route('settings.templates.overlay-asset', [
+                'printFormTemplate' => $printFormTemplate->id,
+                'overlayKey' => 'internal_stamp',
+            ]);
+        }
+
+        $embedUrl = route('settings.templates.generate-order-draft', [
+            'printFormTemplate' => $printFormTemplate->id,
+            'order_id' => $order->id,
+            'preview' => 1,
+            'preview_mode' => 'browser',
+            'cb' => $this->draftPreviewCacheBuster($printFormTemplate),
+        ]);
+
+        return Inertia::render('Settings/PrintFormTemplateBrowserPreview', [
+            'templateId' => $printFormTemplate->id,
+            'templateName' => $printFormTemplate->name,
+            'orderId' => $order->id,
+            'orderNumber' => (string) ($order->order_number ?? $order->id),
+            'embedUrl' => $embedUrl,
+            'backUrl' => route('settings.templates.index', ['edit' => $printFormTemplate->id]),
+            'documentPreview' => DocumentPreview::inertiaMeta(),
+            'readonlyOverlayDecorations' => $signatureOverlayImageUrl !== null || $stampOverlayImageUrl !== null,
+            'signatureOverlayImageUrl' => $signatureOverlayImageUrl,
+            'stampOverlayImageUrl' => $stampOverlayImageUrl,
+            'signatureOffsetXmm' => (float) data_get($settings, 'image_overlays.internal_signature.offset_x_mm', 0),
+            'signatureOffsetYmm' => (float) data_get($settings, 'image_overlays.internal_signature.offset_y_mm', 0),
+            'stampOffsetXmm' => (float) data_get($settings, 'image_overlays.internal_stamp.offset_x_mm', 0),
+            'stampOffsetYmm' => (float) data_get($settings, 'image_overlays.internal_stamp.offset_y_mm', 0),
+            'signatureWidthMm' => (float) data_get($settings, 'image_overlays.internal_signature.width_mm', 42),
+            'signatureHeightMm' => (float) data_get($settings, 'image_overlays.internal_signature.height_mm', 18),
+            'stampWidthMm' => (float) data_get($settings, 'image_overlays.internal_stamp.width_mm', 30),
+            'stampHeightMm' => (float) data_get($settings, 'image_overlays.internal_stamp.height_mm', 30),
+        ]);
     }
 
     public function generateOrderDraft(Request $request, PrintFormTemplate $printFormTemplate): \Symfony\Component\HttpFoundation\Response
@@ -711,6 +780,9 @@ class SettingsTemplateController extends Controller
             return;
         }
 
+        // Fresh settings — avoid clobbering a path written by a sibling overlay in the same request.
+        $template->refresh();
+
         $settings = is_array($template->settings) ? $template->settings : [];
         $overlays = is_array($settings['image_overlays'] ?? null) ? $settings['image_overlays'] : [];
         $overlay = is_array($overlays[$overlayKey] ?? null) ? $overlays[$overlayKey] : [];
@@ -720,10 +792,28 @@ class SettingsTemplateController extends Controller
 
         $extension = strtolower($uploadedFile->getClientOriginalExtension() ?: 'png');
         $fileName = Str::slug($template->code).'-'.$overlayKey.'-v'.$template->version.'.'.$extension;
+        $directory = 'print-form-template-assets/'.$template->id;
+        Storage::disk('local')->makeDirectory($directory);
+
         // Store first — never delete the previous asset until the new file is on disk.
-        $path = $uploadedFile->storeAs('print-form-template-assets/'.$template->id, $fileName, 'local');
-        if (! is_string($path) || $path === '') {
-            return;
+        // Prefer unique name so storeAs never silently no-ops on same-name overwrite races.
+        $uniqueName = pathinfo($fileName, PATHINFO_FILENAME).'-'.Str::lower(Str::random(6)).'.'.$extension;
+        $path = $uploadedFile->storeAs($directory, $uniqueName, 'local');
+        if (! is_string($path) || $path === '' || ! Storage::disk('local')->exists($path)) {
+            $path = $directory.'/'.$uniqueName;
+            $absolute = $uploadedFile->getRealPath();
+            $contents = is_string($absolute) && $absolute !== '' ? @file_get_contents($absolute) : false;
+            if ($contents === false) {
+                $contents = $uploadedFile->get();
+            }
+            $stored = is_string($contents) && $contents !== ''
+                && Storage::disk('local')->put($path, $contents);
+            if (! $stored || ! Storage::disk('local')->exists($path)) {
+                $field = $overlayKey === 'internal_signature' ? 'signature_image_file' : 'stamp_image_file';
+                throw ValidationException::withMessages([
+                    $field => 'Не удалось сохранить файл подписи/печати на диск. Проверьте права на storage.',
+                ]);
+            }
         }
 
         if (is_string($currentPath) && $currentPath !== '' && $currentPath !== $path) {
@@ -738,6 +828,18 @@ class SettingsTemplateController extends Controller
         $template->forceFill([
             'settings' => $settings,
         ])->save();
+    }
+
+    private function overlayAssetExists(PrintFormTemplate $template, string $overlayKey): bool
+    {
+        $path = data_get($template->settings, 'image_overlays.'.$overlayKey.'.path');
+        if (! is_string($path) || trim($path) === '') {
+            return false;
+        }
+
+        $disk = (string) data_get($template->settings, 'image_overlays.'.$overlayKey.'.disk', 'local');
+
+        return Storage::disk($disk)->exists($path);
     }
 
     private function deleteImageOverlayAsset(PrintFormTemplate $template, string $overlayKey): void
