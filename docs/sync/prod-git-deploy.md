@@ -49,3 +49,15 @@ bash scripts/deploy-prod.sh cursor/traklo-session-integrate-9d42
 ```
 
 `.env` и `storage/` в git не входят — не затираются.
+
+## Gotenberg (print preview PDF)
+
+Loopback sidecar: `deploy/gotenberg/` (compose local/prod). App keys (no secrets):
+
+```env
+DOC_PREVIEW_DRIVER=gotenberg
+GOTENBERG_URL=http://127.0.0.1:3000
+GOTENBERG_TIMEOUT=60
+```
+
+`scripts/deploy-prod.sh` upserts these if missing and, when Docker+compose are available, `pull`/`up -d` the prod compose file. Skip with `SKIP_GOTENBERG=1`. Manual start: see `deploy/gotenberg/README.md`. Without a running container, browser «предпросмотр» falls back to inline DOCX download.

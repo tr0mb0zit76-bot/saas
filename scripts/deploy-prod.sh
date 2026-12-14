@@ -117,6 +117,49 @@ else
   printf '\nSHOWCASE_COMING_SOON=false\n' >> .env
 fi
 
+# Print preview: ensure Gotenberg env keys exist (no secrets; loopback default).
+# Do not overwrite an existing GOTENBERG_URL (operator may point elsewhere).
+upsert_env_if_missing() {
+  local key="$1"
+  local val="$2"
+  if grep -q "^${key}=" .env; then
+    return 0
+  fi
+  printf '\n%s=%s\n' "$key" "$val" >> .env
+}
+
+echo "==> ensure DOC_PREVIEW / GOTENBERG env (if missing)"
+upsert_env_if_missing DOC_PREVIEW_DRIVER gotenberg
+upsert_env_if_missing GOTENBERG_URL 'http://127.0.0.1:3000'
+upsert_env_if_missing GOTENBERG_TIMEOUT 60
+
+# Best-effort sidecar: pull/start loopback Gotenberg when Docker is available.
+# Skip quietly when Docker is absent (shared host without compose) — ops can start later.
+if [[ "${SKIP_GOTENBERG:-0}" != "1" ]] && command -v docker >/dev/null 2>&1; then
+  echo "==> ensure Gotenberg sidecar (deploy/gotenberg)"
+  set +e
+  (
+    cd "$ROOT/deploy/gotenberg" || exit 0
+    if [[ ! -f .env ]]; then
+      cp .env.example .env 2>/dev/null || true
+    fi
+    if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
+      docker compose -f docker-compose.prod.yml pull
+      docker compose -f docker-compose.prod.yml up -d
+    elif command -v docker-compose >/dev/null 2>&1; then
+      docker-compose -f docker-compose.prod.yml pull
+      docker-compose -f docker-compose.prod.yml up -d
+    else
+      echo "WARNING: docker found but compose unavailable — start Gotenberg manually (deploy/gotenberg/README.md)." >&2
+    fi
+    curl -fsS -o /dev/null -w "gotenberg_health HTTP %{http_code}\n" "http://127.0.0.1:3000/health" || \
+      echo "WARNING: Gotenberg health check failed (container may still be starting)." >&2
+  )
+  set -e
+else
+  echo "==> skip Gotenberg sidecar (SKIP_GOTENBERG=1 or no docker; see deploy/gotenberg/README.md)"
+fi
+
 echo "==> caches"
 if [[ -f "$CONFIG_CACHE" ]]; then
   cp -a "$CONFIG_CACHE" "$CONFIG_BACKUP"

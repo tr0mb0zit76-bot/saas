@@ -19,8 +19,16 @@
 ```bash
 # PHP 8.3 + расширения (fpm, mysql, redis, xml, mbstring, zip, gd, intl, bcmath)
 # nginx, MySQL 8, Redis, Composer, Node 20+, Supervisor
-# Docker (опционально) для Gotenberg:
-docker run -d --name gotenberg -p 127.0.0.1:3000:3000 gotenberg/gotenberg:8
+# Docker для Gotenberg (loopback; см. deploy/gotenberg/README.md):
+cd deploy/gotenberg
+cp -n .env.example .env
+docker compose -f docker-compose.prod.yml up -d
+curl -fsS http://127.0.0.1:3000/health
+# В .env приложения (если ещё нет):
+#   DOC_PREVIEW_DRIVER=gotenberg
+#   GOTENBERG_URL=http://127.0.0.1:3000
+#   GOTENBERG_TIMEOUT=60
+# deploy-prod.sh upsert-ит эти ключи при отсутствии и best-effort поднимает sidecar.
 ```
 
 ## 2. Код и окружение

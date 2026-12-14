@@ -25,6 +25,8 @@ SAAS_DEMO_SIGNUP_ENABLED=true
 SESSION_SECURE_COOKIE=false
 DOC_PREVIEW_DRIVER=gotenberg
 GOTENBERG_URL=http://127.0.0.1:3000
+GOTENBERG_TIMEOUT=60
+# Sidecar: cd deploy/gotenberg && docker compose -f docker-compose.local.yml up -d
 ```
 
 ## 1. Витрина и demo signup
