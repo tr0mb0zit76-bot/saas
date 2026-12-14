@@ -80,11 +80,11 @@
             >
                 <div
                     v-if="!canEmbedPdfPreview"
-                    class="flex min-h-[480px] flex-col items-center justify-center gap-4 p-8 text-center"
+                    class="flex flex-col items-center justify-center gap-3 border-b border-amber-200 bg-amber-50 px-4 py-3 text-center dark:border-amber-900/60 dark:bg-amber-950/40"
                 >
-                    <p class="max-w-lg text-sm text-zinc-600 dark:text-zinc-300">
-                        Встроенный предпросмотр в браузере доступен только для PDF (нужен Gotenberg).
-                        DOCX во фрейме Chrome не открывает — откройте файл отдельно или скачайте.
+                    <p class="max-w-lg text-sm text-amber-950 dark:text-amber-100">
+                        Встроенный PDF недоступен (нужен Gotenberg). Подпись/печать показаны по якорям шаблона;
+                        DOCX откройте отдельно.
                     </p>
                     <a
                         :href="embedUrl"
@@ -95,9 +95,9 @@
                         Открыть черновик в новой вкладке
                     </a>
                 </div>
-
-                <div v-else ref="overlayCanvas" class="relative mx-auto w-full min-w-0 max-w-none" :style="canvasStyle">
+                <div ref="overlayCanvas" class="relative mx-auto w-full min-w-0 max-w-none bg-white dark:bg-zinc-950" :style="canvasStyle">
                     <iframe
+                        v-if="canEmbedPdfPreview"
                         :src="embedUrl"
                         :class="iframePointerEventsClass"
                         class="absolute inset-0 h-full w-full border-0"

@@ -7,7 +7,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * Полный HTTP-тест с БД в этом проекте упирается в несовместимость части миграций с sqlite :memory: из phpunit.xml.
  * Здесь зафиксировано намерение: предпросмотр в заказе без позиционирования печати/подписи; POST из заказа запрещён.
- * HTML-слой PNG допускается пока нет финального PDF (в т.ч. черновик для admin/supervisor).
+ * HTML-слой PNG — для любого зрителя документа, пока нет финального PDF и файлы overlays есть на диске.
  */
 class OrderDocumentWorkflowControllerOverlayTest extends TestCase
 {
@@ -19,8 +19,22 @@ class OrderDocumentWorkflowControllerOverlayTest extends TestCase
         $this->assertStringContainsString("'canAdjustOverlay' => false", $contents);
         $this->assertStringContainsString("'signatureOverlayImageUrl' => \$signatureOverlayImageUrl", $contents);
         $this->assertStringContainsString("'stampOverlayImageUrl' => \$stampOverlayImageUrl", $contents);
-        $this->assertStringContainsString('$canLoadOverlayAssets', $contents);
+        $this->assertStringContainsString('templateOverlayAssetExists', $contents);
         $this->assertStringContainsString('! $hasAuthoritativeWorkflowPdf', $contents);
+        $this->assertStringContainsString('docxContentsForBrowserPreview', $contents);
+        $this->assertStringContainsString('preview_pdf_overlay_fingerprint', $contents);
+        $this->assertStringNotContainsString('$canLoadOverlayAssets', $contents);
+        $this->assertStringNotContainsString('abort_unless($revealed || $privileged, 404)', $contents);
+    }
+
+    public function test_workflow_service_rebuilds_browser_preview_docx_with_overlays(): void
+    {
+        $path = dirname(__DIR__, 2).'/app/Services/OrderPrintDocumentWorkflowService.php';
+        $this->assertFileExists($path);
+        $contents = (string) file_get_contents($path);
+        $this->assertStringContainsString('function docxContentsForBrowserPreview', $contents);
+        $this->assertStringContainsString('function browserPreviewOverlayFingerprint', $contents);
+        $this->assertStringContainsString('preview_pdf_overlay_fingerprint', $contents);
     }
 
     public function test_update_overlay_positions_aborts_forbidden(): void
