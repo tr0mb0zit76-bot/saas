@@ -22,7 +22,7 @@ if (-not (Test-Path $envFile)) {
 }
 
 $appUrl = "http://$HostName"
-$lines = Get-Content $envFile
+$lines = @(Get-Content $envFile)
 $replacements = [ordered]@{
     'APP_NAME'                   = 'Traklo Pro'
     'CRM_BROWSER_TITLE'          = 'Traklo Pro'
@@ -55,6 +55,19 @@ foreach ($key in $replacements.Keys) {
     }
 }
 
+# Print preview PDF (loopback Gotenberg) — only when missing; keep operator overrides.
+$gotenbergDefaults = [ordered]@{
+    'DOC_PREVIEW_DRIVER' = 'gotenberg'
+    'GOTENBERG_URL'      = 'http://127.0.0.1:3000'
+    'GOTENBERG_TIMEOUT'  = '60'
+}
+foreach ($key in $gotenbergDefaults.Keys) {
+    $idx = [array]::FindIndex($lines, [Predicate[string]] { param($l) $l -match "^$key=" })
+    if ($idx -lt 0) {
+        $lines += "$key=$($gotenbergDefaults[$key])"
+    }
+}
+
 Set-Content -Path $envFile -Value ($lines -join "`n")
 Write-Host "Updated .env for SaaS lab host: $HostName" -ForegroundColor Green
 Write-Host "  APP_URL=$appUrl"
@@ -65,6 +78,7 @@ Write-Host "  PLATFORM_DOMAIN=platform.$HostName"
 Write-Host "  SAAS_DEMO_SIGNUP_ENABLED=true"
 Write-Host "  SESSION_SECURE_COOKIE=false (lab HTTP — avoids Secure cookies → 419)"
 Write-Host "  DOCUMENT_STORAGE=local + TENANT_STORAGE_DISK=tenant_local (no Nextcloud for SaaS)"
+Write-Host "  DOC_PREVIEW_DRIVER / GOTENBERG_* (set if missing; start sidecar: deploy/gotenberg)"
 
 if ($SkipArtisanClear) { return }
 
