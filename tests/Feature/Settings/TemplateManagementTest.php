@@ -725,6 +725,212 @@ class TemplateManagementTest extends TestCase
         Storage::disk('local')->assertExists((string) data_get($settings, 'image_overlays.internal_stamp.path'));
     }
 
+    public function test_admin_patch_without_overlay_files_preserves_existing_stamp_and_signature_paths(): void
+    {
+        Storage::fake('local');
+
+        $adminRoleId = $this->createRole('admin', 'Администратор');
+        $admin = User::factory()->create(['role_id' => $adminRoleId]);
+
+        $contractorId = DB::table('contractors')->insertGetId([
+            'name' => 'ООО Preserve overlay',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $templateId = DB::table('print_form_templates')->insertGetId([
+            'code' => 'preserve_overlay_paths',
+            'name' => 'Preserve overlay paths',
+            'entity_type' => 'order',
+            'document_type' => 'contract_request',
+            'document_group' => 'contractual',
+            'party' => 'internal',
+            'source_type' => 'external_docx',
+            'contractor_id' => $contractorId,
+            'is_default' => false,
+            'vue_component' => 'ExternalDocxTemplate',
+            'requires_internal_signature' => true,
+            'requires_counterparty_signature' => false,
+            'is_active' => true,
+            'version' => 1,
+            'file_disk' => 'local',
+            'file_path' => 'print-form-templates/preserve/source.docx',
+            'original_filename' => 'orig.docx',
+            'settings' => json_encode([
+                'variables' => ['order.number'],
+                'variable_mapping' => [],
+                'image_overlays' => [
+                    'internal_signature' => [
+                        'placeholder' => 'signature',
+                        'width_mm' => 42,
+                        'height_mm' => 18,
+                        'offset_x_mm' => 1,
+                        'offset_y_mm' => 2,
+                        'path' => 'print-form-template-assets/preserve/sig.png',
+                        'disk' => 'local',
+                    ],
+                    'internal_stamp' => [
+                        'placeholder' => 'stamp',
+                        'width_mm' => 30,
+                        'height_mm' => 30,
+                        'offset_x_mm' => 3,
+                        'offset_y_mm' => 4,
+                        'path' => 'print-form-template-assets/preserve/stamp.png',
+                        'disk' => 'local',
+                    ],
+                ],
+                'pipeline_status' => 'placeholders_ready',
+            ], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        Storage::disk('local')->put('print-form-templates/preserve/source.docx', 'docx');
+        Storage::disk('local')->put('print-form-template-assets/preserve/sig.png', 'sig');
+        Storage::disk('local')->put('print-form-template-assets/preserve/stamp.png', 'stamp');
+
+        $this->actingAs($admin)->post(route('settings.templates.update', $templateId), [
+            '_method' => 'patch',
+            'code' => 'preserve_overlay_paths',
+            'name' => 'Preserve overlay paths',
+            'entity_type' => 'order',
+            'document_type' => 'contract_request',
+            'document_group' => 'contractual',
+            'party' => 'internal',
+            'source_type' => 'external_docx',
+            'contractor_id' => $contractorId,
+            'is_default' => false,
+            'requires_internal_signature' => true,
+            'requires_counterparty_signature' => false,
+            'is_active' => true,
+            'variable_mappings' => [],
+            'internal_signature_placeholder' => 'signature',
+            'internal_stamp_placeholder' => 'stamp',
+            'signature_image_width_mm' => 42,
+            'signature_image_height_mm' => 18,
+            'signature_image_offset_x_mm' => 1,
+            'signature_image_offset_y_mm' => 2,
+            'stamp_image_width_mm' => 30,
+            'stamp_image_height_mm' => 30,
+            'stamp_image_offset_x_mm' => 3,
+            'stamp_image_offset_y_mm' => 4,
+            'apply_crm_overlay_offsets' => '1',
+        ])->assertRedirect(route('settings.templates.index'));
+
+        $settings = json_decode((string) DB::table('print_form_templates')->where('id', $templateId)->value('settings'), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame('print-form-template-assets/preserve/sig.png', data_get($settings, 'image_overlays.internal_signature.path'));
+        $this->assertSame('print-form-template-assets/preserve/stamp.png', data_get($settings, 'image_overlays.internal_stamp.path'));
+        Storage::disk('local')->assertExists('print-form-template-assets/preserve/sig.png');
+        Storage::disk('local')->assertExists('print-form-template-assets/preserve/stamp.png');
+    }
+
+    public function test_admin_invalid_overlay_upload_does_not_wipe_existing_paths(): void
+    {
+        Storage::fake('local');
+
+        $adminRoleId = $this->createRole('admin', 'Администратор');
+        $admin = User::factory()->create(['role_id' => $adminRoleId]);
+
+        $contractorId = DB::table('contractors')->insertGetId([
+            'name' => 'ООО Invalid overlay',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $templateId = DB::table('print_form_templates')->insertGetId([
+            'code' => 'invalid_overlay_upload',
+            'name' => 'Invalid overlay upload',
+            'entity_type' => 'order',
+            'document_type' => 'contract_request',
+            'document_group' => 'contractual',
+            'party' => 'internal',
+            'source_type' => 'external_docx',
+            'contractor_id' => $contractorId,
+            'is_default' => false,
+            'vue_component' => 'ExternalDocxTemplate',
+            'requires_internal_signature' => true,
+            'requires_counterparty_signature' => false,
+            'is_active' => true,
+            'version' => 1,
+            'file_disk' => 'local',
+            'file_path' => 'print-form-templates/invalid/source.docx',
+            'original_filename' => 'orig.docx',
+            'settings' => json_encode([
+                'variables' => [],
+                'variable_mapping' => [],
+                'image_overlays' => [
+                    'internal_signature' => [
+                        'placeholder' => 'signature',
+                        'width_mm' => 42,
+                        'height_mm' => 18,
+                        'offset_x_mm' => 0,
+                        'offset_y_mm' => 0,
+                        'path' => 'print-form-template-assets/invalid/sig.png',
+                        'disk' => 'local',
+                    ],
+                    'internal_stamp' => [
+                        'placeholder' => 'stamp',
+                        'width_mm' => 30,
+                        'height_mm' => 30,
+                        'offset_x_mm' => 0,
+                        'offset_y_mm' => 0,
+                        'path' => 'print-form-template-assets/invalid/stamp.png',
+                        'disk' => 'local',
+                    ],
+                ],
+            ], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        Storage::disk('local')->put('print-form-templates/invalid/source.docx', 'docx');
+        Storage::disk('local')->put('print-form-template-assets/invalid/sig.png', 'sig');
+        Storage::disk('local')->put('print-form-template-assets/invalid/stamp.png', 'stamp');
+
+        $invalid = UploadedFile::fake()->createWithContent('broken.png', '');
+        $invalid = new UploadedFile(
+            $invalid->getPathname(),
+            'broken.png',
+            'image/png',
+            \UPLOAD_ERR_PARTIAL,
+            true
+        );
+
+        $this->actingAs($admin)->post(route('settings.templates.update', $templateId), [
+            '_method' => 'patch',
+            'code' => 'invalid_overlay_upload',
+            'name' => 'Invalid overlay upload',
+            'entity_type' => 'order',
+            'document_type' => 'contract_request',
+            'document_group' => 'contractual',
+            'party' => 'internal',
+            'source_type' => 'external_docx',
+            'contractor_id' => $contractorId,
+            'is_default' => false,
+            'requires_internal_signature' => true,
+            'requires_counterparty_signature' => false,
+            'is_active' => true,
+            'internal_signature_placeholder' => 'signature',
+            'internal_stamp_placeholder' => 'stamp',
+            'signature_image_width_mm' => 42,
+            'signature_image_height_mm' => 18,
+            'signature_image_offset_x_mm' => 0,
+            'signature_image_offset_y_mm' => 0,
+            'stamp_image_width_mm' => 30,
+            'stamp_image_height_mm' => 30,
+            'stamp_image_offset_x_mm' => 0,
+            'stamp_image_offset_y_mm' => 0,
+            'signature_image_file' => $invalid,
+            'stamp_image_file' => $invalid,
+        ]);
+
+        $settings = json_decode((string) DB::table('print_form_templates')->where('id', $templateId)->value('settings'), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame('print-form-template-assets/invalid/sig.png', data_get($settings, 'image_overlays.internal_signature.path'));
+        $this->assertSame('print-form-template-assets/invalid/stamp.png', data_get($settings, 'image_overlays.internal_stamp.path'));
+        Storage::disk('local')->assertExists('print-form-template-assets/invalid/sig.png');
+        Storage::disk('local')->assertExists('print-form-template-assets/invalid/stamp.png');
+    }
+
     public function test_admin_can_open_overlay_preview_and_save_positions(): void
     {
         $this->markTestSkipped('Маршруты settings.templates.preview-order-overlay и update-overlay-positions удалены; overlay настраивается в карточке заказа.');

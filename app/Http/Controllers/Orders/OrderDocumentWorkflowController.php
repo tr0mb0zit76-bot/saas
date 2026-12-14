@@ -270,14 +270,18 @@ class OrderDocumentWorkflowController extends Controller
             OrderDocumentWorkflowStatus::FINALIZED,
         ], true);
 
-        // Если уже есть сгенерированный PDF, браузерный предпросмотр отдаёт его целиком (download-draft + preview) —
+        // Если уже есть финальный PDF, браузерный предпросмотр отдаёт его целиком —
         // подпись и печать уже внутри файла. HTML-слой с теми же PNG давал «двойные» печати/подписи.
-        // Дополнительные PNG сверху оставляем только когда PDF финала ещё нет (например, конвертер недоступен),
-        // а в DOCX остались только VML — тогда Gotenberg мог не отрисовать картинки в промежуточном PDF.
+        // Пока финального PDF нет, Gotenberg часто не рисует VML из DOCX — рисуем PNG поверх iframe
+        // (в т.ч. для черновика: admin/supervisor могут грузить overlay-asset до approve).
         $hasAuthoritativeWorkflowPdf = $workflowShowsPrintImages
             && filled($orderDocument->generated_pdf_path);
 
-        $readonlyOverlays = $workflowShowsPrintImages
+        $canLoadOverlayAssets = $workflowShowsPrintImages
+            || ($request->user()?->isAdmin() ?? false)
+            || ($request->user()?->isSupervisor() ?? false);
+
+        $readonlyOverlays = $canLoadOverlayAssets
             && ! $hasAuthoritativeWorkflowPdf
             && $template instanceof PrintFormTemplate
             && $template->shouldApplyCrmOverlayOffsets();

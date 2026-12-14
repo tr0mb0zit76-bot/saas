@@ -7,6 +7,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * Полный HTTP-тест с БД в этом проекте упирается в несовместимость части миграций с sqlite :memory: из phpunit.xml.
  * Здесь зафиксировано намерение: предпросмотр в заказе без позиционирования печати/подписи; POST из заказа запрещён.
+ * HTML-слой PNG допускается пока нет финального PDF (в т.ч. черновик для admin/supervisor).
  */
 class OrderDocumentWorkflowControllerOverlayTest extends TestCase
 {
@@ -18,6 +19,8 @@ class OrderDocumentWorkflowControllerOverlayTest extends TestCase
         $this->assertStringContainsString("'canAdjustOverlay' => false", $contents);
         $this->assertStringContainsString("'signatureOverlayImageUrl' => \$signatureOverlayImageUrl", $contents);
         $this->assertStringContainsString("'stampOverlayImageUrl' => \$stampOverlayImageUrl", $contents);
+        $this->assertStringContainsString('$canLoadOverlayAssets', $contents);
+        $this->assertStringContainsString('! $hasAuthoritativeWorkflowPdf', $contents);
     }
 
     public function test_update_overlay_positions_aborts_forbidden(): void

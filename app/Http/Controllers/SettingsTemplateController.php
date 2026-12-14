@@ -327,8 +327,8 @@ class SettingsTemplateController extends Controller
         $this->persistSourceFile($template, $request->file('source_file'));
         $this->persistImageOverlayFiles(
             $template,
-            $request->file('signature_image_file'),
-            $request->file('stamp_image_file')
+            $this->resolvedUploadedImage($request, $validated, 'signature_image_file'),
+            $this->resolvedUploadedImage($request, $validated, 'stamp_image_file')
         );
 
         if ($template->is_default) {
@@ -361,14 +361,17 @@ class SettingsTemplateController extends Controller
             'updated_by' => $request->user()?->id,
         ]);
 
+        // Re-read settings from DB so sync* never clobber overlay paths from a stale in-memory JSON cast.
+        $printFormTemplate->refresh();
+
         $this->syncVariableMappings($printFormTemplate, $validated['variable_mappings'] ?? []);
         $this->syncImageOverlaySettings($printFormTemplate, $validated);
 
         $this->persistSourceFile($printFormTemplate, $request->file('source_file'));
         $this->persistImageOverlayFiles(
             $printFormTemplate,
-            $request->file('signature_image_file'),
-            $request->file('stamp_image_file')
+            $this->resolvedUploadedImage($request, $validated, 'signature_image_file'),
+            $this->resolvedUploadedImage($request, $validated, 'stamp_image_file')
         );
 
         if ($printFormTemplate->is_default) {
@@ -667,16 +670,34 @@ class SettingsTemplateController extends Controller
         ])->save();
     }
 
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    private function resolvedUploadedImage(Request $request, array $validated, string $key): ?UploadedFile
+    {
+        $fromRequest = $request->file($key);
+        if ($fromRequest instanceof UploadedFile && $fromRequest->isValid()) {
+            return $fromRequest;
+        }
+
+        $fromValidated = $validated[$key] ?? null;
+        if ($fromValidated instanceof UploadedFile && $fromValidated->isValid()) {
+            return $fromValidated;
+        }
+
+        return null;
+    }
+
     private function persistImageOverlayFiles(
         PrintFormTemplate $template,
         mixed $signatureImageFile,
         mixed $stampImageFile,
     ): void {
-        if ($signatureImageFile instanceof UploadedFile) {
+        if ($signatureImageFile instanceof UploadedFile && $signatureImageFile->isValid()) {
             $this->persistImageOverlayFile($template, 'internal_signature', $signatureImageFile);
         }
 
-        if ($stampImageFile instanceof UploadedFile) {
+        if ($stampImageFile instanceof UploadedFile && $stampImageFile->isValid()) {
             $this->persistImageOverlayFile($template, 'internal_stamp', $stampImageFile);
         }
     }
@@ -686,19 +707,28 @@ class SettingsTemplateController extends Controller
         string $overlayKey,
         UploadedFile $uploadedFile,
     ): void {
+        if (! $uploadedFile->isValid()) {
+            return;
+        }
+
         $settings = is_array($template->settings) ? $template->settings : [];
         $overlays = is_array($settings['image_overlays'] ?? null) ? $settings['image_overlays'] : [];
         $overlay = is_array($overlays[$overlayKey] ?? null) ? $overlays[$overlayKey] : [];
 
         $currentPath = $overlay['path'] ?? null;
-        $currentDisk = $overlay['disk'] ?? 'local';
-        if (is_string($currentPath) && $currentPath !== '') {
-            Storage::disk($currentDisk)->delete($currentPath);
-        }
+        $currentDisk = (string) ($overlay['disk'] ?? 'local');
 
         $extension = strtolower($uploadedFile->getClientOriginalExtension() ?: 'png');
         $fileName = Str::slug($template->code).'-'.$overlayKey.'-v'.$template->version.'.'.$extension;
+        // Store first — never delete the previous asset until the new file is on disk.
         $path = $uploadedFile->storeAs('print-form-template-assets/'.$template->id, $fileName, 'local');
+        if (! is_string($path) || $path === '') {
+            return;
+        }
+
+        if (is_string($currentPath) && $currentPath !== '' && $currentPath !== $path) {
+            Storage::disk($currentDisk)->delete($currentPath);
+        }
 
         $overlay['path'] = $path;
         $overlay['disk'] = 'local';

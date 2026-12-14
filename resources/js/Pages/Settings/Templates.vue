@@ -609,6 +609,7 @@
                                         <div class="space-y-2 rounded-xl border border-zinc-100 p-3 dark:border-zinc-800">
                                             <label class="text-sm font-medium">Файл подписи</label>
                                             <input
+                                                ref="signatureImageFileInputRef"
                                                 type="file"
                                                 name="signature_image_file"
                                                 accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
@@ -617,8 +618,8 @@
                                             />
                                             <div v-if="form.errors.signature_image_file" class="text-sm text-rose-600">{{ form.errors.signature_image_file }}</div>
                                             <img
-                                                v-if="editingTemplate?.signature_image_preview_url"
-                                                :src="editingTemplate.signature_image_preview_url"
+                                                v-if="signatureImagePreviewSrc"
+                                                :src="signatureImagePreviewSrc"
                                                 alt="Подпись"
                                                 class="mt-2 max-h-20 rounded border border-zinc-200 object-contain dark:border-zinc-700"
                                             />
@@ -626,6 +627,7 @@
                                         <div class="space-y-2 rounded-xl border border-zinc-100 p-3 dark:border-zinc-800">
                                             <label class="text-sm font-medium">Файл печати</label>
                                             <input
+                                                ref="stampImageFileInputRef"
                                                 type="file"
                                                 name="stamp_image_file"
                                                 accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
@@ -634,8 +636,8 @@
                                             />
                                             <div v-if="form.errors.stamp_image_file" class="text-sm text-rose-600">{{ form.errors.stamp_image_file }}</div>
                                             <img
-                                                v-if="editingTemplate?.stamp_image_preview_url"
-                                                :src="editingTemplate.stamp_image_preview_url"
+                                                v-if="stampImagePreviewSrc"
+                                                :src="stampImagePreviewSrc"
                                                 alt="Печать"
                                                 class="mt-2 max-h-20 rounded border border-zinc-200 object-contain dark:border-zinc-700"
                                             />
@@ -1268,9 +1270,57 @@ function saveBasicTerms() {
 const showModal = ref(false);
 const editingTemplate = ref(null);
 const sourceDocxFileInputRef = ref(null);
+const signatureImageFileInputRef = ref(null);
+const stampImageFileInputRef = ref(null);
+const pendingSignaturePreviewUrl = ref(null);
+const pendingStampPreviewUrl = ref(null);
 const templateModalTab = ref('main');
 const previewOrderId = ref('');
 const previewLeadId = ref('');
+
+const signatureImagePreviewSrc = computed(
+    () => pendingSignaturePreviewUrl.value || editingTemplate.value?.signature_image_preview_url || null,
+);
+const stampImagePreviewSrc = computed(
+    () => pendingStampPreviewUrl.value || editingTemplate.value?.stamp_image_preview_url || null,
+);
+
+function revokePendingOverlayPreview(kind) {
+    if (kind === 'signature' || kind === 'both') {
+        if (pendingSignaturePreviewUrl.value) {
+            URL.revokeObjectURL(pendingSignaturePreviewUrl.value);
+            pendingSignaturePreviewUrl.value = null;
+        }
+    }
+    if (kind === 'stamp' || kind === 'both') {
+        if (pendingStampPreviewUrl.value) {
+            URL.revokeObjectURL(pendingStampPreviewUrl.value);
+            pendingStampPreviewUrl.value = null;
+        }
+    }
+}
+
+function clearOverlayFileInputs() {
+    form.signature_image_file = null;
+    form.stamp_image_file = null;
+    if (signatureImageFileInputRef.value) {
+        signatureImageFileInputRef.value.value = '';
+    }
+    if (stampImageFileInputRef.value) {
+        stampImageFileInputRef.value.value = '';
+    }
+}
+
+/** Drop null file fields so multipart does not send empty upload slots that wipe assets. */
+function withTemplateFiles(data) {
+    const payload = { ...data };
+    for (const key of ['signature_image_file', 'stamp_image_file', 'source_file']) {
+        if (!(payload[key] instanceof File)) {
+            delete payload[key];
+        }
+    }
+    return payload;
+}
 
 const form = useForm({
     code: '',
@@ -1344,8 +1394,8 @@ function resetForm() {
     form.stamp_image_offset_x_mm = 0;
     form.stamp_image_offset_y_mm = 0;
     form.apply_crm_overlay_offsets = true;
-    form.signature_image_file = null;
-    form.stamp_image_file = null;
+    clearOverlayFileInputs();
+    revokePendingOverlayPreview('both');
     previewOrderId.value = '';
     previewLeadId.value = '';
 }
@@ -1387,8 +1437,8 @@ function openEditModal(template) {
     form.stamp_image_offset_x_mm = Number(template.stamp_image_offset_x_mm ?? 0);
     form.stamp_image_offset_y_mm = Number(template.stamp_image_offset_y_mm ?? 0);
     form.apply_crm_overlay_offsets = template.apply_crm_overlay_offsets !== false;
-    form.signature_image_file = null;
-    form.stamp_image_file = null;
+    clearOverlayFileInputs();
+    revokePendingOverlayPreview('both');
     previewOrderId.value = '';
     previewLeadId.value = '';
     templateModalTab.value = 'main';
@@ -1466,11 +1516,21 @@ function onFileChange(event) {
 }
 
 function onSignatureImageFileChange(event) {
-    form.signature_image_file = event.target.files?.[0] ?? null;
+    const file = event.target.files?.[0] ?? null;
+    form.signature_image_file = file;
+    revokePendingOverlayPreview('signature');
+    if (file instanceof File) {
+        pendingSignaturePreviewUrl.value = URL.createObjectURL(file);
+    }
 }
 
 function onStampImageFileChange(event) {
-    form.stamp_image_file = event.target.files?.[0] ?? null;
+    const file = event.target.files?.[0] ?? null;
+    form.stamp_image_file = file;
+    revokePendingOverlayPreview('stamp');
+    if (file instanceof File) {
+        pendingStampPreviewUrl.value = URL.createObjectURL(file);
+    }
 }
 
 function labelFor(options, value) {
@@ -1559,7 +1619,11 @@ function resyncEditingTemplateFromTemplatesList(templatesList) {
     const cur = editingTemplate.value;
     const varsEqual = JSON.stringify(cur.variables ?? []) === JSON.stringify(fresh.variables ?? []);
     const metaEqual = cur.updated_at === fresh.updated_at && cur.version === fresh.version && cur.original_filename === fresh.original_filename;
-    if (varsEqual && metaEqual) {
+    const overlayEqual = cur.has_signature_image === fresh.has_signature_image
+        && cur.has_stamp_image === fresh.has_stamp_image
+        && cur.signature_image_preview_url === fresh.signature_image_preview_url
+        && cur.stamp_image_preview_url === fresh.stamp_image_preview_url;
+    if (varsEqual && metaEqual && overlayEqual) {
         return;
     }
     editingTemplate.value = fresh;
@@ -1568,6 +1632,9 @@ function resyncEditingTemplateFromTemplatesList(templatesList) {
     if (sourceDocxFileInputRef.value) {
         sourceDocxFileInputRef.value.value = '';
     }
+    // Server now owns the thumbnails — drop local blob previews / stale File handles.
+    clearOverlayFileInputs();
+    revokePendingOverlayPreview('both');
 }
 
 watch(
@@ -1606,7 +1673,7 @@ function pipelineStatusClass(value) {
 
 function submit() {
     const withOverlayCheckbox = (data) => ({
-        ...data,
+        ...withTemplateFiles(data),
         // multipart FormData omits unchecked boxes — always send 0/1 so CRM смещения вкл/выкл сохраняются
         apply_crm_overlay_offsets: data.apply_crm_overlay_offsets === true || data.apply_crm_overlay_offsets === '1' || data.apply_crm_overlay_offsets === 1 ? '1' : '0',
     });
@@ -1618,6 +1685,14 @@ function submit() {
                 forceFormData: true,
                 preserveScroll: true,
                 preserveState: true,
+                onSuccess: () => {
+                    form.transform((data) => data);
+                    clearOverlayFileInputs();
+                    revokePendingOverlayPreview('both');
+                },
+                onError: () => {
+                    form.transform((data) => data);
+                },
             });
         return;
     }
@@ -1634,7 +1709,17 @@ function submit() {
             onSuccess: async () => {
                 form.transform((data) => data);
                 await nextTick();
+                // Force pick the fresh row even if updated_at string-compare races.
+                const id = editingTemplate.value?.id;
+                const fresh = Array.isArray(props.templates)
+                    ? props.templates.find((t) => t.id === id)
+                    : null;
+                if (fresh) {
+                    editingTemplate.value = fresh;
+                }
                 resyncEditingTemplateFromTemplatesList(props.templates);
+                clearOverlayFileInputs();
+                revokePendingOverlayPreview('both');
             },
             onError: () => {
                 form.transform((data) => data);
