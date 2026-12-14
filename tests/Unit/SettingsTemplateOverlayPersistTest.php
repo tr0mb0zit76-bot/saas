@@ -82,6 +82,7 @@ class SettingsTemplateOverlayPersistTest extends TestCase
             '/Текущий файл:\s*\{\{\s*editingTemplate\.stamp_image_original_filename\s*\}\}/',
             $contents,
         );
-        $this->assertStringContainsString('value instanceof File', $contents);
+        $this->assertStringContainsString('withTemplateFiles', $contents);
+        $this->assertStringContainsString("route('settings.templates.generate-order-draft'", $contents);
     }
 }

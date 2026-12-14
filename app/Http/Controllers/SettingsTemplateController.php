@@ -470,18 +470,12 @@ class SettingsTemplateController extends Controller
         $printFormTemplate->refresh();
 
         $order = Order::query()->findOrFail($validated['order_id']);
-        $includeOverlays = ! $request->boolean('exclude_overlays');
-        $isBrowserPreview = $request->boolean('preview')
-            && strtolower((string) $request->query('preview_mode', '')) === 'browser';
-
-        // Browser: без VML CRM-offset patch (651e06bc) — патч часто ломает convert / картинки в Gotenberg.
-        // HTML-слой на preview-order показывает PNG; PDF burn не передаём (иначе двойные печати).
+        // v5: always generate with overlays + VML CRM offset patch, then DOCX→PDF via Gotenberg.
         $generatedFile = $this->orderDraftService->generate(
             $printFormTemplate,
             $order,
-            $includeOverlays,
+            ! $request->boolean('exclude_overlays'),
             OrderPrintFormContext::forTemplatePreview((int) $order->id),
-            applyVmlOverlayPatch: ! $isBrowserPreview,
         );
 
         return $this->draftResponseBuilder->fromGeneratedFile($request, $generatedFile);

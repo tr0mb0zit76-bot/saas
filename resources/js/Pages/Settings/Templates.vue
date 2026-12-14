@@ -1334,18 +1334,19 @@ function clearOverlayFileInputs() {
 }
 
 /**
- * Drop empty / non-File slots so Inertia does not append "" (wipes / confuses multipart).
- * Use toRaw — never test proxied values with instanceof File alone.
+ * v5 sends the form as-is via forceFormData. Only drop null/"" slots so multipart
+ * does not append empty upload fields (those can confuse Laravel File rules).
+ * Do not use instanceof File on proxied values — that stripped real picks in SaaS.
  */
 function withTemplateFiles(data) {
     const payload = { ...toRaw(data) };
     for (const key of ['signature_image_file', 'stamp_image_file', 'source_file']) {
         const value = toRaw(payload[key]);
-        if (!(value instanceof File) || value.size <= 0) {
+        if (value == null || value === '') {
             delete payload[key];
-            continue;
+        } else {
+            payload[key] = value;
         }
-        payload[key] = value;
     }
     return payload;
 }
@@ -1498,10 +1499,14 @@ function previewTemplateFromRow(template) {
             return;
         }
         previewOrderId.value = orderId;
+        // v5: open generate-order-draft PDF/DOCX directly (PhpWord setImageValue overlays).
         window.open(
-            route('settings.templates.preview-order', {
+            route('settings.templates.generate-order-draft', {
                 printFormTemplate: template.id,
                 order_id: orderId,
+                preview: 1,
+                preview_mode: 'browser',
+                cb: draftPreviewCacheBust(template),
             }),
             '_blank'
         );
@@ -1728,9 +1733,29 @@ function submit() {
                 preserveState: true,
                 onSuccess: () => {
                     form.transform((data) => data);
+                    const hadSignatureUpload = Boolean(pendingSignaturePreviewUrl.value);
+                    const hadStampUpload = Boolean(pendingStampPreviewUrl.value);
                     clearOverlayFileInputs();
                     revokePendingOverlayPreview('both');
-                    resyncEditingTemplateFromTemplatesList(props.templates);
+                    // Force fresh index props so has_* / preview URLs match DB (v5 relies on same redirect props).
+                    router.reload({
+                        only: ['templates'],
+                        preserveScroll: true,
+                        preserveState: true,
+                        onSuccess: () => {
+                            resyncEditingTemplateFromTemplatesList(props.templates);
+                            const id = editingTemplate.value?.id;
+                            const fresh = Array.isArray(props.templates)
+                                ? props.templates.find((t) => t.id === id)
+                                : null;
+                            if (fresh && hadSignatureUpload && !fresh.has_signature_image) {
+                                window.alert('Подпись не сохранилась на сервере. Проверьте формат PNG/JPG и права storage/app/private.');
+                            }
+                            if (fresh && hadStampUpload && !fresh.has_stamp_image) {
+                                window.alert('Печать не сохранилась на сервере. Проверьте формат PNG/JPG и права storage/app/private.');
+                            }
+                        },
+                    });
                 },
                 onError: () => {
                     form.transform((data) => data);
@@ -1754,22 +1779,29 @@ function submit() {
                 const id = editingTemplate.value?.id;
                 const hadSignatureUpload = Boolean(pendingSignaturePreviewUrl.value);
                 const hadStampUpload = Boolean(pendingStampPreviewUrl.value);
-                // Always drop blob thumbs after save — otherwise «saved» looks real while disk is empty.
+                // Drop blob thumbs after save — server URLs come from reloaded templates props.
                 clearOverlayFileInputs();
                 revokePendingOverlayPreview('both');
-                const fresh = Array.isArray(props.templates)
-                    ? props.templates.find((t) => t.id === id)
-                    : null;
-                if (fresh) {
-                    editingTemplate.value = fresh;
-                    if (hadSignatureUpload && !fresh.has_signature_image) {
-                        window.alert('Подпись не сохранилась на сервере. Проверьте формат PNG/JPG и права storage/app/private.');
-                    }
-                    if (hadStampUpload && !fresh.has_stamp_image) {
-                        window.alert('Печать не сохранилась на сервере. Проверьте формат PNG/JPG и права storage/app/private.');
-                    }
-                }
-                resyncEditingTemplateFromTemplatesList(props.templates);
+                router.reload({
+                    only: ['templates'],
+                    preserveScroll: true,
+                    preserveState: true,
+                    onSuccess: () => {
+                        const fresh = Array.isArray(props.templates)
+                            ? props.templates.find((t) => t.id === id)
+                            : null;
+                        if (fresh) {
+                            editingTemplate.value = fresh;
+                            if (hadSignatureUpload && !fresh.has_signature_image) {
+                                window.alert('Подпись не сохранилась на сервере. Проверьте формат PNG/JPG и права storage/app/private.');
+                            }
+                            if (hadStampUpload && !fresh.has_stamp_image) {
+                                window.alert('Печать не сохранилась на сервере. Проверьте формат PNG/JPG и права storage/app/private.');
+                            }
+                        }
+                        resyncEditingTemplateFromTemplatesList(props.templates);
+                    },
+                });
             },
             onError: () => {
                 form.transform((data) => data);
@@ -1799,10 +1831,14 @@ function previewOrderDraft() {
         return;
     }
 
+    // v5: generate-order-draft with overlays baked via PhpWord → Gotenberg PDF.
     window.open(
-        route('settings.templates.preview-order', {
+        route('settings.templates.generate-order-draft', {
             printFormTemplate: editingTemplate.value.id,
             order_id: orderId,
+            preview: 1,
+            preview_mode: 'browser',
+            cb: draftPreviewCacheBust(editingTemplate.value),
         }),
         '_blank'
     );

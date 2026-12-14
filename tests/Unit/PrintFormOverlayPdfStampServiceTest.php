@@ -55,14 +55,15 @@ class PrintFormOverlayPdfStampServiceTest extends TestCase
         $this->assertStringContainsString('overlayPdfStampService->stamp', $contents);
     }
 
-    public function test_settings_browser_preview_skips_pdf_burn_and_vml_patch(): void
+    public function test_settings_generate_order_draft_matches_v5_overlay_generate(): void
     {
         $path = dirname(__DIR__, 2).'/app/Http/Controllers/SettingsTemplateController.php';
         $contents = (string) file_get_contents($path);
-        // v5: HTML decorations + convert without CRM VML patch; no PDF PNG burn (no doubles).
+        // v5: generate with overlays (default VML patch) → fromGeneratedFile (no PDF burn arg).
         $this->assertStringContainsString('fromGeneratedFile($request, $generatedFile)', $contents);
         $this->assertStringNotContainsString('fromGeneratedFile($request, $generatedFile, $overlayTemplate)', $contents);
-        $this->assertStringContainsString('applyVmlOverlayPatch: ! $isBrowserPreview', $contents);
+        $this->assertStringNotContainsString('applyVmlOverlayPatch: ! $isBrowserPreview', $contents);
+        $this->assertStringContainsString('OrderPrintFormContext::forTemplatePreview', $contents);
         $this->assertStringContainsString('file_put_contents($absoluteFile', $contents);
     }
 }
