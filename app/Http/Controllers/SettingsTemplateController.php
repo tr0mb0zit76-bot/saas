@@ -139,8 +139,8 @@ class SettingsTemplateController extends Controller
                         'signature_image_height_mm' => (float) data_get($template->settings, 'image_overlays.internal_signature.height_mm', 18),
                         'signature_image_offset_x_mm' => (float) data_get($template->settings, 'image_overlays.internal_signature.offset_x_mm', 0),
                         'signature_image_offset_y_mm' => (float) data_get($template->settings, 'image_overlays.internal_signature.offset_y_mm', 0),
-                        'stamp_image_width_mm' => (float) data_get($template->settings, 'image_overlays.internal_stamp.width_mm', 30),
-                        'stamp_image_height_mm' => (float) data_get($template->settings, 'image_overlays.internal_stamp.height_mm', 30),
+                        'stamp_image_width_mm' => (float) data_get($template->settings, 'image_overlays.internal_stamp.width_mm', 40),
+                        'stamp_image_height_mm' => (float) data_get($template->settings, 'image_overlays.internal_stamp.height_mm', 40),
                         'stamp_image_offset_x_mm' => (float) data_get($template->settings, 'image_overlays.internal_stamp.offset_x_mm', 0),
                         'stamp_image_offset_y_mm' => (float) data_get($template->settings, 'image_overlays.internal_stamp.offset_y_mm', 0),
                         'apply_crm_overlay_offsets' => (bool) data_get($template->settings, 'image_overlays.apply_crm_overlay_offsets', true),
@@ -454,8 +454,8 @@ class SettingsTemplateController extends Controller
             'stampOffsetYmm' => (float) data_get($settings, 'image_overlays.internal_stamp.offset_y_mm', 0),
             'signatureWidthMm' => (float) data_get($settings, 'image_overlays.internal_signature.width_mm', 42),
             'signatureHeightMm' => (float) data_get($settings, 'image_overlays.internal_signature.height_mm', 18),
-            'stampWidthMm' => (float) data_get($settings, 'image_overlays.internal_stamp.width_mm', 30),
-            'stampHeightMm' => (float) data_get($settings, 'image_overlays.internal_stamp.height_mm', 30),
+            'stampWidthMm' => (float) data_get($settings, 'image_overlays.internal_stamp.width_mm', 40),
+            'stampHeightMm' => (float) data_get($settings, 'image_overlays.internal_stamp.height_mm', 40),
         ]);
     }
 
@@ -694,8 +694,8 @@ class SettingsTemplateController extends Controller
             ],
             'internal_stamp' => [
                 'placeholder' => $stampPlaceholder !== '' ? $stampPlaceholder : PrintFormImageOverlayPlaceholders::DEFAULT_STAMP,
-                'width_mm' => (float) ($validated['stamp_image_width_mm'] ?? 30),
-                'height_mm' => (float) ($validated['stamp_image_height_mm'] ?? 30),
+                'width_mm' => (float) ($validated['stamp_image_width_mm'] ?? 40),
+                'height_mm' => (float) ($validated['stamp_image_height_mm'] ?? 40),
                 'offset_x_mm' => (float) ($validated['stamp_image_offset_x_mm'] ?? 0),
                 'offset_y_mm' => (float) ($validated['stamp_image_offset_y_mm'] ?? 0),
                 'path' => null,
@@ -736,8 +736,8 @@ class SettingsTemplateController extends Controller
 
         $overlays['internal_stamp'] = [
             'placeholder' => $stampPlaceholder !== '' ? $stampPlaceholder : PrintFormImageOverlayPlaceholders::DEFAULT_STAMP,
-            'width_mm' => (float) ($validated['stamp_image_width_mm'] ?? ($stamp['width_mm'] ?? 30)),
-            'height_mm' => (float) ($validated['stamp_image_height_mm'] ?? ($stamp['height_mm'] ?? 30)),
+            'width_mm' => (float) ($validated['stamp_image_width_mm'] ?? ($stamp['width_mm'] ?? 40)),
+            'height_mm' => (float) ($validated['stamp_image_height_mm'] ?? ($stamp['height_mm'] ?? 40)),
             'offset_x_mm' => (float) ($validated['stamp_image_offset_x_mm'] ?? ($stamp['offset_x_mm'] ?? 0)),
             'offset_y_mm' => (float) ($validated['stamp_image_offset_y_mm'] ?? ($stamp['offset_y_mm'] ?? 0)),
             'path' => $stamp['path'] ?? null,

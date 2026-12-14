@@ -1429,8 +1429,8 @@ const form = useForm({
     signature_image_height_mm: 18,
     signature_image_offset_x_mm: 0,
     signature_image_offset_y_mm: 0,
-    stamp_image_width_mm: 30,
-    stamp_image_height_mm: 30,
+    stamp_image_width_mm: 40,
+    stamp_image_height_mm: 40,
     stamp_image_offset_x_mm: 0,
     stamp_image_offset_y_mm: 0,
     apply_crm_overlay_offsets: true,
@@ -1473,8 +1473,8 @@ function resetForm() {
     form.signature_image_height_mm = 18;
     form.signature_image_offset_x_mm = 0;
     form.signature_image_offset_y_mm = 0;
-    form.stamp_image_width_mm = 30;
-    form.stamp_image_height_mm = 30;
+    form.stamp_image_width_mm = 40;
+    form.stamp_image_height_mm = 40;
     form.stamp_image_offset_x_mm = 0;
     form.stamp_image_offset_y_mm = 0;
     form.apply_crm_overlay_offsets = true;
@@ -1516,8 +1516,8 @@ function openEditModal(template) {
     form.signature_image_height_mm = Number(template.signature_image_height_mm ?? 18);
     form.signature_image_offset_x_mm = Number(template.signature_image_offset_x_mm ?? 0);
     form.signature_image_offset_y_mm = Number(template.signature_image_offset_y_mm ?? 0);
-    form.stamp_image_width_mm = Number(template.stamp_image_width_mm ?? 30);
-    form.stamp_image_height_mm = Number(template.stamp_image_height_mm ?? 30);
+    form.stamp_image_width_mm = Number(template.stamp_image_width_mm ?? 40);
+    form.stamp_image_height_mm = Number(template.stamp_image_height_mm ?? 40);
     form.stamp_image_offset_x_mm = Number(template.stamp_image_offset_x_mm ?? 0);
     form.stamp_image_offset_y_mm = Number(template.stamp_image_offset_y_mm ?? 0);
     form.apply_crm_overlay_offsets = template.apply_crm_overlay_offsets !== false;

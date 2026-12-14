@@ -113,7 +113,7 @@ class PrintFormOverlayPdfStampService
         foreach (
             [
                 'internal_signature' => [self::SIGNATURE_ANCHOR_X_PX, self::SIGNATURE_ANCHOR_Y_PX, 42.0, 18.0],
-                'internal_stamp' => [self::STAMP_ANCHOR_X_PX, self::STAMP_ANCHOR_Y_PX, 30.0, 30.0],
+                'internal_stamp' => [self::STAMP_ANCHOR_X_PX, self::STAMP_ANCHOR_Y_PX, 40.0, 40.0],
             ] as $key => [$anchorX, $anchorY, $defaultW, $defaultH]
         ) {
             $path = data_get($settings, 'image_overlays.'.$key.'.path');

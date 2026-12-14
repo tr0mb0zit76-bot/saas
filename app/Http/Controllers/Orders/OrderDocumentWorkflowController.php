@@ -340,8 +340,8 @@ class OrderDocumentWorkflowController extends Controller
                 : 0.0,
             'signatureWidthMm' => (float) data_get($settings, 'image_overlays.internal_signature.width_mm', 42),
             'signatureHeightMm' => (float) data_get($settings, 'image_overlays.internal_signature.height_mm', 18),
-            'stampWidthMm' => (float) data_get($settings, 'image_overlays.internal_stamp.width_mm', 30),
-            'stampHeightMm' => (float) data_get($settings, 'image_overlays.internal_stamp.height_mm', 30),
+            'stampWidthMm' => (float) data_get($settings, 'image_overlays.internal_stamp.width_mm', 40),
+            'stampHeightMm' => (float) data_get($settings, 'image_overlays.internal_stamp.height_mm', 40),
             'finalPdfDownloadUrl' => filled($orderDocument->generated_pdf_path)
                 ? route('orders.documents.download-final', [$order, $orderDocument])
                 : null,

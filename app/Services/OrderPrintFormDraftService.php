@@ -2143,8 +2143,10 @@ class OrderPrintFormDraftService
             return [];
         }
 
-        $widthMm = (float) ($overlay['width_mm'] ?? 30);
-        $heightMm = (float) ($overlay['height_mm'] ?? 30);
+        $defaultW = $overlayKey === PrintFormImageOverlayPlaceholders::KEY_STAMP ? 40.0 : 42.0;
+        $defaultH = $overlayKey === PrintFormImageOverlayPlaceholders::KEY_STAMP ? 40.0 : 18.0;
+        $widthMm = (float) ($overlay['width_mm'] ?? $defaultW);
+        $heightMm = (float) ($overlay['height_mm'] ?? $defaultH);
         $widthPx = max(20, (int) round($widthMm * 3.78));
         $heightPx = max(20, (int) round($heightMm * 3.78));
 
