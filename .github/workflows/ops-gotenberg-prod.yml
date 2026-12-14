@@ -1,0 +1,27 @@
+name: Ops Gotenberg prod
+
+# One-shot / repeatable ops: install Docker if needed, start loopback Gotenberg on traklo.pro.
+# Does not merge; tip branch only. No secrets echoed.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ops-gotenberg-prod
+  cancel-in-progress: false
+
+jobs:
+  ensure-gotenberg:
+    runs-on: [self-hosted, traklo-prod]
+    environment: production
+    steps:
+      - name: Ensure Docker + Gotenberg on host
+        run: |
+          set -euo pipefail
+          APP_DIR="${PROD_APP_DIR:-/var/www/www-root/data/www/traklo.pro}"
+          REF='${{ github.ref_name }}'
+          cd "$APP_DIR"
+          echo "==> fetch ${REF} for ops script"
+          git fetch --prune origin "${REF}"
+          git show "origin/${REF}:scripts/ensure-gotenberg-prod.sh" > /tmp/traklo-ensure-gotenberg-prod.sh
+          chmod +x /tmp/traklo-ensure-gotenberg-prod.sh
+          APP_DIR="$APP_DIR" bash /tmp/traklo-ensure-gotenberg-prod.sh
