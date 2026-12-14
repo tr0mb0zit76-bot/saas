@@ -966,7 +966,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, ref, toRaw, watch } from 'vue';
+import { computed, markRaw, nextTick, onMounted, ref, shallowRef, toRaw, watch } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
 import { FileText, ChevronDown, ChevronUp, Pencil, Plus, Trash2, X } from 'lucide-vue-next';
 import CrmLayout from '@/Layouts/CrmLayout.vue';
@@ -1294,6 +1294,10 @@ const editingTemplate = ref(null);
 const sourceDocxFileInputRef = ref(null);
 const signatureImageFileInputRef = ref(null);
 const stampImageFileInputRef = ref(null);
+/** Plain (non-proxied) File picks — never store upload bytes on useForm(). */
+const pendingSourceFile = shallowRef(null);
+const pendingSignatureFile = shallowRef(null);
+const pendingStampFile = shallowRef(null);
 const pendingSignaturePreviewUrl = ref(null);
 const pendingStampPreviewUrl = ref(null);
 const templateModalTab = ref('main');
@@ -1325,29 +1329,80 @@ function revokePendingOverlayPreview(kind) {
 function clearOverlayFileInputs() {
     form.signature_image_file = null;
     form.stamp_image_file = null;
+    form.source_file = null;
+    pendingSignatureFile.value = null;
+    pendingStampFile.value = null;
+    pendingSourceFile.value = null;
     if (signatureImageFileInputRef.value) {
         signatureImageFileInputRef.value.value = '';
     }
     if (stampImageFileInputRef.value) {
         stampImageFileInputRef.value.value = '';
     }
+    if (sourceDocxFileInputRef.value) {
+        sourceDocxFileInputRef.value.value = '';
+    }
 }
 
 /**
- * v5 sends the form as-is via forceFormData. Only drop null/"" slots so multipart
- * does not append empty upload fields (those can confuse Laravel File rules).
- * Do not use instanceof File on proxied values — that stripped real picks in SaaS.
+ * Vue reactive / useForm wraps File in a Proxy: `instanceof File` stays true, but
+ * `FormData.append` throws "parameter 2 is not of type 'Blob'" (or sends an empty
+ * part). Keep picks in shallowRef + rebuild File from the native input bytes.
  */
+function plainFileFromNativeInput(inputRef) {
+    const native = inputRef?.value?.files?.[0] ?? null;
+    if (!native || !(native.size > 0)) {
+        return null;
+    }
+    try {
+        return new File([native], native.name, {
+            type: native.type || 'application/octet-stream',
+            lastModified: native.lastModified || Date.now(),
+        });
+    } catch {
+        return null;
+    }
+}
+
+function plainFileFromPending(pending) {
+    const file = pending?.value ?? null;
+    if (!file || !(file.size > 0)) {
+        return null;
+    }
+    try {
+        return new File([file], file.name, {
+            type: file.type || 'application/octet-stream',
+            lastModified: file.lastModified || Date.now(),
+        });
+    } catch {
+        return null;
+    }
+}
+
 function withTemplateFiles(data) {
     const payload = { ...toRaw(data) };
-    for (const key of ['signature_image_file', 'stamp_image_file', 'source_file']) {
-        const value = toRaw(payload[key]);
-        if (value == null || value === '') {
-            delete payload[key];
-        } else {
-            payload[key] = value;
-        }
+    // Never send useForm()'s proxied file slots — they break FormData.append.
+    delete payload.signature_image_file;
+    delete payload.stamp_image_file;
+    delete payload.source_file;
+
+    const signature = plainFileFromNativeInput(signatureImageFileInputRef)
+        ?? plainFileFromPending(pendingSignatureFile);
+    const stamp = plainFileFromNativeInput(stampImageFileInputRef)
+        ?? plainFileFromPending(pendingStampFile);
+    const source = plainFileFromNativeInput(sourceDocxFileInputRef)
+        ?? plainFileFromPending(pendingSourceFile);
+
+    if (signature) {
+        payload.signature_image_file = signature;
     }
+    if (stamp) {
+        payload.stamp_image_file = stamp;
+    }
+    if (source) {
+        payload.source_file = source;
+    }
+
     return payload;
 }
 
@@ -1542,23 +1597,28 @@ function closeModal() {
 }
 
 function onFileChange(event) {
-    form.source_file = event.target.files?.[0] ?? null;
+    const file = event.target.files?.[0] ?? null;
+    pendingSourceFile.value = file ? markRaw(file) : null;
+    // Keep useForm slot null — proxied Files break multipart (see withTemplateFiles).
+    form.source_file = null;
 }
 
 function onSignatureImageFileChange(event) {
     const file = event.target.files?.[0] ?? null;
-    form.signature_image_file = file;
+    pendingSignatureFile.value = file ? markRaw(file) : null;
+    form.signature_image_file = null;
     revokePendingOverlayPreview('signature');
-    if (file && typeof file === 'object' && typeof file.size === 'number') {
+    if (file && typeof file === 'object' && typeof file.size === 'number' && file.size > 0) {
         pendingSignaturePreviewUrl.value = URL.createObjectURL(file);
     }
 }
 
 function onStampImageFileChange(event) {
     const file = event.target.files?.[0] ?? null;
-    form.stamp_image_file = file;
+    pendingStampFile.value = file ? markRaw(file) : null;
+    form.stamp_image_file = null;
     revokePendingOverlayPreview('stamp');
-    if (file && typeof file === 'object' && typeof file.size === 'number') {
+    if (file && typeof file === 'object' && typeof file.size === 'number' && file.size > 0) {
         pendingStampPreviewUrl.value = URL.createObjectURL(file);
     }
 }
@@ -1717,16 +1777,67 @@ function pipelineStatusClass(value) {
     }[value] ?? 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300';
 }
 
-function submit() {
-    const withOverlayCheckbox = (data) => ({
-        ...withTemplateFiles(data),
-        // multipart FormData omits unchecked boxes — always send 0/1 so CRM смещения вкл/выкл сохраняются
-        apply_crm_overlay_offsets: data.apply_crm_overlay_offsets === true || data.apply_crm_overlay_offsets === '1' || data.apply_crm_overlay_offsets === 1 ? '1' : '0',
-    });
+/**
+ * Build multipart manually so Inertia never runs objectToFormData on Vue-proxied
+ * File slots (those throw "parameter 2 is not of type 'Blob'" in Chromium).
+ */
+function buildTemplateFormData(data, { methodPatch = false } = {}) {
+    const payload = withTemplateFiles(data);
+    payload.apply_crm_overlay_offsets = data.apply_crm_overlay_offsets === true
+        || data.apply_crm_overlay_offsets === '1'
+        || data.apply_crm_overlay_offsets === 1
+        ? '1'
+        : '0';
 
+    const fd = new FormData();
+    if (methodPatch) {
+        fd.append('_method', 'patch');
+    }
+
+    for (const [key, value] of Object.entries(payload)) {
+        // Vue may leave a Proxy(File): instanceof File is true, but FormData.append
+        // rejects it. Blob.slice() always returns a real Blob Chromium accepts.
+        if (typeof Blob !== 'undefined' && value instanceof Blob && Number(value.size) > 0) {
+            const filename = typeof value.name === 'string' && value.name !== ''
+                ? value.name
+                : `${key}.bin`;
+            const blob = value.slice(0, value.size, value.type || undefined);
+            fd.append(key, blob, filename);
+            continue;
+        }
+        if (Array.isArray(value)) {
+            value.forEach((row, index) => {
+                if (row && typeof row === 'object') {
+                    Object.entries(row).forEach(([rowKey, rowValue]) => {
+                        fd.append(
+                            `${key}[${index}][${rowKey}]`,
+                            rowValue == null ? '' : String(rowValue),
+                        );
+                    });
+                } else {
+                    fd.append(`${key}[${index}]`, row == null ? '' : String(row));
+                }
+            });
+            continue;
+        }
+        if (typeof value === 'boolean') {
+            fd.append(key, value ? '1' : '0');
+            continue;
+        }
+        if (value === null || value === undefined) {
+            fd.append(key, '');
+            continue;
+        }
+        fd.append(key, String(value));
+    }
+
+    return fd;
+}
+
+function submit() {
     if (editingTemplate.value === null) {
         form
-            .transform((data) => withOverlayCheckbox(data))
+            .transform((data) => buildTemplateFormData(data))
             .post(route('settings.templates.store'), {
                 forceFormData: true,
                 preserveScroll: true,
@@ -1765,10 +1876,7 @@ function submit() {
     }
 
     form
-        .transform((data) => ({
-            ...withOverlayCheckbox(data),
-            _method: 'patch',
-        }))
+        .transform((data) => buildTemplateFormData(data, { methodPatch: true }))
         .post(route('settings.templates.update', editingTemplate.value.id), {
             forceFormData: true,
             preserveScroll: true,

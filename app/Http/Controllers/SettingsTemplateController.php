@@ -333,10 +333,11 @@ class SettingsTemplateController extends Controller
         ]);
 
         $this->persistSourceFile($template, $request->file('source_file'));
+        // v5: read uploads from the request (not only validated bag).
         $this->persistImageOverlayFiles(
             $template,
-            $this->resolvedUploadedImage($request, $validated, 'signature_image_file'),
-            $this->resolvedUploadedImage($request, $validated, 'stamp_image_file')
+            $request->file('signature_image_file'),
+            $request->file('stamp_image_file')
         );
 
         if ($template->is_default) {
@@ -378,10 +379,11 @@ class SettingsTemplateController extends Controller
         $this->syncImageOverlaySettings($printFormTemplate, $validated);
 
         $this->persistSourceFile($printFormTemplate, $request->file('source_file'));
+        // v5: read uploads from the request (not only validated bag).
         $this->persistImageOverlayFiles(
             $printFormTemplate,
-            $this->resolvedUploadedImage($request, $validated, 'signature_image_file'),
-            $this->resolvedUploadedImage($request, $validated, 'stamp_image_file')
+            $request->file('signature_image_file'),
+            $request->file('stamp_image_file')
         );
 
         if ($printFormTemplate->is_default) {
@@ -774,6 +776,7 @@ class SettingsTemplateController extends Controller
         mixed $signatureImageFile,
         mixed $stampImageFile,
     ): void {
+        // v5: storeAs on local disk into print-form-template-assets/{id}.
         if ($signatureImageFile instanceof UploadedFile && $signatureImageFile->isValid()) {
             $this->persistImageOverlayFile($template, 'internal_signature', $signatureImageFile);
         }
@@ -788,10 +791,6 @@ class SettingsTemplateController extends Controller
         string $overlayKey,
         UploadedFile $uploadedFile,
     ): void {
-        if (! $uploadedFile->isValid()) {
-            return;
-        }
-
         // Fresh settings — avoid clobbering a path written by a sibling overlay in the same request.
         $template->refresh();
 
@@ -801,44 +800,20 @@ class SettingsTemplateController extends Controller
 
         $currentPath = $overlay['path'] ?? null;
         $currentDisk = (string) ($overlay['disk'] ?? 'local');
+        if (is_string($currentPath) && $currentPath !== '') {
+            Storage::disk($currentDisk)->delete($currentPath);
+        }
 
         $extension = strtolower($uploadedFile->getClientOriginalExtension() ?: 'png');
         $fileName = Str::slug($template->code).'-'.$overlayKey.'-v'.$template->version.'.'.$extension;
-        $directory = 'print-form-template-assets/'.$template->id;
-        Storage::disk('local')->makeDirectory($directory);
+        // v5 exact persist path: storeAs(..., 'local') under print-form-template-assets/{id}.
+        $path = $uploadedFile->storeAs('print-form-template-assets/'.$template->id, $fileName, 'local');
 
-        // Native write — Flysystem local disk has throw=false and can silently no-op on prod perms.
-        $uniqueName = pathinfo($fileName, PATHINFO_FILENAME).'-'.Str::lower(Str::random(6)).'.'.$extension;
-        $path = $directory.'/'.$uniqueName;
-        $absoluteDir = Storage::disk('local')->path($directory);
-        if (! is_dir($absoluteDir) && ! @mkdir($absoluteDir, 0775, true) && ! is_dir($absoluteDir)) {
+        if (! is_string($path) || $path === '' || ! Storage::disk('local')->exists($path)) {
             $field = $overlayKey === 'internal_signature' ? 'signature_image_file' : 'stamp_image_file';
             throw ValidationException::withMessages([
-                $field => 'Не удалось создать каталог для подписи/печати (storage/app/private). Проверьте права.',
+                $field => 'Не удалось сохранить файл подписи/печати на диск (storeAs). Проверьте права на storage/app/private.',
             ]);
-        }
-
-        $absoluteFile = $absoluteDir.DIRECTORY_SEPARATOR.$uniqueName;
-        $uploadPath = $uploadedFile->getRealPath();
-        $contents = is_string($uploadPath) && $uploadPath !== '' ? @file_get_contents($uploadPath) : false;
-        if ($contents === false) {
-            $contents = $uploadedFile->get();
-        }
-        if (! is_string($contents) || $contents === '' || @file_put_contents($absoluteFile, $contents) === false) {
-            $field = $overlayKey === 'internal_signature' ? 'signature_image_file' : 'stamp_image_file';
-            throw ValidationException::withMessages([
-                $field => 'Не удалось сохранить файл подписи/печати на диск. Проверьте права на storage/app/private.',
-            ]);
-        }
-        if (! is_file($absoluteFile) || ! Storage::disk('local')->exists($path)) {
-            $field = $overlayKey === 'internal_signature' ? 'signature_image_file' : 'stamp_image_file';
-            throw ValidationException::withMessages([
-                $field => 'Файл подписи/печати не найден после записи. Проверьте права на storage/app/private.',
-            ]);
-        }
-
-        if (is_string($currentPath) && $currentPath !== '' && $currentPath !== $path) {
-            Storage::disk($currentDisk)->delete($currentPath);
         }
 
         $overlay['path'] = $path;
