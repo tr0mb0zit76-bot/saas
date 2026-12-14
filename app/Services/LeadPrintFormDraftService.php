@@ -586,7 +586,11 @@ class LeadPrintFormDraftService
         }
 
         $disk = (string) ($overlay['disk'] ?? 'local');
-        if (! Storage::disk($disk)->exists($path)) {
+        $path = ltrim($path, '/');
+
+        try {
+            $prep = PrintFormTemplateDiskSource::prepareLocalPathForPhpWord($disk, $path);
+        } catch (\Throwable) {
             return;
         }
 
@@ -594,16 +598,23 @@ class LeadPrintFormDraftService
         $heightMm = (float) ($overlay['height_mm'] ?? 30);
         $widthPx = max(20, (int) round($widthMm * 3.78));
         $heightPx = max(20, (int) round($heightMm * 3.78));
-        $absolutePath = Storage::disk($disk)->path($path);
 
         $imagePayload = [
-            'path' => $absolutePath,
+            'path' => $prep['path'],
             'width' => $widthPx,
             'height' => $heightPx,
             'ratio' => true,
         ];
 
         $placeholder = PrintFormImageOverlayPlaceholders::placeholderNameForKey($overlayKey, $allOverlays);
-        PhpWordTemplateOverlayImageInjector::injectImageForAllMacroStyles($processor, $placeholder, $imagePayload);
+        try {
+            PhpWordTemplateOverlayImageInjector::injectImageForAllMacroStyles($processor, $placeholder, $imagePayload);
+        } finally {
+            foreach ($prep['tempFiles'] as $tmpPath) {
+                if (is_string($tmpPath) && $tmpPath !== '' && is_file($tmpPath)) {
+                    @unlink($tmpPath);
+                }
+            }
+        }
     }
 }

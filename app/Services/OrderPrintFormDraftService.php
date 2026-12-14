@@ -2137,9 +2137,6 @@ class OrderPrintFormDraftService
         }
 
         $disk = (string) ($overlay['disk'] ?? 'local');
-        if (! Storage::disk($disk)->exists($path)) {
-            return [];
-        }
 
         $resolved = $this->resolveOverlayImageAbsolutePathForPhpWord($disk, $path);
         if ($resolved === null) {
@@ -2172,6 +2169,7 @@ class OrderPrintFormDraftService
      */
     private function resolveOverlayImageAbsolutePathForPhpWord(string $disk, string $path): ?array
     {
+        $path = ltrim($path, '/');
         $filesystem = Storage::disk($disk);
 
         try {
@@ -2183,7 +2181,23 @@ class OrderPrintFormDraftService
             // Flysystem adapters without a local path() throw or return unusable paths.
         }
 
-        $contents = $filesystem->get($path);
+        // Legacy local root before app/private (fa14629e / PrintFormTemplateDiskSource).
+        if ($disk === 'local') {
+            $legacy = storage_path('app/'.$path);
+            if (is_file($legacy)) {
+                return ['absolute' => $legacy, 'cleanup' => []];
+            }
+        }
+
+        try {
+            if (! $filesystem->exists($path)) {
+                return null;
+            }
+            $contents = $filesystem->get($path);
+        } catch (\Throwable) {
+            return null;
+        }
+
         $ext = strtolower((string) pathinfo($path, PATHINFO_EXTENSION));
         if ($ext === '') {
             $ext = 'png';
@@ -2196,7 +2210,9 @@ class OrderPrintFormDraftService
 
         @unlink($tmpBase);
         $absolute = $tmpBase.'.'.$ext;
-        file_put_contents($absolute, $contents);
+        if (file_put_contents($absolute, $contents) === false) {
+            return null;
+        }
 
         return ['absolute' => $absolute, 'cleanup' => [$absolute]];
     }

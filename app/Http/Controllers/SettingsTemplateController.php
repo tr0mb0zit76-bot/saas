@@ -402,23 +402,23 @@ class SettingsTemplateController extends Controller
         $settings = is_array($printFormTemplate->settings) ? $printFormTemplate->settings : [];
 
         $previewMeta = DocumentPreview::inertiaMeta();
-        // Когда Gotenberg доступен, PNG уже вшиваются в PDF (PrintFormOverlayPdfStampService).
-        // HTML-слой нужен только как fallback без PDF — иначе двойные печати.
-        $useHtmlOverlayFallback = ! (bool) ($previewMeta['pdf_preview_available'] ?? false);
-
+        // v5 (38f7c1ec): HTML PNG поверх iframe, пока нет авторитетного workflow PDF.
+        // У settings его нет — Gotenberg часто не рисует VML в промежуточном PDF. Не гасим HTML
+        // из‑за pdf_preview_available (tip 7215a02): burn в PDF не заменяет этот слой.
+        $cacheBuster = $this->draftPreviewCacheBuster($printFormTemplate);
         $signatureOverlayImageUrl = null;
         $stampOverlayImageUrl = null;
-        if ($useHtmlOverlayFallback && $this->overlayAssetExists($printFormTemplate, 'internal_signature')) {
+        if ($this->overlayAssetExists($printFormTemplate, 'internal_signature')) {
             $signatureOverlayImageUrl = route('settings.templates.overlay-asset', [
                 'printFormTemplate' => $printFormTemplate->id,
                 'overlayKey' => 'internal_signature',
-            ]);
+            ]).'?v='.$cacheBuster;
         }
-        if ($useHtmlOverlayFallback && $this->overlayAssetExists($printFormTemplate, 'internal_stamp')) {
+        if ($this->overlayAssetExists($printFormTemplate, 'internal_stamp')) {
             $stampOverlayImageUrl = route('settings.templates.overlay-asset', [
                 'printFormTemplate' => $printFormTemplate->id,
                 'overlayKey' => 'internal_stamp',
-            ]);
+            ]).'?v='.$cacheBuster;
         }
 
         $embedUrl = route('settings.templates.generate-order-draft', [
@@ -426,7 +426,7 @@ class SettingsTemplateController extends Controller
             'order_id' => $order->id,
             'preview' => 1,
             'preview_mode' => 'browser',
-            'cb' => $this->draftPreviewCacheBuster($printFormTemplate),
+            'cb' => $cacheBuster,
         ]);
 
         return Inertia::render('Settings/PrintFormTemplateBrowserPreview', [
@@ -465,17 +465,20 @@ class SettingsTemplateController extends Controller
 
         $order = Order::query()->findOrFail($validated['order_id']);
         $includeOverlays = ! $request->boolean('exclude_overlays');
+        $isBrowserPreview = $request->boolean('preview')
+            && strtolower((string) $request->query('preview_mode', '')) === 'browser';
+
+        // Browser: без VML CRM-offset patch (651e06bc) — патч часто ломает convert / картинки в Gotenberg.
+        // HTML-слой на preview-order показывает PNG; PDF burn не передаём (иначе двойные печати).
         $generatedFile = $this->orderDraftService->generate(
             $printFormTemplate,
             $order,
             $includeOverlays,
             OrderPrintFormContext::forTemplatePreview((int) $order->id),
+            applyVmlOverlayPatch: ! $isBrowserPreview,
         );
 
-        // Browser PDF: Gotenberg часто роняет VML из DOCX — дорисовываем PNG поверх PDF.
-        $overlayTemplate = $includeOverlays ? $printFormTemplate : null;
-
-        return $this->draftResponseBuilder->fromGeneratedFile($request, $generatedFile, $overlayTemplate);
+        return $this->draftResponseBuilder->fromGeneratedFile($request, $generatedFile);
     }
 
     public function generateLeadDraft(Request $request, PrintFormTemplate $printFormTemplate): \Symfony\Component\HttpFoundation\Response
@@ -513,13 +516,13 @@ class SettingsTemplateController extends Controller
         $path = data_get($printFormTemplate->settings, 'image_overlays.'.$overlayKey.'.path');
         $disk = (string) data_get($printFormTemplate->settings, 'image_overlays.'.$overlayKey.'.disk', 'local');
 
-        abort_if(! is_string($path) || $path === '' || ! Storage::disk($disk)->exists($path), 404);
+        abort_if(! is_string($path) || $path === '', 404);
 
-        $contents = Storage::disk($disk)->get($path);
-        $mime = Storage::disk($disk)->mimeType($path) ?: 'application/octet-stream';
+        $resolved = $this->resolveOverlayAssetContents($disk, $path);
+        abort_if($resolved === null, 404);
 
-        return response($contents, 200, [
-            'Content-Type' => $mime,
+        return response($resolved['contents'], 200, [
+            'Content-Type' => $resolved['mime'],
             'Cache-Control' => 'private, max-age=60',
             'Content-Disposition' => 'inline; filename="'.basename($path).'"',
         ]);
@@ -853,7 +856,43 @@ class SettingsTemplateController extends Controller
 
         $disk = (string) data_get($template->settings, 'image_overlays.'.$overlayKey.'.disk', 'local');
 
-        return Storage::disk($disk)->exists($path);
+        return $this->resolveOverlayAssetContents($disk, $path) !== null;
+    }
+
+    /**
+     * Private-disk root + legacy storage/app/{relative} (fa14629e / PrintFormTemplateDiskSource).
+     *
+     * @return array{contents: string, mime: string}|null
+     */
+    private function resolveOverlayAssetContents(string $disk, string $path): ?array
+    {
+        $path = ltrim($path, '/');
+        $filesystem = Storage::disk($disk);
+
+        try {
+            if ($filesystem->exists($path)) {
+                return [
+                    'contents' => (string) $filesystem->get($path),
+                    'mime' => $filesystem->mimeType($path) ?: 'application/octet-stream',
+                ];
+            }
+        } catch (\Throwable) {
+            // fall through to legacy
+        }
+
+        if ($disk === 'local') {
+            $legacy = storage_path('app/'.$path);
+            if (is_file($legacy)) {
+                $mime = mime_content_type($legacy) ?: 'application/octet-stream';
+
+                return [
+                    'contents' => (string) file_get_contents($legacy),
+                    'mime' => $mime,
+                ];
+            }
+        }
+
+        return null;
     }
 
     private function deleteImageOverlayAsset(PrintFormTemplate $template, string $overlayKey): void

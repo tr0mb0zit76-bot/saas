@@ -622,11 +622,29 @@ class OrderPrintDocumentWorkflowService
         foreach (['internal_signature', 'internal_stamp'] as $key) {
             $path = data_get($template->settings, 'image_overlays.'.$key.'.path');
             $disk = (string) data_get($template->settings, 'image_overlays.'.$key.'.disk', 'local');
-            if (! is_string($path) || $path === '' || ! Storage::disk($disk)->exists($path)) {
+            if (! is_string($path) || $path === '') {
+                continue;
+            }
+            $path = ltrim($path, '/');
+            $size = null;
+            try {
+                if (Storage::disk($disk)->exists($path)) {
+                    $size = Storage::disk($disk)->size($path);
+                }
+            } catch (\Throwable) {
+                $size = null;
+            }
+            if ($size === null && $disk === 'local') {
+                $legacy = storage_path('app/'.$path);
+                if (is_file($legacy)) {
+                    $size = filesize($legacy) ?: 0;
+                }
+            }
+            if ($size === null) {
                 continue;
             }
 
-            $parts[] = $key.':'.$path.':'.Storage::disk($disk)->size($path);
+            $parts[] = $key.':'.$path.':'.$size;
         }
 
         if ($parts === []) {
