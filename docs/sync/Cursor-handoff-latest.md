@@ -1,5 +1,58 @@
 # Cursor handoff — Traklo Pro SaaS
 
+**Обновлено:** 2026-12-14 ~12:15 (Europe/Samara) · **ОТДАЙ:** laptop `tr0mbHonor` → home PC **ЗАБРАТЬ** · **Checkout:** `C:\OSPanel\home\saas\saas.local` · **Working tip branch:** `cursor/print-stamp-signature-persist-ed31` · **Prod tip:** `9b1e21a` (`DEPLOY_OK`) · **Prod:** traklo.pro · **Orientum:** tenant `orientum.traklo.pro` (no separate Orientum git checkout on laptop)
+
+## Latest — print stamp / Gotenberg tip (2026-12-14)
+
+### Pull this first (ЗАБРАТЬ)
+1. `cd` saas checkout (prefer single `saas.local`; **do not** add OSPanel worktrees).
+2. `git fetch origin`
+3. Checkout tip: `git checkout cursor/print-stamp-signature-persist-ed31` && `git pull --ff-only` → expect **`9b1e21a`**.
+4. Optional docs-only branch (this file): `cursor/otdat-handoff-laptop-9d06`.
+5. `pwsh -File scripts/sync-docs-to-yandex.ps1 -ExchangeRoot "<Exchange>"` after Yandex sync.
+6. Scope: **SaaS (+ Orientum tenant)** only — **not** v5/CRM.
+
+### Tip / PR focus
+| Item | Ref |
+| --- | --- |
+| Live tip / laptop HEAD | `cursor/print-stamp-signature-persist-ed31` @ **`9b1e21a`** |
+| PR | [#41](https://github.com/tr0mb0zit76-bot/saas/pull/41) print stamp/signature persist + preview |
+| Gotenberg wire | [#38](https://github.com/tr0mb0zit76-bot/saas/pull/38) @ `b2491cd` (ancestor of tip) |
+| Gotenberg prod ops | [#40](https://github.com/tr0mb0zit76-bot/saas/pull/40) |
+| Tip deploy | Actions `49241053231` → **DEPLOY_OK** at `9b1e21a` |
+| Stamp default size | **40×40 mm** (signature 42×18) |
+
+### Decisions (still true)
+- Prefer **one** `saas.local` checkout; duplicate `[saas.local]` in `.osp/project.ini` makes OSPanel red.
+- Tip-deploy: dispatch **branch** ref (`cursor/print-stamp-signature-persist-ed31`), not bare SHA.
+- VTB IBK parked; cash = bank statement **xlsx**.
+- Orientum 1C OData: published EntitySets; never invent data; AA never in Traklo/Orientum.
+- HiveMind SQLite stays **off** Yandex Disk; never put passwords in reports.
+- Do **not** merge PR stack unless user asks.
+
+### Laptop local left intentionally (do not pull / do not commit)
+- Untracked smoke junk only: `cookies*.txt`, `*_login*.html`, `prod_*.html`, `scripts/_playwright/vlhs24-*.mjs`, `scripts/_tmp_api_upload.ps1`, misc `tpl*.json` / `up_*.txt` dumps — **session cookies = secrets**.
+- Stashes exist (old WIP); ignore for ЗАБРАТЬ unless chasing a named stash.
+- No separate Orientum repo on this machine.
+
+### Open / next
+- Continue print-stamp verify on home if needed (Orientum prod seeder logins were rejected earlier; local `saas.local` order ids **2–6**).
+- Merge stack only when asked (#23…#41 lineage).
+- Finance slice2 still parked.
+
+### Home PC checklist (ЗАБРАТЬ)
+1. Wait Yandex Disk `Exchange/saas/` (+ tools if used).
+2. `git fetch` → checkout `cursor/print-stamp-signature-persist-ed31` @ `9b1e21a`.
+3. Sync docs from this tip / handoff branch.
+4. Keep single `saas.local`; no new worktrees.
+5. Skip v5/CRM.
+
+---
+
+## Archive — prior handoff body (starts 2026-12-09 Latest)
+
+# Cursor handoff — Traklo Pro SaaS
+
 **Обновлено:** 2026-12-09 (Europe/Samara) · **Фаза:** Phase 4 + finance redesign · **Checkout branch:** `cursor/uu-widget-gear-layout-6656` (PR #25 tip; handoff docs on tip) · **Code / prod OPEX expand tip:** `d0090ef` (`DEPLOY_OK`) · **Prod domain:** traklo.pro
 
 **Prod Orientum seed check (2026-12-06):** scripts=15, bp=2, book=9, packs class A + demo scripts + AA BP, verification=true.
