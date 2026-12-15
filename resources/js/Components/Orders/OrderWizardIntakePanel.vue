@@ -1,4 +1,6 @@
 <script setup>
+import ServiceHint from '@/Components/Crm/ServiceHint.vue';
+
 defineProps({
     intakeLoading: { type: Boolean, default: false },
     intakeSelectedFile: { type: Object, default: null },
@@ -12,9 +14,11 @@ defineEmits(['file-selected', 'extract', 'apply']);
 <template>
     <div class="mb-4 rounded-xl border border-sky-200 bg-sky-50/80 px-4 py-3 dark:border-sky-900/50 dark:bg-sky-950/20">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
+            <div class="flex items-center gap-2">
                 <div class="text-sm font-semibold text-sky-950 dark:text-sky-100">Заполнить из заявки заказчика</div>
-                <p class="mt-1 text-xs text-sky-900/80 dark:text-sky-200/80">PDF или DOCX с текстовым слоем. Данные попадут в форму — проверьте перед сохранением.</p>
+                <ServiceHint>
+                    <p>PDF или DOCX с текстовым слоем. Данные попадут в форму — проверьте перед сохранением.</p>
+                </ServiceHint>
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <input

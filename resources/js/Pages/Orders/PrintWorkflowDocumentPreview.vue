@@ -34,11 +34,13 @@
                 class="space-y-3 rounded-xl border border-zinc-200 bg-white p-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
             >
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div>
+                    <div class="flex items-center gap-2">
                         <div class="text-sm font-semibold">Позиционирование подписи и печати</div>
-                        <div class="text-xs text-zinc-500 dark:text-zinc-400">
-                            Включи режим позиционирования, прокрути страницу документа и перетяни объекты.
-                        </div>
+                        <ServiceHint>
+                            <p>
+                                Включи режим позиционирования, прокрути страницу документа и перетяни объекты.
+                            </p>
+                        </ServiceHint>
                     </div>
                     <label class="inline-flex items-center gap-2 text-sm">
                         <input v-model="positionModeEnabled" type="checkbox" class="rounded border-zinc-300" />
@@ -80,11 +82,11 @@
             >
                 <div
                     v-if="!canEmbedPdfPreview"
-                    class="flex min-h-[480px] flex-col items-center justify-center gap-4 p-8 text-center"
+                    class="flex flex-col items-center justify-center gap-3 border-b border-amber-200 bg-amber-50 px-4 py-3 text-center dark:border-amber-900/60 dark:bg-amber-950/40"
                 >
-                    <p class="max-w-lg text-sm text-zinc-600 dark:text-zinc-300">
-                        Встроенный предпросмотр в браузере доступен только для PDF (нужен Gotenberg).
-                        DOCX во фрейме Chrome не открывает — откройте файл отдельно или скачайте.
+                    <p class="max-w-lg text-sm text-amber-950 dark:text-amber-100">
+                        Встроенный PDF недоступен (нужен Gotenberg). Подпись/печать показаны по якорям шаблона;
+                        DOCX откройте отдельно.
                     </p>
                     <a
                         :href="embedUrl"
@@ -95,9 +97,9 @@
                         Открыть черновик в новой вкладке
                     </a>
                 </div>
-
-                <div v-else ref="overlayCanvas" class="relative mx-auto w-full min-w-0 max-w-none" :style="canvasStyle">
+                <div ref="overlayCanvas" class="relative mx-auto w-full min-w-0 max-w-none bg-white dark:bg-zinc-950" :style="canvasStyle">
                     <iframe
+                        v-if="canEmbedPdfPreview"
                         :src="embedUrl"
                         :class="iframePointerEventsClass"
                         class="absolute inset-0 h-full w-full border-0"
@@ -225,6 +227,7 @@
 <script setup>
 import { Link, router } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import ServiceHint from '@/Components/Crm/ServiceHint.vue';
 import CrmLayout from '@/Layouts/CrmLayout.vue';
 import { crmBtnCreate } from '@/support/crmUi.js';
 import {

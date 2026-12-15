@@ -52,10 +52,15 @@
 
         <template v-if="pageTab === 'aliases'">
             <section :class="`${crmPanel} p-4 space-y-4`">
-                <p class="text-sm text-zinc-600 dark:text-zinc-300">
-                    Добавьте короткое имя макроса для DOCX и выберите сопоставление из справочника платформы.
-                    Произвольные пути данных недоступны — только список ниже.
-                </p>
+                <div class="flex items-center gap-2">
+                    <h2 class="text-sm font-medium text-zinc-800 dark:text-zinc-100">Свои макросы DOCX</h2>
+                    <ServiceHint>
+                        <p>
+                            Добавьте короткое имя макроса для DOCX и выберите сопоставление из справочника платформы.
+                            Произвольные пути данных недоступны — только список ниже.
+                        </p>
+                    </ServiceHint>
+                </div>
                 <div class="space-y-3">
                     <div
                         v-for="(row, index) in aliasForm"
@@ -302,15 +307,18 @@
                             </label>
                         </div>
 
-                        <p class="shrink-0 text-xs leading-snug text-zinc-500 dark:text-zinc-400">
-                            <template v-if="basicTermsContractorId">
-                                Условия для выбранного контрагента перекрывают общие при печати договора-заявки с его участием.
-                                Пустой список — контрагент использует общие условия.
-                            </template>
-                            <template v-else>
-                                Эти пункты подставляются в DOCX для всех заказчиков или перевозчиков, если нет переопределения на контрагента или в заказе.
-                            </template>
-                        </p>
+                        <div class="flex shrink-0 items-center gap-2">
+                            <span class="text-xs font-medium text-zinc-600 dark:text-zinc-300">Правила подстановки</span>
+                            <ServiceHint>
+                                <p v-if="basicTermsContractorId">
+                                    Условия для выбранного контрагента перекрывают общие при печати договора-заявки с его участием.
+                                    Пустой список — контрагент использует общие условия.
+                                </p>
+                                <p v-else>
+                                    Эти пункты подставляются в DOCX для всех заказчиков или перевозчиков, если нет переопределения на контрагента или в заказе.
+                                </p>
+                            </ServiceHint>
+                        </div>
 
                         <div class="min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain pr-1">
                             <div
@@ -388,21 +396,23 @@
                         </div>
                     </div>
 
-                    <aside class="min-h-0 overflow-y-auto overscroll-contain rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-sm dark:border-zinc-700 dark:bg-zinc-900/50 lg:max-h-full">
+                    <aside class="flex min-h-0 items-start gap-2 rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-sm dark:border-zinc-700 dark:bg-zinc-900/50">
                         <div class="font-medium">Плейсхолдеры в DOCX</div>
-                        <p class="mt-2 text-zinc-600 dark:text-zinc-300">
-                            В таблице шаблона укажите строку с макросами PhpWord cloneRow. Якорь — поле с суффиксом
-                            <code class="rounded bg-zinc-200 px-1 dark:bg-zinc-800">{{ activeBasicTermsPlaceholderHelp.anchor }}</code>.
-                        </p>
-                        <ul class="mt-3 space-y-1 font-mono text-xs text-zinc-700 dark:text-zinc-200">
-                            <li v-for="macro in activeBasicTermsPlaceholderHelp.macros" :key="macro">
-                                ${ {{ macro }} }
-                            </li>
-                        </ul>
-                        <p class="mt-4 text-xs text-zinc-500 dark:text-zinc-400">
-                            При печати: сначала условия из заказа (если заданы), иначе для контрагента, иначе общие.
-                            Сохранение набора для контрагента доступно здесь; правки в конкретной заявке — отдельным этапом.
-                        </p>
+                        <ServiceHint align="right">
+                            <p>
+                                В таблице шаблона укажите строку с макросами PhpWord cloneRow. Якорь — поле с суффиксом
+                                <code class="rounded bg-zinc-200 px-1 dark:bg-zinc-800">{{ activeBasicTermsPlaceholderHelp.anchor }}</code>.
+                            </p>
+                            <ul class="space-y-1 font-mono text-[11px] text-zinc-700 dark:text-zinc-200">
+                                <li v-for="macro in activeBasicTermsPlaceholderHelp.macros" :key="macro">
+                                    ${{ '{' }}{{ macro }}{{ '}' }}
+                                </li>
+                            </ul>
+                            <p>
+                                При печати: сначала условия из заказа (если заданы), иначе для контрагента, иначе общие.
+                                Сохранение набора для контрагента доступно здесь; правки в конкретной заявке — отдельным этапом.
+                            </p>
+                        </ServiceHint>
                     </aside>
                 </div>
             </template>
@@ -523,8 +533,11 @@
                                                 {{ option.name }}
                                             </option>
                                         </select>
-                                        <div class="text-xs text-zinc-500 dark:text-zinc-400">
-                                            Обязательно для DOCX контрагента — шаблон применяется только к этому контрагенту.
+                                        <div class="flex items-center gap-2">
+                                            <span class="text-xs text-zinc-500 dark:text-zinc-400">Обязательно для DOCX контрагента</span>
+                                            <ServiceHint>
+                                                <p>Шаблон применяется только к выбранному контрагенту.</p>
+                                            </ServiceHint>
                                         </div>
                                         <div v-if="form.errors.contractor_id" class="text-sm text-rose-600">{{ form.errors.contractor_id }}</div>
                                     </div>
@@ -539,8 +552,11 @@
                                                 {{ option.name }}
                                             </option>
                                         </select>
-                                        <div class="text-xs text-zinc-500 dark:text-zinc-400">
-                                            Если указана — шаблон предлагается только для заказов с этой «нашей» компанией.
+                                        <div class="flex items-center gap-2">
+                                            <span class="text-xs text-zinc-500 dark:text-zinc-400">Фильтр по своей компании</span>
+                                            <ServiceHint>
+                                                <p>Если указана — шаблон предлагается только для заказов с этой «нашей» компанией.</p>
+                                            </ServiceHint>
                                         </div>
                                         <div v-if="form.errors.own_company_id" class="text-sm text-rose-600">{{ form.errors.own_company_id }}</div>
                                     </div>
@@ -551,15 +567,25 @@
                                                 {{ option.label }}
                                             </option>
                                         </select>
-                                        <div class="text-xs text-zinc-500 dark:text-zinc-400">
-                                            Для внутрироссийских и международных заказов можно задать разные формы по умолчанию.
+                                        <div class="flex items-center gap-2">
+                                            <span class="text-xs text-zinc-500 dark:text-zinc-400">Фильтр по типу перевозки</span>
+                                            <ServiceHint>
+                                                <p>Для внутрироссийских и международных заказов можно задать разные формы по умолчанию.</p>
+                                            </ServiceHint>
                                         </div>
                                         <div v-if="form.errors.transport_scope" class="text-sm text-rose-600">{{ form.errors.transport_scope }}</div>
                                     </div>
                                 </div>
 
                                 <div class="space-y-2">
-                                    <label class="text-sm font-medium">Исходный DOCX</label>
+                                    <div class="flex items-center gap-2">
+                                        <label class="text-sm font-medium">Исходный DOCX</label>
+                                        <ServiceHint>
+                                            <p>
+                                                Для системного шаблона файл можно не загружать сейчас. Для DOCX контрагента файл обязателен.
+                                            </p>
+                                        </ServiceHint>
+                                    </div>
                                     <input
                                         ref="sourceDocxFileInputRef"
                                         type="file"
@@ -567,9 +593,6 @@
                                         class="field file:mr-3 file:border-0 file:bg-zinc-100 file:px-3 file:py-2 file:text-sm dark:file:bg-zinc-800"
                                         @change="onFileChange"
                                     />
-                                    <div class="text-xs text-zinc-500 dark:text-zinc-400">
-                                        Для системного шаблона файл можно не загружать сейчас. Для DOCX контрагента файл обязателен.
-                                    </div>
                                     <div v-if="editingTemplate?.original_filename" class="text-xs text-zinc-500 dark:text-zinc-400">
                                         Текущий файл: {{ editingTemplate.original_filename }}
                                     </div>
@@ -580,15 +603,28 @@
                                 </div>
 
                                 <div class="border border-zinc-200 p-4 dark:border-zinc-800">
-                                    <div class="mb-3 text-sm font-medium">Подпись и печать для DOCX</div>
-                                    <p class="mb-3 text-xs text-zinc-500 dark:text-zinc-400">
-                                        Это <span class="font-medium">отдельные поля картинок</span> (PhpWord
-                                        <span class="font-mono">setImageValue</span>), не текстовые плейсхолдеры из блока ниже. В DOCX должны быть макросы в том же виде, что задаёте здесь, например
-                                        <span class="font-mono">${signature}</span> и
-                                        <span class="font-mono">${stamp}</span> или
-                                        <span class="font-mono">&#123;&#123;stamp&#125;&#125;</span> — оба стиля макросов обрабатываются. После выбора файла нажмите «Сохранить» внизу окна.
-                                        Для фона под печатью лучше <span class="font-medium">PNG с прозрачностью</span> — в итоговом PDF через LibreOffice/Gotenberg она обычно сохраняется лучше, чем в HTML-предпросмотре.
-                                    </p>
+                                    <div class="mb-3 flex items-center gap-2">
+                                        <div class="text-sm font-medium">Подпись и печать для DOCX</div>
+                                        <ServiceHint>
+                                            <p>
+                                                Это <span class="font-medium">отдельные поля картинок</span>
+                                                (PhpWord <span class="font-mono">setImageValue</span>), не текстовые плейсхолдеры из блока «Плейсхолдеры».
+                                            </p>
+                                            <p>
+                                                В DOCX нужны макросы в том же виде, что задаёте здесь, например
+                                                <span class="font-mono">${signature}</span> и
+                                                <span class="font-mono">${stamp}</span>
+                                                или
+                                                <span class="font-mono">&#123;&#123;stamp&#125;&#125;</span>
+                                                — оба стиля обрабатываются. После выбора файла нажмите «Сохранить» внизу окна.
+                                            </p>
+                                            <p>
+                                                Для фона под печатью лучше
+                                                <span class="font-medium">PNG с прозрачностью</span>
+                                                — в PDF через LibreOffice/Gotenberg она обычно сохраняется лучше, чем в HTML-предпросмотре.
+                                            </p>
+                                        </ServiceHint>
+                                    </div>
                                     <div class="grid gap-4 md:grid-cols-2">
                                         <div class="space-y-2">
                                             <label class="text-sm font-medium">Плейсхолдер подписи</label>
@@ -609,16 +645,26 @@
                                         <div class="space-y-2 rounded-xl border border-zinc-100 p-3 dark:border-zinc-800">
                                             <label class="text-sm font-medium">Файл подписи</label>
                                             <input
+                                                ref="signatureImageFileInputRef"
                                                 type="file"
                                                 name="signature_image_file"
                                                 accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
                                                 class="field file:mr-3 file:border-0 file:bg-zinc-100 file:px-3 file:py-2 file:text-sm dark:file:bg-zinc-800"
                                                 @change="onSignatureImageFileChange"
                                             />
+                                            <div
+                                                v-if="editingTemplate?.has_signature_image && editingTemplate?.signature_image_original_filename"
+                                                class="text-xs text-zinc-500 dark:text-zinc-400"
+                                            >
+                                                Текущий файл: {{ editingTemplate.signature_image_original_filename }}
+                                            </div>
+                                            <div v-else-if="editingTemplate?.has_signature_image" class="text-xs text-zinc-500 dark:text-zinc-400">
+                                                Текущий файл сохранён на сервере
+                                            </div>
                                             <div v-if="form.errors.signature_image_file" class="text-sm text-rose-600">{{ form.errors.signature_image_file }}</div>
                                             <img
-                                                v-if="editingTemplate?.signature_image_preview_url"
-                                                :src="editingTemplate.signature_image_preview_url"
+                                                v-if="signatureImagePreviewSrc"
+                                                :src="signatureImagePreviewSrc"
                                                 alt="Подпись"
                                                 class="mt-2 max-h-20 rounded border border-zinc-200 object-contain dark:border-zinc-700"
                                             />
@@ -626,16 +672,26 @@
                                         <div class="space-y-2 rounded-xl border border-zinc-100 p-3 dark:border-zinc-800">
                                             <label class="text-sm font-medium">Файл печати</label>
                                             <input
+                                                ref="stampImageFileInputRef"
                                                 type="file"
                                                 name="stamp_image_file"
                                                 accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
                                                 class="field file:mr-3 file:border-0 file:bg-zinc-100 file:px-3 file:py-2 file:text-sm dark:file:bg-zinc-800"
                                                 @change="onStampImageFileChange"
                                             />
+                                            <div
+                                                v-if="editingTemplate?.has_stamp_image && editingTemplate?.stamp_image_original_filename"
+                                                class="text-xs text-zinc-500 dark:text-zinc-400"
+                                            >
+                                                Текущий файл: {{ editingTemplate.stamp_image_original_filename }}
+                                            </div>
+                                            <div v-else-if="editingTemplate?.has_stamp_image" class="text-xs text-zinc-500 dark:text-zinc-400">
+                                                Текущий файл сохранён на сервере
+                                            </div>
                                             <div v-if="form.errors.stamp_image_file" class="text-sm text-rose-600">{{ form.errors.stamp_image_file }}</div>
                                             <img
-                                                v-if="editingTemplate?.stamp_image_preview_url"
-                                                :src="editingTemplate.stamp_image_preview_url"
+                                                v-if="stampImagePreviewSrc"
+                                                :src="stampImagePreviewSrc"
                                                 alt="Печать"
                                                 class="mt-2 max-h-20 rounded border border-zinc-200 object-contain dark:border-zinc-700"
                                             />
@@ -679,9 +735,14 @@
                                     <label class="mt-3 flex items-start gap-3 rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
                                         <input v-model="form.apply_crm_overlay_offsets" type="checkbox" class="mt-1 rounded border-zinc-300" />
                                         <div>
-                                            <div class="text-sm font-medium">Смещения и привязка к странице из CRM</div>
-                                            <div class="text-xs text-zinc-500 dark:text-zinc-400">
-                                                Если выключено, подпись и печать вставляются только в местах плейсхолдеров DOCX (размеры ниже сохраняются; сдвиги из CRM к файлу не применяются).
+                                            <div class="flex items-center gap-2">
+                                                <div class="text-sm font-medium">Смещения и привязка к странице из CRM</div>
+                                                <ServiceHint @click.stop>
+                                                    <p>
+                                                        Если выключено, подпись и печать вставляются только в местах плейсхолдеров DOCX
+                                                        (размеры сохраняются; сдвиги из CRM к файлу не применяются).
+                                                    </p>
+                                                </ServiceHint>
                                             </div>
                                         </div>
                                     </label>
@@ -690,7 +751,15 @@
                                         v-if="editingTemplate !== null && editingTemplate.has_source_file"
                                         class="mt-4 space-y-3 border-t border-zinc-200 pt-4 dark:border-zinc-800"
                                     >
-                                        <div class="text-sm font-medium">Тестовая генерация DOCX</div>
+                                        <div class="flex items-center gap-2">
+                                            <div class="text-sm font-medium">Тестовая генерация DOCX</div>
+                                            <ServiceHint>
+                                                <p>
+                                                    После первого сохранения с файлом DOCX откроется тестовая генерация по ID заказа или лида.
+                                                    Без загруженного DOCX кнопки предпросмотра и скачивания недоступны.
+                                                </p>
+                                            </ServiceHint>
+                                        </div>
                                     <div v-if="form.entity_type === 'order'" class="space-y-3">
                                         <div class="space-y-2">
                                             <label class="text-sm font-medium">ID заказа</label>
@@ -741,9 +810,6 @@
                                     <p v-else-if="editingTemplate !== null && !editingTemplate.has_source_file" class="mt-3 text-xs text-amber-800 dark:text-amber-200">
                                         Сохраните шаблон с загруженным DOCX — здесь появятся кнопки предпросмотра и скачивания.
                                     </p>
-                                    <p v-else class="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
-                                        После первого сохранения с файлом DOCX откроется тестовая генерация по ID заказа или лида.
-                                    </p>
                                 </div>
                             </div>
 
@@ -754,15 +820,21 @@
                                         <label class="flex items-start gap-3">
                                             <input v-model="form.is_default" type="checkbox" class="mt-1 rounded border-zinc-300" />
                                             <div>
-                                                <div class="text-sm font-medium">Шаблон по умолчанию</div>
-                                                <div class="text-xs text-zinc-500">
-                                                    Для комбинации: тип документа, сторона печати (заказчик или перевозчик),
-                                                    своя компания и тип перевозки. У заказчика и перевозчика — отдельные дефолты.
-                                                    При нескольких «наших» компаниях для дефолта обязательно укажите «Свою компанию» выше.
+                                                <div class="flex items-center gap-2">
+                                                    <div class="text-sm font-medium">Шаблон по умолчанию</div>
+                                                    <ServiceHint @click.stop>
+                                                        <p>
+                                                            Для комбинации: тип документа, сторона печати (заказчик или перевозчик),
+                                                            своя компания и тип перевозки. У заказчика и перевозчика — отдельные дефолты.
+                                                        </p>
+                                                        <p>
+                                                            При нескольких «наших» компаниях для дефолта обязательно укажите «Свою компанию» выше.
+                                                        </p>
+                                                    </ServiceHint>
                                                 </div>
                                                 <p
                                                     v-if="form.is_default && ownCompanyOptions.length > 1 && !form.own_company_id"
-                                                    class="text-xs text-amber-700 dark:text-amber-300"
+                                                    class="mt-1 text-xs text-amber-700 dark:text-amber-300"
                                                 >
                                                     Выберите свою компанию — иначе дефолт одной компании заменит дефолт другой.
                                                 </p>
@@ -776,30 +848,42 @@
                                     <div class="space-y-3">
                                         <label class="flex items-start gap-3">
                                             <input v-model="form.requires_internal_signature" type="checkbox" class="mt-1 rounded border-zinc-300" />
-                                            <div>
+                                            <div class="flex items-center gap-2">
                                                 <div class="text-sm font-medium">Нужна внутренняя подпись</div>
-                                                <div class="text-xs text-zinc-500">В шаблоне будет включён контур внутренней подписи и печати.</div>
+                                                <ServiceHint @click.stop>
+                                                    <p>В шаблоне будет включён контур внутренней подписи и печати.</p>
+                                                </ServiceHint>
                                             </div>
                                         </label>
                                         <label class="flex items-start gap-3">
                                             <input v-model="form.requires_counterparty_signature" type="checkbox" class="mt-1 rounded border-zinc-300" />
-                                            <div>
+                                            <div class="flex items-center gap-2">
                                                 <div class="text-sm font-medium">Нужна подпись контрагента</div>
-                                                <div class="text-xs text-zinc-500">Шаблон участвует в двустороннем согласовании.</div>
+                                                <ServiceHint @click.stop>
+                                                    <p>Шаблон участвует в двустороннем согласовании.</p>
+                                                </ServiceHint>
                                             </div>
                                         </label>
                                         <label class="flex items-start gap-3">
                                             <input v-model="form.is_active" type="checkbox" class="mt-1 rounded border-zinc-300" />
-                                            <div>
+                                            <div class="flex items-center gap-2">
                                                 <div class="text-sm font-medium">Шаблон активен</div>
-                                                <div class="text-xs text-zinc-500">Неактивные шаблоны не предлагаются для генерации.</div>
+                                                <ServiceHint @click.stop>
+                                                    <p>Неактивные шаблоны не предлагаются для генерации.</p>
+                                                </ServiceHint>
                                             </div>
                                         </label>
                                     </div>
                                 </div>
 
-                                <div class="border border-zinc-200 p-4 text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
-                                    Следующий этап после этого экрана: разбор плейсхолдеров, генерация DOCX, внедрение подписи и печати, финальная конвертация в PDF.
+                                <div class="flex items-center gap-2 border border-zinc-200 p-4 text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+                                    <span>Как устроена генерация</span>
+                                    <ServiceHint>
+                                        <p>
+                                            Следующий этап после этого экрана: разбор плейсхолдеров, генерация DOCX,
+                                            внедрение подписи и печати, финальная конвертация в PDF.
+                                        </p>
+                                    </ServiceHint>
                                 </div>
                             </div>
                         </div>
@@ -809,10 +893,20 @@
                             class="min-h-0 flex-1 overflow-y-auto px-5 py-5"
                         >
                             <div class="border border-zinc-200 p-4 dark:border-zinc-800">
-                                <div class="mb-3 text-sm font-medium">Сопоставление плейсхолдеров (текст и данные)</div>
-                                <p class="mb-3 text-xs text-zinc-500 dark:text-zinc-400">
-                                    Подстановки заказа/лида. Плейсхолдеры подписи и печати — в блоке «Основное» → «Подпись и печать для DOCX».
-                                </p>
+                                <div class="mb-3 flex items-center gap-2">
+                                    <div class="text-sm font-medium">Сопоставление плейсхолдеров (текст и данные)</div>
+                                    <ServiceHint>
+                                        <p>
+                                            Здесь — подстановки заказа/лида. Плейсхолдеры подписи и печати настраиваются в блоке
+                                            «Основное» → «Подпись и печать для DOCX».
+                                        </p>
+                                        <p>
+                                            В списке — итоговое сопоставление (сохранённое в БД + автоправила для типовых имён).
+                                            Пустое поле не перезаписывает legacy-алиасы при генерации. Нажмите «Сохранить»,
+                                            чтобы зафиксировать явные привязки в БД.
+                                        </p>
+                                    </ServiceHint>
+                                </div>
                                     <div v-if="form.variable_mappings.length > 0" class="grid gap-4 md:grid-cols-2">
                                     <div
                                         v-for="(mapping, index) in form.variable_mappings"
@@ -837,9 +931,6 @@
                                 <div v-else class="text-sm text-zinc-500 dark:text-zinc-400">
                                     Сначала загрузи DOCX или открой шаблон, в котором уже обнаружены плейсхолдеры.
                                 </div>
-                                <p class="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
-                                    В списке — итоговое сопоставление (сохранённое в БД + автоправила для типовых имён). Пустое поле не перезаписывает legacy-алиасы при генерации. Нажмите «Сохранить», чтобы зафиксировать явные привязки в БД.
-                                </p>
                             </div>
                         </div>
 
@@ -946,11 +1037,12 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, markRaw, nextTick, onMounted, ref, shallowRef, toRaw, watch } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
 import { FileText, ChevronDown, ChevronUp, Pencil, Plus, Trash2, X } from 'lucide-vue-next';
 import CrmLayout from '@/Layouts/CrmLayout.vue';
 import CrmPageHeader from '@/Components/Crm/CrmPageHeader.vue';
+import ServiceHint from '@/Components/Crm/ServiceHint.vue';
 import { shouldHideFromVariableMapping } from '@/support/printFormClonePlaceholders.js';
 import {
     crmBtnCreate,
@@ -978,6 +1070,10 @@ const props = defineProps({
     templates: {
         type: Array,
         default: () => [],
+    },
+    editTemplateId: {
+        type: Number,
+        default: null,
     },
     contractorOptions: {
         type: Array,
@@ -1268,9 +1364,119 @@ function saveBasicTerms() {
 const showModal = ref(false);
 const editingTemplate = ref(null);
 const sourceDocxFileInputRef = ref(null);
+const signatureImageFileInputRef = ref(null);
+const stampImageFileInputRef = ref(null);
+/** Plain (non-proxied) File picks — never store upload bytes on useForm(). */
+const pendingSourceFile = shallowRef(null);
+const pendingSignatureFile = shallowRef(null);
+const pendingStampFile = shallowRef(null);
+const pendingSignaturePreviewUrl = ref(null);
+const pendingStampPreviewUrl = ref(null);
 const templateModalTab = ref('main');
 const previewOrderId = ref('');
 const previewLeadId = ref('');
+
+const signatureImagePreviewSrc = computed(
+    () => pendingSignaturePreviewUrl.value || editingTemplate.value?.signature_image_preview_url || null,
+);
+const stampImagePreviewSrc = computed(
+    () => pendingStampPreviewUrl.value || editingTemplate.value?.stamp_image_preview_url || null,
+);
+
+function revokePendingOverlayPreview(kind) {
+    if (kind === 'signature' || kind === 'both') {
+        if (pendingSignaturePreviewUrl.value) {
+            URL.revokeObjectURL(pendingSignaturePreviewUrl.value);
+            pendingSignaturePreviewUrl.value = null;
+        }
+    }
+    if (kind === 'stamp' || kind === 'both') {
+        if (pendingStampPreviewUrl.value) {
+            URL.revokeObjectURL(pendingStampPreviewUrl.value);
+            pendingStampPreviewUrl.value = null;
+        }
+    }
+}
+
+function clearOverlayFileInputs() {
+    form.signature_image_file = null;
+    form.stamp_image_file = null;
+    form.source_file = null;
+    pendingSignatureFile.value = null;
+    pendingStampFile.value = null;
+    pendingSourceFile.value = null;
+    if (signatureImageFileInputRef.value) {
+        signatureImageFileInputRef.value.value = '';
+    }
+    if (stampImageFileInputRef.value) {
+        stampImageFileInputRef.value.value = '';
+    }
+    if (sourceDocxFileInputRef.value) {
+        sourceDocxFileInputRef.value.value = '';
+    }
+}
+
+/**
+ * Vue reactive / useForm wraps File in a Proxy: `instanceof File` stays true, but
+ * `FormData.append` throws "parameter 2 is not of type 'Blob'" (or sends an empty
+ * part). Keep picks in shallowRef + rebuild File from the native input bytes.
+ */
+function plainFileFromNativeInput(inputRef) {
+    const native = inputRef?.value?.files?.[0] ?? null;
+    if (!native || !(native.size > 0)) {
+        return null;
+    }
+    try {
+        return new File([native], native.name, {
+            type: native.type || 'application/octet-stream',
+            lastModified: native.lastModified || Date.now(),
+        });
+    } catch {
+        return null;
+    }
+}
+
+function plainFileFromPending(pending) {
+    const file = pending?.value ?? null;
+    if (!file || !(file.size > 0)) {
+        return null;
+    }
+    try {
+        return new File([file], file.name, {
+            type: file.type || 'application/octet-stream',
+            lastModified: file.lastModified || Date.now(),
+        });
+    } catch {
+        return null;
+    }
+}
+
+function withTemplateFiles(data) {
+    const payload = { ...toRaw(data) };
+    // Never send useForm()'s proxied file slots — they break FormData.append.
+    delete payload.signature_image_file;
+    delete payload.stamp_image_file;
+    delete payload.source_file;
+
+    const signature = plainFileFromNativeInput(signatureImageFileInputRef)
+        ?? plainFileFromPending(pendingSignatureFile);
+    const stamp = plainFileFromNativeInput(stampImageFileInputRef)
+        ?? plainFileFromPending(pendingStampFile);
+    const source = plainFileFromNativeInput(sourceDocxFileInputRef)
+        ?? plainFileFromPending(pendingSourceFile);
+
+    if (signature) {
+        payload.signature_image_file = signature;
+    }
+    if (stamp) {
+        payload.stamp_image_file = stamp;
+    }
+    if (source) {
+        payload.source_file = source;
+    }
+
+    return payload;
+}
 
 const form = useForm({
     code: '',
@@ -1295,8 +1501,8 @@ const form = useForm({
     signature_image_height_mm: 18,
     signature_image_offset_x_mm: 0,
     signature_image_offset_y_mm: 0,
-    stamp_image_width_mm: 30,
-    stamp_image_height_mm: 30,
+    stamp_image_width_mm: 40,
+    stamp_image_height_mm: 40,
     stamp_image_offset_x_mm: 0,
     stamp_image_offset_y_mm: 0,
     apply_crm_overlay_offsets: true,
@@ -1339,13 +1545,13 @@ function resetForm() {
     form.signature_image_height_mm = 18;
     form.signature_image_offset_x_mm = 0;
     form.signature_image_offset_y_mm = 0;
-    form.stamp_image_width_mm = 30;
-    form.stamp_image_height_mm = 30;
+    form.stamp_image_width_mm = 40;
+    form.stamp_image_height_mm = 40;
     form.stamp_image_offset_x_mm = 0;
     form.stamp_image_offset_y_mm = 0;
     form.apply_crm_overlay_offsets = true;
-    form.signature_image_file = null;
-    form.stamp_image_file = null;
+    clearOverlayFileInputs();
+    revokePendingOverlayPreview('both');
     previewOrderId.value = '';
     previewLeadId.value = '';
 }
@@ -1382,13 +1588,13 @@ function openEditModal(template) {
     form.signature_image_height_mm = Number(template.signature_image_height_mm ?? 18);
     form.signature_image_offset_x_mm = Number(template.signature_image_offset_x_mm ?? 0);
     form.signature_image_offset_y_mm = Number(template.signature_image_offset_y_mm ?? 0);
-    form.stamp_image_width_mm = Number(template.stamp_image_width_mm ?? 30);
-    form.stamp_image_height_mm = Number(template.stamp_image_height_mm ?? 30);
+    form.stamp_image_width_mm = Number(template.stamp_image_width_mm ?? 40);
+    form.stamp_image_height_mm = Number(template.stamp_image_height_mm ?? 40);
     form.stamp_image_offset_x_mm = Number(template.stamp_image_offset_x_mm ?? 0);
     form.stamp_image_offset_y_mm = Number(template.stamp_image_offset_y_mm ?? 0);
     form.apply_crm_overlay_offsets = template.apply_crm_overlay_offsets !== false;
-    form.signature_image_file = null;
-    form.stamp_image_file = null;
+    clearOverlayFileInputs();
+    revokePendingOverlayPreview('both');
     previewOrderId.value = '';
     previewLeadId.value = '';
     templateModalTab.value = 'main';
@@ -1420,6 +1626,7 @@ function previewTemplateFromRow(template) {
             return;
         }
         previewOrderId.value = orderId;
+        // v5: open generate-order-draft PDF/DOCX directly (PhpWord setImageValue overlays).
         window.open(
             route('settings.templates.generate-order-draft', {
                 printFormTemplate: template.id,
@@ -1462,15 +1669,30 @@ function closeModal() {
 }
 
 function onFileChange(event) {
-    form.source_file = event.target.files?.[0] ?? null;
+    const file = event.target.files?.[0] ?? null;
+    pendingSourceFile.value = file ? markRaw(file) : null;
+    // Keep useForm slot null — proxied Files break multipart (see withTemplateFiles).
+    form.source_file = null;
 }
 
 function onSignatureImageFileChange(event) {
-    form.signature_image_file = event.target.files?.[0] ?? null;
+    const file = event.target.files?.[0] ?? null;
+    pendingSignatureFile.value = file ? markRaw(file) : null;
+    form.signature_image_file = null;
+    revokePendingOverlayPreview('signature');
+    if (file && typeof file === 'object' && typeof file.size === 'number' && file.size > 0) {
+        pendingSignaturePreviewUrl.value = URL.createObjectURL(file);
+    }
 }
 
 function onStampImageFileChange(event) {
-    form.stamp_image_file = event.target.files?.[0] ?? null;
+    const file = event.target.files?.[0] ?? null;
+    pendingStampFile.value = file ? markRaw(file) : null;
+    form.stamp_image_file = null;
+    revokePendingOverlayPreview('stamp');
+    if (file && typeof file === 'object' && typeof file.size === 'number' && file.size > 0) {
+        pendingStampPreviewUrl.value = URL.createObjectURL(file);
+    }
 }
 
 function labelFor(options, value) {
@@ -1559,7 +1781,11 @@ function resyncEditingTemplateFromTemplatesList(templatesList) {
     const cur = editingTemplate.value;
     const varsEqual = JSON.stringify(cur.variables ?? []) === JSON.stringify(fresh.variables ?? []);
     const metaEqual = cur.updated_at === fresh.updated_at && cur.version === fresh.version && cur.original_filename === fresh.original_filename;
-    if (varsEqual && metaEqual) {
+    const overlayEqual = cur.has_signature_image === fresh.has_signature_image
+        && cur.has_stamp_image === fresh.has_stamp_image
+        && cur.signature_image_preview_url === fresh.signature_image_preview_url
+        && cur.stamp_image_preview_url === fresh.stamp_image_preview_url;
+    if (varsEqual && metaEqual && overlayEqual) {
         return;
     }
     editingTemplate.value = fresh;
@@ -1568,7 +1794,26 @@ function resyncEditingTemplateFromTemplatesList(templatesList) {
     if (sourceDocxFileInputRef.value) {
         sourceDocxFileInputRef.value.value = '';
     }
+    // Drop stale File handles; keep blob thumbs until server URLs arrive.
+    clearOverlayFileInputs();
+    if (fresh.has_signature_image && fresh.signature_image_preview_url) {
+        revokePendingOverlayPreview('signature');
+    }
+    if (fresh.has_stamp_image && fresh.stamp_image_preview_url) {
+        revokePendingOverlayPreview('stamp');
+    }
 }
+
+onMounted(() => {
+    const editId = Number(props.editTemplateId || 0);
+    if (!editId) {
+        return;
+    }
+    const row = (props.templates ?? []).find((t) => Number(t.id) === editId);
+    if (row) {
+        openEditModal(row);
+    }
+});
 
 watch(
     () => props.templates,
@@ -1604,29 +1849,106 @@ function pipelineStatusClass(value) {
     }[value] ?? 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300';
 }
 
-function submit() {
-    const withOverlayCheckbox = (data) => ({
-        ...data,
-        // multipart FormData omits unchecked boxes — always send 0/1 so CRM смещения вкл/выкл сохраняются
-        apply_crm_overlay_offsets: data.apply_crm_overlay_offsets === true || data.apply_crm_overlay_offsets === '1' || data.apply_crm_overlay_offsets === 1 ? '1' : '0',
-    });
+/**
+ * Build multipart manually so Inertia never runs objectToFormData on Vue-proxied
+ * File slots (those throw "parameter 2 is not of type 'Blob'" in Chromium).
+ */
+function buildTemplateFormData(data, { methodPatch = false } = {}) {
+    const payload = withTemplateFiles(data);
+    payload.apply_crm_overlay_offsets = data.apply_crm_overlay_offsets === true
+        || data.apply_crm_overlay_offsets === '1'
+        || data.apply_crm_overlay_offsets === 1
+        ? '1'
+        : '0';
 
+    const fd = new FormData();
+    if (methodPatch) {
+        fd.append('_method', 'patch');
+    }
+
+    for (const [key, value] of Object.entries(payload)) {
+        // Vue may leave a Proxy(File): instanceof File is true, but FormData.append
+        // rejects it. Blob.slice() always returns a real Blob Chromium accepts.
+        if (typeof Blob !== 'undefined' && value instanceof Blob && Number(value.size) > 0) {
+            const filename = typeof value.name === 'string' && value.name !== ''
+                ? value.name
+                : `${key}.bin`;
+            const blob = value.slice(0, value.size, value.type || undefined);
+            fd.append(key, blob, filename);
+            continue;
+        }
+        if (Array.isArray(value)) {
+            value.forEach((row, index) => {
+                if (row && typeof row === 'object') {
+                    Object.entries(row).forEach(([rowKey, rowValue]) => {
+                        fd.append(
+                            `${key}[${index}][${rowKey}]`,
+                            rowValue == null ? '' : String(rowValue),
+                        );
+                    });
+                } else {
+                    fd.append(`${key}[${index}]`, row == null ? '' : String(row));
+                }
+            });
+            continue;
+        }
+        if (typeof value === 'boolean') {
+            fd.append(key, value ? '1' : '0');
+            continue;
+        }
+        if (value === null || value === undefined) {
+            fd.append(key, '');
+            continue;
+        }
+        fd.append(key, String(value));
+    }
+
+    return fd;
+}
+
+function submit() {
     if (editingTemplate.value === null) {
         form
-            .transform((data) => withOverlayCheckbox(data))
+            .transform((data) => buildTemplateFormData(data))
             .post(route('settings.templates.store'), {
                 forceFormData: true,
                 preserveScroll: true,
                 preserveState: true,
+                onSuccess: () => {
+                    form.transform((data) => data);
+                    const hadSignatureUpload = Boolean(pendingSignaturePreviewUrl.value);
+                    const hadStampUpload = Boolean(pendingStampPreviewUrl.value);
+                    clearOverlayFileInputs();
+                    revokePendingOverlayPreview('both');
+                    // Force fresh index props so has_* / preview URLs match DB (v5 relies on same redirect props).
+                    router.reload({
+                        only: ['templates'],
+                        preserveScroll: true,
+                        preserveState: true,
+                        onSuccess: () => {
+                            resyncEditingTemplateFromTemplatesList(props.templates);
+                            const id = editingTemplate.value?.id;
+                            const fresh = Array.isArray(props.templates)
+                                ? props.templates.find((t) => t.id === id)
+                                : null;
+                            if (fresh && hadSignatureUpload && !fresh.has_signature_image) {
+                                window.alert('Подпись не сохранилась на сервере. Проверьте формат PNG/JPG и права storage/app/private.');
+                            }
+                            if (fresh && hadStampUpload && !fresh.has_stamp_image) {
+                                window.alert('Печать не сохранилась на сервере. Проверьте формат PNG/JPG и права storage/app/private.');
+                            }
+                        },
+                    });
+                },
+                onError: () => {
+                    form.transform((data) => data);
+                },
             });
         return;
     }
 
     form
-        .transform((data) => ({
-            ...withOverlayCheckbox(data),
-            _method: 'patch',
-        }))
+        .transform((data) => buildTemplateFormData(data, { methodPatch: true }))
         .post(route('settings.templates.update', editingTemplate.value.id), {
             forceFormData: true,
             preserveScroll: true,
@@ -1634,7 +1956,32 @@ function submit() {
             onSuccess: async () => {
                 form.transform((data) => data);
                 await nextTick();
-                resyncEditingTemplateFromTemplatesList(props.templates);
+                const id = editingTemplate.value?.id;
+                const hadSignatureUpload = Boolean(pendingSignaturePreviewUrl.value);
+                const hadStampUpload = Boolean(pendingStampPreviewUrl.value);
+                // Drop blob thumbs after save — server URLs come from reloaded templates props.
+                clearOverlayFileInputs();
+                revokePendingOverlayPreview('both');
+                router.reload({
+                    only: ['templates'],
+                    preserveScroll: true,
+                    preserveState: true,
+                    onSuccess: () => {
+                        const fresh = Array.isArray(props.templates)
+                            ? props.templates.find((t) => t.id === id)
+                            : null;
+                        if (fresh) {
+                            editingTemplate.value = fresh;
+                            if (hadSignatureUpload && !fresh.has_signature_image) {
+                                window.alert('Подпись не сохранилась на сервере. Проверьте формат PNG/JPG и права storage/app/private.');
+                            }
+                            if (hadStampUpload && !fresh.has_stamp_image) {
+                                window.alert('Печать не сохранилась на сервере. Проверьте формат PNG/JPG и права storage/app/private.');
+                            }
+                        }
+                        resyncEditingTemplateFromTemplatesList(props.templates);
+                    },
+                });
             },
             onError: () => {
                 form.transform((data) => data);
@@ -1664,6 +2011,7 @@ function previewOrderDraft() {
         return;
     }
 
+    // v5: generate-order-draft with overlays baked via PhpWord → Gotenberg PDF.
     window.open(
         route('settings.templates.generate-order-draft', {
             printFormTemplate: editingTemplate.value.id,

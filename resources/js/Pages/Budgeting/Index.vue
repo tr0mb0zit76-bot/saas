@@ -337,7 +337,14 @@
                             >
                         </label>
                         <label class="block space-y-1">
-                            <span class="text-xs font-medium text-zinc-600 dark:text-zinc-300">Взносы % к ФОТ (per_head)</span>
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-medium text-zinc-600 dark:text-zinc-300">Взносы % к ФОТ (per_head)</span>
+                                <ServiceHint>
+                                    <p>
+                                        К сумме ставок × N. Подсказка: МСП ~15%, общий режим ~30%. Не налоговый расчёт.
+                                    </p>
+                                </ServiceHint>
+                            </div>
                             <input
                                 v-model.number="localInputs.payroll_contributions_percent"
                                 type="number"
@@ -346,9 +353,6 @@
                                 step="0.1"
                                 class="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm tabular-nums dark:border-zinc-600 dark:bg-zinc-950"
                             >
-                            <p class="text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
-                                К сумме ставок × N. Подсказка: МСП ~15%, общий режим ~30%. Не налоговый расчёт.
-                            </p>
                         </label>
                         <label class="block space-y-1">
                             <span class="text-xs font-medium text-zinc-600 dark:text-zinc-300">Вливание собственника, ₽</span>
@@ -940,6 +944,7 @@ import { Link, router, useForm } from '@inertiajs/vue3';
 import { ChevronDown } from 'lucide-vue-next';
 import { computed, reactive, ref, watch } from 'vue';
 import PlanningWorkbookToc from '@/Components/Planning/PlanningWorkbookToc.vue';
+import ServiceHint from '@/Components/Crm/ServiceHint.vue';
 import CrmLayout from '@/Layouts/CrmLayout.vue';
 import {
     crmBtnCreate,

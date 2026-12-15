@@ -584,6 +584,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('/settings/templates/{printFormTemplate}', 'update')->name('settings.templates.update');
         Route::delete('/settings/templates/{printFormTemplate}', 'destroy')->name('settings.templates.destroy');
         Route::get('/settings/templates/{printFormTemplate}/overlay-assets/{overlayKey}', 'overlayAsset')->name('settings.templates.overlay-asset');
+        Route::get('/settings/templates/{printFormTemplate}/preview-order', 'previewOrderBrowser')->name('settings.templates.preview-order');
         Route::get('/settings/templates/{printFormTemplate}/generate-order-draft', 'generateOrderDraft')->name('settings.templates.generate-order-draft');
         Route::get('/settings/templates/{printFormTemplate}/generate-lead-draft', 'generateLeadDraft')->name('settings.templates.generate-lead-draft');
     });

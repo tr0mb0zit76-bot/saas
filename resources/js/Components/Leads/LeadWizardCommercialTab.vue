@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { router } from '@inertiajs/vue3';
+import ServiceHint from '@/Components/Crm/ServiceHint.vue';
 import PrintWorkflowDocList from '@/Components/Orders/PrintWorkflowDocList.vue';
 import { crmFieldFluid, crmPageEyebrow } from '@/support/crmUi.js';
 
@@ -93,20 +94,24 @@ function formatMoney(value, currency = 'RUB') {
 <template>
     <div class="grid gap-4 xl:grid-cols-[1.4fr,0.9fr]">
         <div class="space-y-4">
-            <div>
+            <div class="flex items-center gap-2">
                 <h3 class="text-base font-semibold">Печатные формы</h3>
-                <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                    Каталог шаблонов — в разделе «Настройки → Шаблоны печати».
-                    Выберите шаблон и нажмите «Создать в карточке» — черновик появится в списке ниже.
-                </p>
+                <ServiceHint>
+                    <p>
+                        Каталог шаблонов — в разделе «Настройки → Шаблоны печати».
+                        Выберите шаблон и нажмите «Создать в карточке» — черновик появится в списке ниже.
+                    </p>
+                </ServiceHint>
             </div>
 
             <div class="space-y-3 rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-4 dark:border-emerald-900/60 dark:bg-emerald-950/25">
-                <div>
+                <div class="flex items-center gap-2">
                     <div class="text-sm font-semibold text-emerald-950 dark:text-emerald-100">Коммерческое предложение</div>
-                    <p class="mt-1 text-xs text-emerald-900/80 dark:text-emerald-200/80">
-                        Шаблоны для лида. Черновик DOCX сохраняется в карточке и доступен для предпросмотра и скачивания.
-                    </p>
+                    <ServiceHint>
+                        <p>
+                            Шаблоны для лида. Черновик DOCX сохраняется в карточке и доступен для предпросмотра и скачивания.
+                        </p>
+                    </ServiceHint>
                 </div>
 
                 <template v-if="!leadId">
@@ -149,11 +154,13 @@ function formatMoney(value, currency = 'RUB') {
                 v-if="proposalHtmlTemplateOptions.length"
                 class="space-y-3 rounded-2xl border border-sky-200/80 bg-sky-50/40 p-4 dark:border-sky-900/60 dark:bg-sky-950/25"
             >
-                <div>
+                <div class="flex items-center gap-2">
                     <div class="text-sm font-semibold text-sky-950 dark:text-sky-100">HTML-шаблон КП</div>
-                    <p class="mt-1 text-xs text-sky-900/80 dark:text-sky-200/80">
-                        Конструктор шаблонов — в «Модули → Шаблоны КП». Здесь: preview → PDF в карточке → отправка по e-mail.
-                    </p>
+                    <ServiceHint>
+                        <p>
+                            Конструктор шаблонов — в «Модули → Шаблоны КП». Здесь: preview → PDF в карточке → отправка по e-mail.
+                        </p>
+                    </ServiceHint>
                 </div>
 
                 <template v-if="!leadId">

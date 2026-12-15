@@ -586,24 +586,37 @@ class LeadPrintFormDraftService
         }
 
         $disk = (string) ($overlay['disk'] ?? 'local');
-        if (! Storage::disk($disk)->exists($path)) {
+        $path = ltrim($path, '/');
+
+        try {
+            $prep = PrintFormTemplateDiskSource::prepareLocalPathForPhpWord($disk, $path);
+        } catch (\Throwable) {
             return;
         }
 
-        $widthMm = (float) ($overlay['width_mm'] ?? 30);
-        $heightMm = (float) ($overlay['height_mm'] ?? 30);
+        $defaultW = $overlayKey === PrintFormImageOverlayPlaceholders::KEY_STAMP ? 40.0 : 42.0;
+        $defaultH = $overlayKey === PrintFormImageOverlayPlaceholders::KEY_STAMP ? 40.0 : 18.0;
+        $widthMm = (float) ($overlay['width_mm'] ?? $defaultW);
+        $heightMm = (float) ($overlay['height_mm'] ?? $defaultH);
         $widthPx = max(20, (int) round($widthMm * 3.78));
         $heightPx = max(20, (int) round($heightMm * 3.78));
-        $absolutePath = Storage::disk($disk)->path($path);
 
         $imagePayload = [
-            'path' => $absolutePath,
+            'path' => $prep['path'],
             'width' => $widthPx,
             'height' => $heightPx,
             'ratio' => true,
         ];
 
         $placeholder = PrintFormImageOverlayPlaceholders::placeholderNameForKey($overlayKey, $allOverlays);
-        PhpWordTemplateOverlayImageInjector::injectImageForAllMacroStyles($processor, $placeholder, $imagePayload);
+        try {
+            PhpWordTemplateOverlayImageInjector::injectImageForAllMacroStyles($processor, $placeholder, $imagePayload);
+        } finally {
+            foreach ($prep['tempFiles'] as $tmpPath) {
+                if (is_string($tmpPath) && $tmpPath !== '' && is_file($tmpPath)) {
+                    @unlink($tmpPath);
+                }
+            }
+        }
     }
 }

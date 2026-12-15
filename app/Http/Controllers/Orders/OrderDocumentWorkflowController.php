@@ -270,39 +270,39 @@ class OrderDocumentWorkflowController extends Controller
             OrderDocumentWorkflowStatus::FINALIZED,
         ], true);
 
-        // Если уже есть сгенерированный PDF, браузерный предпросмотр отдаёт его целиком (download-draft + preview) —
-        // подпись и печать уже внутри файла. HTML-слой с теми же PNG давал «двойные» печати/подписи.
-        // Дополнительные PNG сверху оставляем только когда PDF финала ещё нет (например, конвертер недоступен),
-        // а в DOCX остались только VML — тогда Gotenberg мог не отрисовать картинки в промежуточном PDF.
+        // v5 (38f7c1ec): HTML PNG только пока нет авторитетного generated_pdf_path.
+        // Не гасим HTML из‑за pdf_preview_available — промежуточный Gotenberg PDF часто без VML.
         $hasAuthoritativeWorkflowPdf = $workflowShowsPrintImages
             && filled($orderDocument->generated_pdf_path);
 
-        $readonlyOverlays = $workflowShowsPrintImages
-            && ! $hasAuthoritativeWorkflowPdf
-            && $template instanceof PrintFormTemplate
+        $settings = $template instanceof PrintFormTemplate && is_array($template->settings) ? $template->settings : [];
+        $applyCrmOverlayOffsets = $template instanceof PrintFormTemplate
             && $template->shouldApplyCrmOverlayOffsets();
 
+        // Черновик createFromTemplate без overlays + VML-gap: HTML пока нет финального PDF.
+        $useHtmlOverlayFallback = ! $hasAuthoritativeWorkflowPdf;
+
+        $overlayCacheBuster = (int) ($template?->updated_at?->getTimestamp() ?? time());
         $signatureOverlayImageUrl = null;
         $stampOverlayImageUrl = null;
-        if ($readonlyOverlays) {
-            $settings = is_array($template->settings) ? $template->settings : [];
-            if (filled(data_get($settings, 'image_overlays.internal_signature.path'))) {
+        if ($useHtmlOverlayFallback && $template instanceof PrintFormTemplate) {
+            if ($this->templateOverlayAssetExists($template, 'internal_signature')) {
                 $signatureOverlayImageUrl = route('orders.documents.overlay-asset', [
                     $order,
                     $orderDocument,
                     'internal_signature',
-                ]);
+                ]).'?v='.$overlayCacheBuster;
             }
-            if (filled(data_get($settings, 'image_overlays.internal_stamp.path'))) {
+            if ($this->templateOverlayAssetExists($template, 'internal_stamp')) {
                 $stampOverlayImageUrl = route('orders.documents.overlay-asset', [
                     $order,
                     $orderDocument,
                     'internal_stamp',
-                ]);
+                ]).'?v='.$overlayCacheBuster;
             }
         }
 
-        $settings = $template instanceof PrintFormTemplate && is_array($template->settings) ? $template->settings : [];
+        $readonlyOverlays = $signatureOverlayImageUrl !== null || $stampOverlayImageUrl !== null;
 
         $canSign = $request->user()?->canSignDocumentsForOwnCompany($order->own_company_id) ?? false;
         $canWorkflowApprove = $canSign && $workflowStatus === OrderDocumentWorkflowStatus::PENDING_APPROVAL;
@@ -323,17 +323,25 @@ class OrderDocumentWorkflowController extends Controller
             'canAdjustOverlay' => false,
             'overlaySaveUrl' => null,
             'documentPreview' => $previewMeta,
-            'readonlyOverlayDecorations' => $readonlyOverlays && ($signatureOverlayImageUrl !== null || $stampOverlayImageUrl !== null),
+            'readonlyOverlayDecorations' => $readonlyOverlays,
             'signatureOverlayImageUrl' => $signatureOverlayImageUrl,
             'stampOverlayImageUrl' => $stampOverlayImageUrl,
-            'signatureOffsetXmm' => (float) data_get($settings, 'image_overlays.internal_signature.offset_x_mm', 0),
-            'signatureOffsetYmm' => (float) data_get($settings, 'image_overlays.internal_signature.offset_y_mm', 0),
-            'stampOffsetXmm' => (float) data_get($settings, 'image_overlays.internal_stamp.offset_x_mm', 0),
-            'stampOffsetYmm' => (float) data_get($settings, 'image_overlays.internal_stamp.offset_y_mm', 0),
+            'signatureOffsetXmm' => $applyCrmOverlayOffsets
+                ? (float) data_get($settings, 'image_overlays.internal_signature.offset_x_mm', 0)
+                : 0.0,
+            'signatureOffsetYmm' => $applyCrmOverlayOffsets
+                ? (float) data_get($settings, 'image_overlays.internal_signature.offset_y_mm', 0)
+                : 0.0,
+            'stampOffsetXmm' => $applyCrmOverlayOffsets
+                ? (float) data_get($settings, 'image_overlays.internal_stamp.offset_x_mm', 0)
+                : 0.0,
+            'stampOffsetYmm' => $applyCrmOverlayOffsets
+                ? (float) data_get($settings, 'image_overlays.internal_stamp.offset_y_mm', 0)
+                : 0.0,
             'signatureWidthMm' => (float) data_get($settings, 'image_overlays.internal_signature.width_mm', 42),
             'signatureHeightMm' => (float) data_get($settings, 'image_overlays.internal_signature.height_mm', 18),
-            'stampWidthMm' => (float) data_get($settings, 'image_overlays.internal_stamp.width_mm', 30),
-            'stampHeightMm' => (float) data_get($settings, 'image_overlays.internal_stamp.height_mm', 30),
+            'stampWidthMm' => (float) data_get($settings, 'image_overlays.internal_stamp.width_mm', 40),
+            'stampHeightMm' => (float) data_get($settings, 'image_overlays.internal_stamp.height_mm', 40),
             'finalPdfDownloadUrl' => filled($orderDocument->generated_pdf_path)
                 ? route('orders.documents.download-final', [$order, $orderDocument])
                 : null,
@@ -382,19 +390,29 @@ class OrderDocumentWorkflowController extends Controller
         $path = data_get($template->settings, 'image_overlays.'.$overlayKey.'.path');
         $disk = (string) data_get($template->settings, 'image_overlays.'.$overlayKey.'.disk', 'local');
 
-        abort_if(! is_string($path) || $path === '' || ! Storage::disk($disk)->exists($path), 404);
+        abort_if(! is_string($path) || $path === '', 404);
+        $path = ltrim($path, '/');
 
-        $workflowStatus = $orderDocument->workflow_status;
-        $revealed = in_array($workflowStatus, [
-            OrderDocumentWorkflowStatus::APPROVED,
-            OrderDocumentWorkflowStatus::FINALIZED,
-        ], true);
-        $privileged = $request->user() !== null
-            && ($request->user()->isAdmin() || $request->user()->isSupervisor());
-        abort_unless($revealed || $privileged, 404);
-
-        $contents = Storage::disk($disk)->get($path);
-        $mime = Storage::disk($disk)->mimeType($path) ?: 'application/octet-stream';
+        // Доступ уже проверен в ensureCanViewOrderDocuments. PNG нужны для HTML-слоя
+        // предпросмотра черновика (DOCX без baked overlays) — не только admin/supervisor.
+        $contents = null;
+        $mime = 'application/octet-stream';
+        try {
+            if (Storage::disk($disk)->exists($path)) {
+                $contents = Storage::disk($disk)->get($path);
+                $mime = Storage::disk($disk)->mimeType($path) ?: $mime;
+            }
+        } catch (\Throwable) {
+            $contents = null;
+        }
+        if ($contents === null && $disk === 'local') {
+            $legacy = storage_path('app/'.$path);
+            abort_unless(is_file($legacy), 404);
+            $contents = (string) file_get_contents($legacy);
+            $mime = mime_content_type($legacy) ?: $mime;
+        } else {
+            abort_if($contents === null, 404);
+        }
 
         return response($contents, 200, [
             'Content-Type' => $mime,
@@ -585,13 +603,16 @@ class OrderDocumentWorkflowController extends Controller
         $previewDriver = (string) ($metadata['preview_pdf_storage_driver'] ?? DocumentStorageService::DRIVER_LOCAL);
         $cachedSourceDocxPath = (string) ($metadata['preview_pdf_source_docx_path'] ?? '');
         $cachedSourceDocxSize = (int) ($metadata['preview_pdf_source_docx_size'] ?? -1);
+        $cachedOverlayFingerprint = (string) ($metadata['preview_pdf_overlay_fingerprint'] ?? '');
 
         $currentDocxPath = (string) $orderDocument->file_path;
         $currentDocxSize = (int) ($orderDocument->file_size ?? -1);
+        $overlayFingerprint = $this->workflowService->browserPreviewOverlayFingerprint($orderDocument);
 
         $cacheMatchesCurrentDraft = $cachedSourceDocxPath !== ''
             && $cachedSourceDocxPath === $currentDocxPath
-            && ($cachedSourceDocxSize < 0 || $currentDocxSize < 0 || $cachedSourceDocxSize === $currentDocxSize);
+            && ($cachedSourceDocxSize < 0 || $currentDocxSize < 0 || $cachedSourceDocxSize === $currentDocxSize)
+            && $cachedOverlayFingerprint === $overlayFingerprint;
 
         if ($previewPath !== '' && ! $cacheMatchesCurrentDraft) {
             $this->documentStorage->delete($previewPath, $previewDriver);
@@ -601,6 +622,7 @@ class OrderDocumentWorkflowController extends Controller
                 $metadata['preview_pdf_generated_at'],
                 $metadata['preview_pdf_source_docx_path'],
                 $metadata['preview_pdf_source_docx_size'],
+                $metadata['preview_pdf_overlay_fingerprint'],
             );
             $previewPath = '';
         }
@@ -611,12 +633,31 @@ class OrderDocumentWorkflowController extends Controller
             return $this->inlinePdfResponse($pdfContents, $order, $orderDocument);
         }
 
-        $docxDriver = $this->resolveDraftStorageDriver($orderDocument);
-        $docxContents = $this->documentStorage->get($orderDocument->file_path, $docxDriver);
+        // HTML-слой на previewDraft рисует PNG; PDF burn здесь давал бы двойные печати (v5 38f7c1ec).
+        $previewDocx = $this->workflowService->docxContentsForBrowserPreview($order, $orderDocument);
+        $docxContents = (string) $previewDocx['contents'];
         $pdfContents = $this->draftResponseBuilder->previewPdfFromDocxContent(
             $docxContents,
-            $orderDocument->original_name ?: 'draft.docx'
+            $orderDocument->original_name ?: 'draft.docx',
         );
+
+        if ($pdfContents === null && ($previewDocx['used_overlay_injection'] ?? false)) {
+            $fallbackDocx = $this->workflowService->docxContentsForBrowserPreview($order, $orderDocument, applyVmlOverlayPatch: false);
+            $docxContents = (string) $fallbackDocx['contents'];
+            $pdfContents = $this->draftResponseBuilder->previewPdfFromDocxContent(
+                $docxContents,
+                $orderDocument->original_name ?: 'draft.docx',
+            );
+        }
+
+        if ($pdfContents === null) {
+            $docxDriver = $this->resolveDraftStorageDriver($orderDocument);
+            $docxContents = $this->documentStorage->get($orderDocument->file_path, $docxDriver);
+            $pdfContents = $this->draftResponseBuilder->previewPdfFromDocxContent(
+                $docxContents,
+                $orderDocument->original_name ?: 'draft.docx',
+            );
+        }
 
         if ($pdfContents === null) {
             return null;
@@ -638,6 +679,7 @@ class OrderDocumentWorkflowController extends Controller
         $metadata['preview_pdf_generated_at'] = now()->toIso8601String();
         $metadata['preview_pdf_source_docx_path'] = $currentDocxPath;
         $metadata['preview_pdf_source_docx_size'] = $fingerprintSize;
+        $metadata['preview_pdf_overlay_fingerprint'] = $overlayFingerprint;
         $orderDocument->update(['metadata' => $metadata]);
 
         if (in_array($orderDocument->workflow_status, [
@@ -810,5 +852,26 @@ class OrderDocumentWorkflowController extends Controller
         }
 
         return $user->isManager() && OrderViewAuthorization::userOwnsOrderRecord($order, (int) $user->id);
+    }
+
+    private function templateOverlayAssetExists(PrintFormTemplate $template, string $overlayKey): bool
+    {
+        $path = data_get($template->settings, 'image_overlays.'.$overlayKey.'.path');
+        if (! is_string($path) || $path === '') {
+            return false;
+        }
+
+        $disk = (string) data_get($template->settings, 'image_overlays.'.$overlayKey.'.disk', 'local');
+        $path = ltrim($path, '/');
+
+        try {
+            if (Storage::disk($disk)->exists($path)) {
+                return true;
+            }
+        } catch (\Throwable) {
+            // legacy below
+        }
+
+        return $disk === 'local' && is_file(storage_path('app/'.$path));
     }
 }

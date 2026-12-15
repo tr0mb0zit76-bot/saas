@@ -605,6 +605,116 @@ class OrderPrintDocumentWorkflowService
     }
 
     /**
+     * Fingerprint файлов подписи/печати шаблона — чтобы сбросить кэш browser-PDF после смены PNG.
+     */
+    public function browserPreviewOverlayFingerprint(OrderDocument $document): string
+    {
+        if ($document->template_id === null) {
+            return '';
+        }
+
+        $template = PrintFormTemplate::query()->find($document->template_id);
+        if ($template === null) {
+            return '';
+        }
+
+        $parts = [];
+        foreach (['internal_signature', 'internal_stamp'] as $key) {
+            $path = data_get($template->settings, 'image_overlays.'.$key.'.path');
+            $disk = (string) data_get($template->settings, 'image_overlays.'.$key.'.disk', 'local');
+            if (! is_string($path) || $path === '') {
+                continue;
+            }
+            $path = ltrim($path, '/');
+            $size = null;
+            try {
+                if (Storage::disk($disk)->exists($path)) {
+                    $size = Storage::disk($disk)->size($path);
+                }
+            } catch (\Throwable) {
+                $size = null;
+            }
+            if ($size === null && $disk === 'local') {
+                $legacy = storage_path('app/'.$path);
+                if (is_file($legacy)) {
+                    $size = filesize($legacy) ?: 0;
+                }
+            }
+            if ($size === null) {
+                continue;
+            }
+
+            $parts[] = $key.':'.$path.':'.$size;
+        }
+
+        if ($parts === []) {
+            return '';
+        }
+
+        $parts[] = 'tpl:'.(string) $template->updated_at?->getTimestamp();
+
+        return hash('sha256', implode('|', $parts));
+    }
+
+    /**
+     * DOCX для browser-PDF предпросмотра: черновик без baked overlays пересобираем с подписью/печатью
+     * (как settings generate-order-draft), не трогая сохранённый file_path.
+     *
+     * @return array{contents: string, overlay_fingerprint: string, used_overlay_injection: bool}
+     */
+    public function docxContentsForBrowserPreview(
+        Order $order,
+        OrderDocument $document,
+        bool $applyVmlOverlayPatch = true,
+    ): array {
+        $storageDriver = (string) data_get($document->metadata, 'storage_driver', DocumentStorageService::DRIVER_LOCAL);
+        $stored = $this->documentStorage->get((string) $document->file_path, $storageDriver);
+        $overlayFingerprint = $this->browserPreviewOverlayFingerprint($document);
+
+        $status = $document->workflow_status;
+        $hasAuthoritativePdf = in_array($status, [
+            OrderDocumentWorkflowStatus::APPROVED,
+            OrderDocumentWorkflowStatus::FINALIZED,
+        ], true) && filled($document->generated_pdf_path);
+
+        if ($hasAuthoritativePdf || $overlayFingerprint === '' || $document->template_id === null) {
+            return [
+                'contents' => $stored,
+                'overlay_fingerprint' => $overlayFingerprint,
+                'used_overlay_injection' => false,
+            ];
+        }
+
+        $template = PrintFormTemplate::query()->find($document->template_id);
+        if ($template === null) {
+            return [
+                'contents' => $stored,
+                'overlay_fingerprint' => $overlayFingerprint,
+                'used_overlay_injection' => false,
+            ];
+        }
+
+        $order = $this->draftService->loadOrderContext($order);
+        $generated = $this->draftService->generate(
+            $template,
+            $order,
+            true,
+            $this->printContextFromDocumentMetadata($document),
+            applyVmlOverlayPatch: $applyVmlOverlayPatch,
+        );
+
+        try {
+            return [
+                'contents' => Storage::disk($generated['disk'])->get($generated['path']),
+                'overlay_fingerprint' => $overlayFingerprint,
+                'used_overlay_injection' => true,
+            ];
+        } finally {
+            Storage::disk($generated['disk'])->delete($generated['path']);
+        }
+    }
+
+    /**
      * Удаляет закэшированный PDF предпросмотра в браузере — он привязан к старому DOCX и иначе остаётся в iframe.
      *
      * @param  array<string, mixed>  $metadata
@@ -624,6 +734,7 @@ class OrderPrintDocumentWorkflowService
             $metadata['preview_pdf_generated_at'],
             $metadata['preview_pdf_source_docx_path'],
             $metadata['preview_pdf_source_docx_size'],
+            $metadata['preview_pdf_overlay_fingerprint'],
         );
 
         return $metadata;

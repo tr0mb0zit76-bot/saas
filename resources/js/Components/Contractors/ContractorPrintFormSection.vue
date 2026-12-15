@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
 import { ChevronDown, ChevronUp, ExternalLink, Plus, Trash2 } from 'lucide-vue-next';
+import ServiceHint from '@/Components/Crm/ServiceHint.vue';
 import {
     crmBtnCreate,
     crmBtnNeutral,
@@ -182,11 +183,13 @@ defineExpose({
         :class="`${crmPanel} space-y-4 p-4`"
     >
         <div class="flex flex-wrap items-start justify-between gap-3">
-            <div>
+            <div class="flex items-center gap-2">
                 <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Печатные формы и базовые условия</div>
-                <div class="text-xs text-zinc-500 dark:text-zinc-400">
-                    Индивидуальные пункты для договоров-заявок этого контрагента. Стороны cp/dp не смешиваются.
-                </div>
+                <ServiceHint>
+                    <p>
+                        Индивидуальные пункты для договоров-заявок этого контрагента. Стороны cp/dp не смешиваются.
+                    </p>
+                </ServiceHint>
             </div>
             <div class="rounded-full border border-zinc-200 px-3 py-1 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:text-zinc-200">
                 {{ currentPartyMode.label }}
@@ -332,15 +335,17 @@ defineExpose({
                     </div>
                 </div>
 
-                <aside class="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs dark:border-zinc-700 dark:bg-zinc-900/50">
+                <aside class="flex items-start gap-2 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs dark:border-zinc-700 dark:bg-zinc-900/50">
                     <div class="font-medium">Плейсхолдеры DOCX</div>
-                    <p class="mt-2 text-zinc-600 dark:text-zinc-300">
-                        Якорь cloneRow:
-                        <code class="rounded bg-zinc-200 px-1 dark:bg-zinc-800">{{ placeholderHelp.anchor }}</code>
-                    </p>
-                    <ul class="mt-2 space-y-1 font-mono text-[11px]">
-                        <li v-for="macro in placeholderHelp.macros" :key="macro">${{ '{' }}{{ macro }}{{ '}' }}</li>
-                    </ul>
+                    <ServiceHint align="right">
+                        <p>
+                            Якорь cloneRow:
+                            <code class="rounded bg-zinc-200 px-1 dark:bg-zinc-800">{{ placeholderHelp.anchor }}</code>
+                        </p>
+                        <ul class="space-y-1 font-mono text-[11px]">
+                            <li v-for="macro in placeholderHelp.macros" :key="macro">${{ '{' }}{{ macro }}{{ '}' }}</li>
+                        </ul>
+                    </ServiceHint>
                 </aside>
             </div>
         </template>
