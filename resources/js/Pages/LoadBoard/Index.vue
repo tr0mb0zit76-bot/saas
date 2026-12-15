@@ -76,9 +76,13 @@
 
             <div class="space-y-3 border border-sky-100 bg-sky-50/60 p-3 dark:border-sky-900/60 dark:bg-sky-950/20">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div>
+                    <div class="flex items-center gap-2">
                         <h3 class="text-sm font-semibold text-sky-900 dark:text-sky-100">ATI-справочники для последующей публикации</h3>
-                        <p class="text-xs text-sky-700/80 dark:text-sky-200/70">Эти поля сохраняются вместе с грузом, чтобы закупщик мог отправить его на ATI без повторного подбора справочников.</p>
+                        <ServiceHint>
+                            <p>
+                                Эти поля сохраняются вместе с грузом, чтобы закупщик мог отправить его на ATI без повторного подбора справочников.
+                            </p>
+                        </ServiceHint>
                     </div>
                     <span class="text-xs text-sky-700 dark:text-sky-200">Синхронизировано с `ati_dictionary_items`</span>
                 </div>
@@ -516,6 +520,7 @@ import { AgGridVue } from 'ag-grid-vue3';
 import { AllCommunityModule, ModuleRegistry } from 'ag-grid-community';
 import { Rows3, Settings2, X } from 'lucide-vue-next';
 import CrmPageHeader from '@/Components/Crm/CrmPageHeader.vue';
+import ServiceHint from '@/Components/Crm/ServiceHint.vue';
 import CrmLayout from '@/Layouts/CrmLayout.vue';
 import LoadBoardPostCard from '@/Components/LoadBoard/LoadBoardPostCard.vue';
 import GridContextMenu from '@/Components/Grid/GridContextMenu.vue';

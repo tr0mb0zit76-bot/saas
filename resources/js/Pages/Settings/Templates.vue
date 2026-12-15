@@ -52,10 +52,15 @@
 
         <template v-if="pageTab === 'aliases'">
             <section :class="`${crmPanel} p-4 space-y-4`">
-                <p class="text-sm text-zinc-600 dark:text-zinc-300">
-                    Добавьте короткое имя макроса для DOCX и выберите сопоставление из справочника платформы.
-                    Произвольные пути данных недоступны — только список ниже.
-                </p>
+                <div class="flex items-center gap-2">
+                    <h2 class="text-sm font-medium text-zinc-800 dark:text-zinc-100">Свои макросы DOCX</h2>
+                    <ServiceHint>
+                        <p>
+                            Добавьте короткое имя макроса для DOCX и выберите сопоставление из справочника платформы.
+                            Произвольные пути данных недоступны — только список ниже.
+                        </p>
+                    </ServiceHint>
+                </div>
                 <div class="space-y-3">
                     <div
                         v-for="(row, index) in aliasForm"
@@ -302,15 +307,18 @@
                             </label>
                         </div>
 
-                        <p class="shrink-0 text-xs leading-snug text-zinc-500 dark:text-zinc-400">
-                            <template v-if="basicTermsContractorId">
-                                Условия для выбранного контрагента перекрывают общие при печати договора-заявки с его участием.
-                                Пустой список — контрагент использует общие условия.
-                            </template>
-                            <template v-else>
-                                Эти пункты подставляются в DOCX для всех заказчиков или перевозчиков, если нет переопределения на контрагента или в заказе.
-                            </template>
-                        </p>
+                        <div class="flex shrink-0 items-center gap-2">
+                            <span class="text-xs font-medium text-zinc-600 dark:text-zinc-300">Правила подстановки</span>
+                            <ServiceHint>
+                                <p v-if="basicTermsContractorId">
+                                    Условия для выбранного контрагента перекрывают общие при печати договора-заявки с его участием.
+                                    Пустой список — контрагент использует общие условия.
+                                </p>
+                                <p v-else>
+                                    Эти пункты подставляются в DOCX для всех заказчиков или перевозчиков, если нет переопределения на контрагента или в заказе.
+                                </p>
+                            </ServiceHint>
+                        </div>
 
                         <div class="min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain pr-1">
                             <div
@@ -388,21 +396,23 @@
                         </div>
                     </div>
 
-                    <aside class="min-h-0 overflow-y-auto overscroll-contain rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-sm dark:border-zinc-700 dark:bg-zinc-900/50 lg:max-h-full">
+                    <aside class="flex min-h-0 items-start gap-2 rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-sm dark:border-zinc-700 dark:bg-zinc-900/50">
                         <div class="font-medium">Плейсхолдеры в DOCX</div>
-                        <p class="mt-2 text-zinc-600 dark:text-zinc-300">
-                            В таблице шаблона укажите строку с макросами PhpWord cloneRow. Якорь — поле с суффиксом
-                            <code class="rounded bg-zinc-200 px-1 dark:bg-zinc-800">{{ activeBasicTermsPlaceholderHelp.anchor }}</code>.
-                        </p>
-                        <ul class="mt-3 space-y-1 font-mono text-xs text-zinc-700 dark:text-zinc-200">
-                            <li v-for="macro in activeBasicTermsPlaceholderHelp.macros" :key="macro">
-                                ${ {{ macro }} }
-                            </li>
-                        </ul>
-                        <p class="mt-4 text-xs text-zinc-500 dark:text-zinc-400">
-                            При печати: сначала условия из заказа (если заданы), иначе для контрагента, иначе общие.
-                            Сохранение набора для контрагента доступно здесь; правки в конкретной заявке — отдельным этапом.
-                        </p>
+                        <ServiceHint align="right">
+                            <p>
+                                В таблице шаблона укажите строку с макросами PhpWord cloneRow. Якорь — поле с суффиксом
+                                <code class="rounded bg-zinc-200 px-1 dark:bg-zinc-800">{{ activeBasicTermsPlaceholderHelp.anchor }}</code>.
+                            </p>
+                            <ul class="space-y-1 font-mono text-[11px] text-zinc-700 dark:text-zinc-200">
+                                <li v-for="macro in activeBasicTermsPlaceholderHelp.macros" :key="macro">
+                                    ${{ '{' }}{{ macro }}{{ '}' }}
+                                </li>
+                            </ul>
+                            <p>
+                                При печати: сначала условия из заказа (если заданы), иначе для контрагента, иначе общие.
+                                Сохранение набора для контрагента доступно здесь; правки в конкретной заявке — отдельным этапом.
+                            </p>
+                        </ServiceHint>
                     </aside>
                 </div>
             </template>
@@ -523,8 +533,11 @@
                                                 {{ option.name }}
                                             </option>
                                         </select>
-                                        <div class="text-xs text-zinc-500 dark:text-zinc-400">
-                                            Обязательно для DOCX контрагента — шаблон применяется только к этому контрагенту.
+                                        <div class="flex items-center gap-2">
+                                            <span class="text-xs text-zinc-500 dark:text-zinc-400">Обязательно для DOCX контрагента</span>
+                                            <ServiceHint>
+                                                <p>Шаблон применяется только к выбранному контрагенту.</p>
+                                            </ServiceHint>
                                         </div>
                                         <div v-if="form.errors.contractor_id" class="text-sm text-rose-600">{{ form.errors.contractor_id }}</div>
                                     </div>
@@ -539,8 +552,11 @@
                                                 {{ option.name }}
                                             </option>
                                         </select>
-                                        <div class="text-xs text-zinc-500 dark:text-zinc-400">
-                                            Если указана — шаблон предлагается только для заказов с этой «нашей» компанией.
+                                        <div class="flex items-center gap-2">
+                                            <span class="text-xs text-zinc-500 dark:text-zinc-400">Фильтр по своей компании</span>
+                                            <ServiceHint>
+                                                <p>Если указана — шаблон предлагается только для заказов с этой «нашей» компанией.</p>
+                                            </ServiceHint>
                                         </div>
                                         <div v-if="form.errors.own_company_id" class="text-sm text-rose-600">{{ form.errors.own_company_id }}</div>
                                     </div>
@@ -551,8 +567,11 @@
                                                 {{ option.label }}
                                             </option>
                                         </select>
-                                        <div class="text-xs text-zinc-500 dark:text-zinc-400">
-                                            Для внутрироссийских и международных заказов можно задать разные формы по умолчанию.
+                                        <div class="flex items-center gap-2">
+                                            <span class="text-xs text-zinc-500 dark:text-zinc-400">Фильтр по типу перевозки</span>
+                                            <ServiceHint>
+                                                <p>Для внутрироссийских и международных заказов можно задать разные формы по умолчанию.</p>
+                                            </ServiceHint>
                                         </div>
                                         <div v-if="form.errors.transport_scope" class="text-sm text-rose-600">{{ form.errors.transport_scope }}</div>
                                     </div>
@@ -732,7 +751,15 @@
                                         v-if="editingTemplate !== null && editingTemplate.has_source_file"
                                         class="mt-4 space-y-3 border-t border-zinc-200 pt-4 dark:border-zinc-800"
                                     >
-                                        <div class="text-sm font-medium">Тестовая генерация DOCX</div>
+                                        <div class="flex items-center gap-2">
+                                            <div class="text-sm font-medium">Тестовая генерация DOCX</div>
+                                            <ServiceHint>
+                                                <p>
+                                                    После первого сохранения с файлом DOCX откроется тестовая генерация по ID заказа или лида.
+                                                    Без загруженного DOCX кнопки предпросмотра и скачивания недоступны.
+                                                </p>
+                                            </ServiceHint>
+                                        </div>
                                     <div v-if="form.entity_type === 'order'" class="space-y-3">
                                         <div class="space-y-2">
                                             <label class="text-sm font-medium">ID заказа</label>
@@ -783,9 +810,6 @@
                                     <p v-else-if="editingTemplate !== null && !editingTemplate.has_source_file" class="mt-3 text-xs text-amber-800 dark:text-amber-200">
                                         Сохраните шаблон с загруженным DOCX — здесь появятся кнопки предпросмотра и скачивания.
                                     </p>
-                                    <p v-else class="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
-                                        После первого сохранения с файлом DOCX откроется тестовая генерация по ID заказа или лида.
-                                    </p>
                                 </div>
                             </div>
 
@@ -824,23 +848,29 @@
                                     <div class="space-y-3">
                                         <label class="flex items-start gap-3">
                                             <input v-model="form.requires_internal_signature" type="checkbox" class="mt-1 rounded border-zinc-300" />
-                                            <div>
+                                            <div class="flex items-center gap-2">
                                                 <div class="text-sm font-medium">Нужна внутренняя подпись</div>
-                                                <div class="text-xs text-zinc-500">В шаблоне будет включён контур внутренней подписи и печати.</div>
+                                                <ServiceHint @click.stop>
+                                                    <p>В шаблоне будет включён контур внутренней подписи и печати.</p>
+                                                </ServiceHint>
                                             </div>
                                         </label>
                                         <label class="flex items-start gap-3">
                                             <input v-model="form.requires_counterparty_signature" type="checkbox" class="mt-1 rounded border-zinc-300" />
-                                            <div>
+                                            <div class="flex items-center gap-2">
                                                 <div class="text-sm font-medium">Нужна подпись контрагента</div>
-                                                <div class="text-xs text-zinc-500">Шаблон участвует в двустороннем согласовании.</div>
+                                                <ServiceHint @click.stop>
+                                                    <p>Шаблон участвует в двустороннем согласовании.</p>
+                                                </ServiceHint>
                                             </div>
                                         </label>
                                         <label class="flex items-start gap-3">
                                             <input v-model="form.is_active" type="checkbox" class="mt-1 rounded border-zinc-300" />
-                                            <div>
+                                            <div class="flex items-center gap-2">
                                                 <div class="text-sm font-medium">Шаблон активен</div>
-                                                <div class="text-xs text-zinc-500">Неактивные шаблоны не предлагаются для генерации.</div>
+                                                <ServiceHint @click.stop>
+                                                    <p>Неактивные шаблоны не предлагаются для генерации.</p>
+                                                </ServiceHint>
                                             </div>
                                         </label>
                                     </div>
@@ -870,6 +900,11 @@
                                             Здесь — подстановки заказа/лида. Плейсхолдеры подписи и печати настраиваются в блоке
                                             «Основное» → «Подпись и печать для DOCX».
                                         </p>
+                                        <p>
+                                            В списке — итоговое сопоставление (сохранённое в БД + автоправила для типовых имён).
+                                            Пустое поле не перезаписывает legacy-алиасы при генерации. Нажмите «Сохранить»,
+                                            чтобы зафиксировать явные привязки в БД.
+                                        </p>
                                     </ServiceHint>
                                 </div>
                                     <div v-if="form.variable_mappings.length > 0" class="grid gap-4 md:grid-cols-2">
@@ -896,9 +931,6 @@
                                 <div v-else class="text-sm text-zinc-500 dark:text-zinc-400">
                                     Сначала загрузи DOCX или открой шаблон, в котором уже обнаружены плейсхолдеры.
                                 </div>
-                                <p class="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
-                                    В списке — итоговое сопоставление (сохранённое в БД + автоправила для типовых имён). Пустое поле не перезаписывает legacy-алиасы при генерации. Нажмите «Сохранить», чтобы зафиксировать явные привязки в БД.
-                                </p>
                             </div>
                         </div>
 

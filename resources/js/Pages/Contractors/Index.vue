@@ -33,6 +33,7 @@ import CrmLayout from '@/Layouts/CrmLayout.vue';
 import { transliteratedFieldValue } from '@/support/cyrillicTransliteration.js';
 import { crmTabButtonClasses } from '@/support/crmAppearance.js';
 import CrmPageHeader from '@/Components/Crm/CrmPageHeader.vue';
+import ServiceHint from '@/Components/Crm/ServiceHint.vue';
 import {
     crmBtnCreate,
     crmBtnDangerMuted,
@@ -2545,8 +2546,11 @@ function goToPage(pageNumber) {
                                                 type="text"
                                                 :class="crmFieldFluid"
                                             />
-                                            <div class="text-xs text-zinc-500 dark:text-zinc-400">
-                                                После ввода корректного ИНН DaData подставит реквизиты автоматически.
+                                            <div class="flex items-center gap-2">
+                                                <span class="text-xs text-zinc-500 dark:text-zinc-400">Автозаполнение по ИНН</span>
+                                                <ServiceHint>
+                                                    <p>После ввода корректного ИНН DaData подставит реквизиты автоматически.</p>
+                                                </ServiceHint>
                                             </div>
                                         </div>
 
@@ -2705,8 +2709,11 @@ function goToPage(pageNumber) {
                                                 type="text"
                                                 :class="crmFieldFluid"
                                             />
-                                            <div class="text-xs text-zinc-500 dark:text-zinc-400">
-                                                После ввода корректного ИНН DaData попробует заполнить реквизиты автоматически.
+                                            <div class="flex items-center gap-2">
+                                                <span class="text-xs text-zinc-500 dark:text-zinc-400">Автозаполнение по ИНН</span>
+                                                <ServiceHint>
+                                                    <p>После ввода корректного ИНН DaData попробует заполнить реквизиты автоматически.</p>
+                                                </ServiceHint>
                                             </div>
                                             <div v-if="form.errors.inn" class="text-sm text-rose-600">{{ form.errors.inn }}</div>
                                             <div
@@ -2932,11 +2939,11 @@ function goToPage(pageNumber) {
                         >
                             <div class="min-w-0 space-y-4 border border-zinc-200 p-4 dark:border-zinc-800">
                                 <div class="flex items-center justify-between gap-3">
-                                    <div>
+                                    <div class="flex items-center gap-2">
                                         <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Финансовые условия по умолчанию</div>
-                                        <div class="text-xs text-zinc-500 dark:text-zinc-400">
-                                            Эти значения подставляются в заказ при выборе контрагента.
-                                        </div>
+                                        <ServiceHint>
+                                            <p>Эти значения подставляются в заказ при выборе контрагента.</p>
+                                        </ServiceHint>
                                     </div>
                                     <label v-if="!isOwnCompanyProfile" class="flex items-center gap-2 text-sm text-zinc-900 dark:text-zinc-100">
                                         <input v-model="form.stop_on_limit" type="checkbox" :class="crmCheckbox" />

@@ -19,17 +19,20 @@
                 @submit.prevent="submit"
             >
                 <div class="flex items-center justify-between gap-3">
-                    <h2 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-                        Ручной расход или приход
-                    </h2>
+                    <div class="flex items-center gap-2">
+                        <h2 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+                            Ручной расход или приход
+                        </h2>
+                        <ServiceHint>
+                            <p>
+                                Для оплат наличными или корпоративной картой — то, что нельзя подтянуть из банка.
+                            </p>
+                        </ServiceHint>
+                    </div>
                     <button type="button" class="text-sm text-zinc-500 hover:text-zinc-800" @click="open = false">
                         Закрыть
                     </button>
                 </div>
-
-                <p class="text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
-                    Для оплат наличными или корпоративной картой — то, что нельзя подтянуть из банка.
-                </p>
 
                 <div :class="crmModalFieldsWrap">
                     <div :class="`${crmModalFieldRow} crm-modal-field-row--wide`">
@@ -149,6 +152,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { useForm } from '@inertiajs/vue3';
+import ServiceHint from '@/Components/Crm/ServiceHint.vue';
 import { crmBtnNeutral, crmBtnPrimary, crmModalFieldLabel, crmModalFieldRow, crmModalFieldsWrap, crmPanel } from '@/support/crmUi.js';
 
 const props = defineProps({

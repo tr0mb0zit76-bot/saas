@@ -34,11 +34,13 @@
                 class="space-y-3 rounded-xl border border-zinc-200 bg-white p-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
             >
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div>
+                    <div class="flex items-center gap-2">
                         <div class="text-sm font-semibold">Позиционирование подписи и печати</div>
-                        <div class="text-xs text-zinc-500 dark:text-zinc-400">
-                            Включи режим позиционирования, прокрути страницу документа и перетяни объекты.
-                        </div>
+                        <ServiceHint>
+                            <p>
+                                Включи режим позиционирования, прокрути страницу документа и перетяни объекты.
+                            </p>
+                        </ServiceHint>
                     </div>
                     <label class="inline-flex items-center gap-2 text-sm">
                         <input v-model="positionModeEnabled" type="checkbox" class="rounded border-zinc-300" />
@@ -225,6 +227,7 @@
 <script setup>
 import { Link, router } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import ServiceHint from '@/Components/Crm/ServiceHint.vue';
 import CrmLayout from '@/Layouts/CrmLayout.vue';
 import { crmBtnCreate } from '@/support/crmUi.js';
 import {

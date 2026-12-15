@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue';
+import ServiceHint from '@/Components/Crm/ServiceHint.vue';
 import OrderBasicTermsEditor from '@/Components/Orders/OrderBasicTermsEditor.vue';
 
 const props = defineProps({
@@ -31,11 +32,13 @@ function onCarrierItems(items) {
 
 <template>
     <div class="space-y-4">
-        <div>
+        <div class="flex items-center gap-2">
             <h2 class="text-base font-semibold">Нормы заявки</h2>
-            <p class="text-sm text-zinc-500 dark:text-zinc-400">
-                Базовые условия для выбранных на вкладке «Документы» печатных форм с соответствующими плейсхолдерами.
-            </p>
+            <ServiceHint>
+                <p>
+                    Базовые условия для выбранных на вкладке «Документы» печатных форм с соответствующими плейсхолдерами.
+                </p>
+            </ServiceHint>
         </div>
 
         <div
