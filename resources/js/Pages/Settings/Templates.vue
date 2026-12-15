@@ -559,7 +559,14 @@
                                 </div>
 
                                 <div class="space-y-2">
-                                    <label class="text-sm font-medium">Исходный DOCX</label>
+                                    <div class="flex items-center gap-2">
+                                        <label class="text-sm font-medium">Исходный DOCX</label>
+                                        <ServiceHint>
+                                            <p>
+                                                Для системного шаблона файл можно не загружать сейчас. Для DOCX контрагента файл обязателен.
+                                            </p>
+                                        </ServiceHint>
+                                    </div>
                                     <input
                                         ref="sourceDocxFileInputRef"
                                         type="file"
@@ -567,9 +574,6 @@
                                         class="field file:mr-3 file:border-0 file:bg-zinc-100 file:px-3 file:py-2 file:text-sm dark:file:bg-zinc-800"
                                         @change="onFileChange"
                                     />
-                                    <div class="text-xs text-zinc-500 dark:text-zinc-400">
-                                        Для системного шаблона файл можно не загружать сейчас. Для DOCX контрагента файл обязателен.
-                                    </div>
                                     <div v-if="editingTemplate?.original_filename" class="text-xs text-zinc-500 dark:text-zinc-400">
                                         Текущий файл: {{ editingTemplate.original_filename }}
                                     </div>
@@ -580,15 +584,28 @@
                                 </div>
 
                                 <div class="border border-zinc-200 p-4 dark:border-zinc-800">
-                                    <div class="mb-3 text-sm font-medium">Подпись и печать для DOCX</div>
-                                    <p class="mb-3 text-xs text-zinc-500 dark:text-zinc-400">
-                                        Это <span class="font-medium">отдельные поля картинок</span> (PhpWord
-                                        <span class="font-mono">setImageValue</span>), не текстовые плейсхолдеры из блока ниже. В DOCX должны быть макросы в том же виде, что задаёте здесь, например
-                                        <span class="font-mono">${signature}</span> и
-                                        <span class="font-mono">${stamp}</span> или
-                                        <span class="font-mono">&#123;&#123;stamp&#125;&#125;</span> — оба стиля макросов обрабатываются. После выбора файла нажмите «Сохранить» внизу окна.
-                                        Для фона под печатью лучше <span class="font-medium">PNG с прозрачностью</span> — в итоговом PDF через LibreOffice/Gotenberg она обычно сохраняется лучше, чем в HTML-предпросмотре.
-                                    </p>
+                                    <div class="mb-3 flex items-center gap-2">
+                                        <div class="text-sm font-medium">Подпись и печать для DOCX</div>
+                                        <ServiceHint>
+                                            <p>
+                                                Это <span class="font-medium">отдельные поля картинок</span>
+                                                (PhpWord <span class="font-mono">setImageValue</span>), не текстовые плейсхолдеры из блока «Плейсхолдеры».
+                                            </p>
+                                            <p>
+                                                В DOCX нужны макросы в том же виде, что задаёте здесь, например
+                                                <span class="font-mono">${signature}</span> и
+                                                <span class="font-mono">${stamp}</span>
+                                                или
+                                                <span class="font-mono">&#123;&#123;stamp&#125;&#125;</span>
+                                                — оба стиля обрабатываются. После выбора файла нажмите «Сохранить» внизу окна.
+                                            </p>
+                                            <p>
+                                                Для фона под печатью лучше
+                                                <span class="font-medium">PNG с прозрачностью</span>
+                                                — в PDF через LibreOffice/Gotenberg она обычно сохраняется лучше, чем в HTML-предпросмотре.
+                                            </p>
+                                        </ServiceHint>
+                                    </div>
                                     <div class="grid gap-4 md:grid-cols-2">
                                         <div class="space-y-2">
                                             <label class="text-sm font-medium">Плейсхолдер подписи</label>
@@ -699,9 +716,14 @@
                                     <label class="mt-3 flex items-start gap-3 rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
                                         <input v-model="form.apply_crm_overlay_offsets" type="checkbox" class="mt-1 rounded border-zinc-300" />
                                         <div>
-                                            <div class="text-sm font-medium">Смещения и привязка к странице из CRM</div>
-                                            <div class="text-xs text-zinc-500 dark:text-zinc-400">
-                                                Если выключено, подпись и печать вставляются только в местах плейсхолдеров DOCX (размеры ниже сохраняются; сдвиги из CRM к файлу не применяются).
+                                            <div class="flex items-center gap-2">
+                                                <div class="text-sm font-medium">Смещения и привязка к странице из CRM</div>
+                                                <ServiceHint @click.stop>
+                                                    <p>
+                                                        Если выключено, подпись и печать вставляются только в местах плейсхолдеров DOCX
+                                                        (размеры сохраняются; сдвиги из CRM к файлу не применяются).
+                                                    </p>
+                                                </ServiceHint>
                                             </div>
                                         </div>
                                     </label>
@@ -774,15 +796,21 @@
                                         <label class="flex items-start gap-3">
                                             <input v-model="form.is_default" type="checkbox" class="mt-1 rounded border-zinc-300" />
                                             <div>
-                                                <div class="text-sm font-medium">Шаблон по умолчанию</div>
-                                                <div class="text-xs text-zinc-500">
-                                                    Для комбинации: тип документа, сторона печати (заказчик или перевозчик),
-                                                    своя компания и тип перевозки. У заказчика и перевозчика — отдельные дефолты.
-                                                    При нескольких «наших» компаниях для дефолта обязательно укажите «Свою компанию» выше.
+                                                <div class="flex items-center gap-2">
+                                                    <div class="text-sm font-medium">Шаблон по умолчанию</div>
+                                                    <ServiceHint @click.stop>
+                                                        <p>
+                                                            Для комбинации: тип документа, сторона печати (заказчик или перевозчик),
+                                                            своя компания и тип перевозки. У заказчика и перевозчика — отдельные дефолты.
+                                                        </p>
+                                                        <p>
+                                                            При нескольких «наших» компаниях для дефолта обязательно укажите «Свою компанию» выше.
+                                                        </p>
+                                                    </ServiceHint>
                                                 </div>
                                                 <p
                                                     v-if="form.is_default && ownCompanyOptions.length > 1 && !form.own_company_id"
-                                                    class="text-xs text-amber-700 dark:text-amber-300"
+                                                    class="mt-1 text-xs text-amber-700 dark:text-amber-300"
                                                 >
                                                     Выберите свою компанию — иначе дефолт одной компании заменит дефолт другой.
                                                 </p>
@@ -818,8 +846,14 @@
                                     </div>
                                 </div>
 
-                                <div class="border border-zinc-200 p-4 text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
-                                    Следующий этап после этого экрана: разбор плейсхолдеров, генерация DOCX, внедрение подписи и печати, финальная конвертация в PDF.
+                                <div class="flex items-center gap-2 border border-zinc-200 p-4 text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+                                    <span>Как устроена генерация</span>
+                                    <ServiceHint>
+                                        <p>
+                                            Следующий этап после этого экрана: разбор плейсхолдеров, генерация DOCX,
+                                            внедрение подписи и печати, финальная конвертация в PDF.
+                                        </p>
+                                    </ServiceHint>
                                 </div>
                             </div>
                         </div>
@@ -829,10 +863,15 @@
                             class="min-h-0 flex-1 overflow-y-auto px-5 py-5"
                         >
                             <div class="border border-zinc-200 p-4 dark:border-zinc-800">
-                                <div class="mb-3 text-sm font-medium">Сопоставление плейсхолдеров (текст и данные)</div>
-                                <p class="mb-3 text-xs text-zinc-500 dark:text-zinc-400">
-                                    Подстановки заказа/лида. Плейсхолдеры подписи и печати — в блоке «Основное» → «Подпись и печать для DOCX».
-                                </p>
+                                <div class="mb-3 flex items-center gap-2">
+                                    <div class="text-sm font-medium">Сопоставление плейсхолдеров (текст и данные)</div>
+                                    <ServiceHint>
+                                        <p>
+                                            Здесь — подстановки заказа/лида. Плейсхолдеры подписи и печати настраиваются в блоке
+                                            «Основное» → «Подпись и печать для DOCX».
+                                        </p>
+                                    </ServiceHint>
+                                </div>
                                     <div v-if="form.variable_mappings.length > 0" class="grid gap-4 md:grid-cols-2">
                                     <div
                                         v-for="(mapping, index) in form.variable_mappings"
@@ -971,6 +1010,7 @@ import { router, useForm } from '@inertiajs/vue3';
 import { FileText, ChevronDown, ChevronUp, Pencil, Plus, Trash2, X } from 'lucide-vue-next';
 import CrmLayout from '@/Layouts/CrmLayout.vue';
 import CrmPageHeader from '@/Components/Crm/CrmPageHeader.vue';
+import ServiceHint from '@/Components/Crm/ServiceHint.vue';
 import { shouldHideFromVariableMapping } from '@/support/printFormClonePlaceholders.js';
 import {
     crmBtnCreate,
