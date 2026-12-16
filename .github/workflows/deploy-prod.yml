@@ -4,11 +4,10 @@ on:
   push:
     branches:
       - main
-      - cursor/traklo-session-integrate-9d42
   workflow_dispatch:
     inputs:
       ref:
-        description: Git ref to deploy on the server
+        description: Branch, tag, or commit SHA to deploy (short SHA OK)
         required: false
         default: ''
 
@@ -27,19 +26,44 @@ jobs:
           ORIENTUM_ONE_C_BASE_URL: ${{ secrets.ORIENTUM_ONE_C_BASE_URL }}
           ORIENTUM_ONE_C_USERNAME: ${{ secrets.ORIENTUM_ONE_C_USERNAME }}
           ORIENTUM_ONE_C_PASSWORD: ${{ secrets.ORIENTUM_ONE_C_PASSWORD }}
+          INPUT_REF: ${{ github.event.inputs.ref }}
+          FALLBACK_REF: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           APP_DIR="${PROD_APP_DIR:-/var/www/www-root/data/www/traklo.pro}"
-          if [ -n "${{ github.event.inputs.ref }}" ]; then
-            REF='${{ github.event.inputs.ref }}'
-          else
-            REF='${{ github.ref_name }}'
+          REF="${INPUT_REF:-}"
+          if [ -z "$REF" ]; then
+            REF="$FALLBACK_REF"
           fi
+          # Allow refs/heads/… from copy-paste.
+          REF="${REF#refs/heads/}"
+          REF="${REF#refs/tags/}"
+
           cd "$APP_DIR"
           # Drop leftover untracked bootstrap files that block git checkout.
           rm -f scripts/deploy-prod.sh scripts/deploy-prod.ps1
-          echo "==> fetch ${REF} and run deploy via /tmp bootstrap"
-          git fetch --prune origin "${REF}"
-          git show "origin/${REF}:scripts/deploy-prod.sh" > /tmp/traklo-deploy-prod.sh
-          chmod +x /tmp/traklo-deploy-prod.sh
-          DEPLOY_ROOT="$APP_DIR" bash /tmp/traklo-deploy-prod.sh "$REF"
+
+          echo "==> resolve deploy target: ${REF}"
+          git fetch --prune origin
+
+          if [[ "$REF" =~ ^[0-9a-fA-F]{7,40}$ ]]; then
+            # Commit SHA: short/full. GitHub allows fetch by full SHA; short needs local objects.
+            if ! git cat-file -e "${REF}^{commit}" 2>/dev/null; then
+              git fetch --prune origin "$REF" 2>/dev/null || true
+            fi
+            if ! git cat-file -e "${REF}^{commit}" 2>/dev/null; then
+              # Dispatch --ref is usually the tip branch that contains the commit.
+              git fetch --prune origin "$FALLBACK_REF" || true
+            fi
+            FULL="$(git rev-parse --verify "${REF}^{commit}")"
+            echo "==> resolved SHA ${REF} -> ${FULL}"
+            git show "${FULL}:scripts/deploy-prod.sh" > /tmp/traklo-deploy-prod.sh
+            chmod +x /tmp/traklo-deploy-prod.sh
+            DEPLOY_ROOT="$APP_DIR" bash /tmp/traklo-deploy-prod.sh "$FULL"
+          else
+            echo "==> fetch branch/tag ${REF} and run deploy via /tmp bootstrap"
+            git fetch --prune origin "${REF}"
+            git show "origin/${REF}:scripts/deploy-prod.sh" > /tmp/traklo-deploy-prod.sh
+            chmod +x /tmp/traklo-deploy-prod.sh
+            DEPLOY_ROOT="$APP_DIR" bash /tmp/traklo-deploy-prod.sh "$REF"
+          fi

@@ -4,6 +4,7 @@
 #   bash scripts/deploy-prod.sh [git-ref]
 #   WITH_MAINTENANCE=1 bash scripts/deploy-prod.sh [git-ref]   # rare schema-breaking deploys
 # Default ref: current upstream branch, or main.
+# git-ref may be a branch/tag name or a commit SHA (7–40 hex).
 #
 # Why no artisan down by default: shared host — down brands platform + every tenant
 # with Laravel 503. Routine pull/composer/build/migrate/cache stays online.
@@ -36,6 +37,8 @@ if [[ -z "$REF" ]]; then
     REF="main"
   fi
 fi
+REF="${REF#refs/heads/}"
+REF="${REF#refs/tags/}"
 
 PHP_BIN="${PHP_BIN:-/usr/bin/php}"
 CONFIG_CACHE="bootstrap/cache/config.php"
@@ -77,8 +80,19 @@ if [[ "${SKIP_GIT:-0}" == "1" ]]; then
 else
   echo "==> git fetch / reset ${REF}"
   git fetch --prune origin
-  git checkout -f "$REF"
-  git reset --hard "origin/${REF}"
+  if [[ "$REF" =~ ^[0-9a-fA-F]{7,40}$ ]]; then
+    # Detached HEAD at commit — do not reset --hard origin/<sha> (not a branch).
+    if ! git cat-file -e "${REF}^{commit}" 2>/dev/null; then
+      git fetch --prune origin "$REF" 2>/dev/null || true
+    fi
+    FULL="$(git rev-parse --verify "${REF}^{commit}")"
+    echo "==> checkout commit ${FULL}"
+    git checkout -f "$FULL"
+  else
+    git fetch --prune origin "${REF}"
+    git checkout -f "$REF"
+    git reset --hard "origin/${REF}"
+  fi
 fi
 
 if [[ "$WITH_MAINTENANCE" == "1" ]]; then
