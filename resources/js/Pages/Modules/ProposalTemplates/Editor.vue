@@ -96,9 +96,12 @@
                             v-for="variable in filteredVariables"
                             :key="variable.path"
                             type="button"
-                            class="group flex w-full items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-left transition hover:border-emerald-300 hover:bg-emerald-50/40 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:border-emerald-800 dark:hover:bg-emerald-950/30"
-                            :title="variable.label"
+                            draggable="true"
+                            class="group flex w-full cursor-grab items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-left transition hover:border-emerald-300 hover:bg-emerald-50/40 active:cursor-grabbing dark:border-zinc-700 dark:bg-zinc-950 dark:hover:border-emerald-800 dark:hover:bg-emerald-950/30"
+                            :title="`${variable.label} — клик или перетащите на холст`"
                             @click="insertVariable(variable.path)"
+                            @dragstart="onVariableDragStart($event, variable.path)"
+                            @dragend="clearCrmVariableDrag"
                         >
                             <span class="truncate font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">{ {{ variable.path }} }</span>
                             <span
@@ -129,6 +132,7 @@ import CrmPageHeader from '@/Components/Crm/CrmPageHeader.vue';
 import ProposalGrapesEditor from '@/Components/ProposalTemplates/ProposalGrapesEditor.vue';
 import CrmLayout from '@/Layouts/CrmLayout.vue';
 import { crmBtnPrimary, crmBtnSecondary, crmFieldFluid } from '@/support/crmUi.js';
+import { clearCrmVariableDrag, writeCrmVariableDrag } from '@/support/crmVariableDrag.js';
 
 defineOptions({
     layout: (h, page) => h(CrmLayout, { activeKey: 'modules' }, () => page),
@@ -215,6 +219,10 @@ onMounted(() => {
 
 function insertVariable(path) {
     grapesEditorRef.value?.insertVariable(path);
+}
+
+function onVariableDragStart(event, path) {
+    writeCrmVariableDrag(event.dataTransfer, path);
 }
 
 function openLeadPreview() {
