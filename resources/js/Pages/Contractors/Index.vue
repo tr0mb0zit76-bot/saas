@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onMounted, reactive, ref, toRaw, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, toRaw, watch } from 'vue';
 import { router, useForm, usePage } from '@inertiajs/vue3';
 import {
     Building2,
@@ -137,15 +137,8 @@ const roleColumnsConfig = computed(() => page.props.auth?.user?.role?.columns_co
 const search = ref(props.filters.search || '');
 const activeTab = ref(props.initialTab || 'general');
 const expandedContactIndex = ref(null);
-/** Collapsed by default — same accordion chrome as contacts on this card. */
-const requisiteSectionsOpen = reactive({
-    registration: false,
-    edo: false,
-    addresses: false,
-    signer: false,
-    bank: false,
-    english: false,
-});
+/** Bank accounts on Реквизиты — collapsed by default; each счёт toggles independently. */
+const expandedBankAccountIndexes = ref(new Set());
 const trakloBusyContactId = ref(null);
 const trakloInviteUrl = ref('');
 const trakloInviteMessage = ref('');
@@ -779,7 +772,7 @@ function applyFormState(contractor, options = {}) {
     if (resetTab) {
         activeTab.value = 'general';
         expandedContactIndex.value = null;
-        resetRequisiteSectionsOpen();
+        expandedBankAccountIndexes.value = new Set();
     }
     addressSuggestions.value = {
         legal_address: [],
@@ -1701,46 +1694,43 @@ function toggleContactAccordion(index) {
     expandedContactIndex.value = expandedContactIndex.value === index ? null : index;
 }
 
-function resetRequisiteSectionsOpen() {
-    for (const key of Object.keys(requisiteSectionsOpen)) {
-        requisiteSectionsOpen[key] = false;
+function isBankAccountOpen(index) {
+    return expandedBankAccountIndexes.value.has(index);
+}
+
+function toggleBankAccountAccordion(index) {
+    const next = new Set(expandedBankAccountIndexes.value);
+    if (next.has(index)) {
+        next.delete(index);
+    } else {
+        next.add(index);
     }
+    expandedBankAccountIndexes.value = next;
 }
 
-function isRequisiteSectionOpen(key) {
-    return Boolean(requisiteSectionsOpen[key]);
+function bankAccountSummaryTitle(account, index) {
+    const label = String(account?.label ?? '').trim();
+    if (label !== '') {
+        return label;
+    }
+
+    return `Счёт ${index + 1}`;
 }
 
-function toggleRequisiteSection(key) {
-    requisiteSectionsOpen[key] = !requisiteSectionsOpen[key];
+function bankAccountSummarySubtitle(account) {
+    const bank = String(account?.bank_name ?? '').trim();
+    const number = String(account?.account_number ?? '').trim();
+    const currency = String(account?.currency ?? '').trim();
+    const parts = [bank || 'Банк не указан'];
+    if (number !== '') {
+        parts.push(number);
+    }
+    if (currency !== '') {
+        parts.push(currency);
+    }
+
+    return parts.join(' · ');
 }
-
-const REQUISITE_SECTION_ERROR_KEYS = {
-    edo: ['edo_provider', 'edo_number'],
-    bank: [
-        'non_resident_corr_bank_name',
-        'non_resident_corr_bank_swift',
-        'non_resident_corr_settlement_account',
-        'non_resident_corr_bank_account',
-        'cnaps_code',
-    ],
-};
-
-watch(
-    () => form.errors,
-    (errors) => {
-        if (!errors || typeof errors !== 'object') {
-            return;
-        }
-
-        for (const [section, keys] of Object.entries(REQUISITE_SECTION_ERROR_KEYS)) {
-            if (keys.some((key) => errors[key])) {
-                requisiteSectionsOpen[section] = true;
-            }
-        }
-    },
-    { deep: true },
-);
 
 function removeContact(index) {
     removeItem(form.contacts, index);
@@ -1786,6 +1776,9 @@ function addBankAccount() {
         ...(Array.isArray(form.bank_accounts) ? form.bank_accounts : []),
         blankBankAccount({ is_primary: !hasPrimary }),
     ];
+    const next = new Set(expandedBankAccountIndexes.value);
+    next.add(form.bank_accounts.length - 1);
+    expandedBankAccountIndexes.value = next;
 }
 
 function removeBankAccount(index) {
@@ -1802,6 +1795,15 @@ function removeBankAccount(index) {
             form.bank_accounts[0].label = PRIMARY_BANK_LABEL;
         }
     }
+
+    const next = new Set();
+    for (const openIndex of expandedBankAccountIndexes.value) {
+        if (openIndex === index) {
+            continue;
+        }
+        next.add(openIndex > index ? openIndex - 1 : openIndex);
+    }
+    expandedBankAccountIndexes.value = next;
 }
 
 function setPrimaryBankAccount(index) {
@@ -3226,20 +3228,8 @@ function goToPage(pageNumber) {
                     <div v-else-if="activeTab === 'requisites'" class="space-y-4">
                         <div class="grid grid-cols-1 gap-4 xl:grid-cols-2 xl:items-start">
                             <div class="space-y-4">
-                                <div class="overflow-hidden border border-zinc-200 dark:border-zinc-800">
-                                    <button
-                                        type="button"
-                                        class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-zinc-50 dark:hover:bg-zinc-900/60"
-                                        :aria-expanded="isRequisiteSectionOpen('registration')"
-                                        @click="toggleRequisiteSection('registration')"
-                                    >
-                                        <ChevronDown
-                                            class="h-4 w-4 shrink-0 text-zinc-400 transition-transform"
-                                            :class="isRequisiteSectionOpen('registration') ? 'rotate-0' : '-rotate-90'"
-                                        />
-                                        <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Регистрация</div>
-                                    </button>
-                                    <div v-if="isRequisiteSectionOpen('registration')" class="border-t border-zinc-200 px-4 py-4 dark:border-zinc-800">
+                                <div class="border border-zinc-200 p-4 dark:border-zinc-800">
+                                    <div class="mb-3 text-sm font-medium text-zinc-900 dark:text-zinc-100">Регистрация</div>
                                     <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                                         <div class="space-y-2">
                                             <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">КПП</label>
@@ -3278,23 +3268,10 @@ function goToPage(pageNumber) {
                                             />
                                         </div>
                                     </div>
-                                    </div>
                                 </div>
 
-                                <div class="overflow-hidden border border-zinc-200 dark:border-zinc-800">
-                                    <button
-                                        type="button"
-                                        class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-zinc-50 dark:hover:bg-zinc-900/60"
-                                        :aria-expanded="isRequisiteSectionOpen('edo')"
-                                        @click="toggleRequisiteSection('edo')"
-                                    >
-                                        <ChevronDown
-                                            class="h-4 w-4 shrink-0 text-zinc-400 transition-transform"
-                                            :class="isRequisiteSectionOpen('edo') ? 'rotate-0' : '-rotate-90'"
-                                        />
-                                        <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100">ЭДО</div>
-                                    </button>
-                                    <div v-if="isRequisiteSectionOpen('edo')" class="border-t border-zinc-200 px-4 py-4 dark:border-zinc-800">
+                                <div class="border border-zinc-200 p-4 dark:border-zinc-800">
+                                    <div class="mb-3 text-sm font-medium text-zinc-900 dark:text-zinc-100">ЭДО</div>
                                     <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                                         <div class="space-y-2">
                                             <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Провайдер ЭДО</label>
@@ -3324,23 +3301,10 @@ function goToPage(pageNumber) {
                                             <p v-if="form.errors.edo_number" class="text-xs text-rose-600">{{ form.errors.edo_number }}</p>
                                         </div>
                                     </div>
-                                    </div>
                                 </div>
 
-                                <div class="overflow-hidden border border-zinc-200 dark:border-zinc-800">
-                                    <button
-                                        type="button"
-                                        class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-zinc-50 dark:hover:bg-zinc-900/60"
-                                        :aria-expanded="isRequisiteSectionOpen('addresses')"
-                                        @click="toggleRequisiteSection('addresses')"
-                                    >
-                                        <ChevronDown
-                                            class="h-4 w-4 shrink-0 text-zinc-400 transition-transform"
-                                            :class="isRequisiteSectionOpen('addresses') ? 'rotate-0' : '-rotate-90'"
-                                        />
-                                        <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Адреса</div>
-                                    </button>
-                                    <div v-if="isRequisiteSectionOpen('addresses')" class="border-t border-zinc-200 px-4 py-4 dark:border-zinc-800">
+                                <div class="border border-zinc-200 p-4 dark:border-zinc-800">
+                                    <div class="mb-3 text-sm font-medium text-zinc-900 dark:text-zinc-100">Адреса</div>
                                     <div class="min-w-0 space-y-3">
                                         <div class="relative space-y-2">
                                             <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Юридический адрес</label>
@@ -3417,23 +3381,10 @@ function goToPage(pageNumber) {
                                             </template>
                                         </div>
                                     </div>
-                                    </div>
                                 </div>
 
-                                <div class="overflow-hidden border border-zinc-200 dark:border-zinc-800">
-                                    <button
-                                        type="button"
-                                        class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-zinc-50 dark:hover:bg-zinc-900/60"
-                                        :aria-expanded="isRequisiteSectionOpen('signer')"
-                                        @click="toggleRequisiteSection('signer')"
-                                    >
-                                        <ChevronDown
-                                            class="h-4 w-4 shrink-0 text-zinc-400 transition-transform"
-                                            :class="isRequisiteSectionOpen('signer') ? 'rotate-0' : '-rotate-90'"
-                                        />
-                                        <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Подписант</div>
-                                    </button>
-                                    <div v-if="isRequisiteSectionOpen('signer')" class="border-t border-zinc-200 px-4 py-4 dark:border-zinc-800">
+                                <div class="border border-zinc-200 p-4 dark:border-zinc-800">
+                                    <div class="mb-3 text-sm font-medium text-zinc-900 dark:text-zinc-100">Подписант</div>
                                     <div class="max-w-xl space-y-4">
                                         <div class="space-y-2">
                                             <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">ФИО, именительный падеж</label>
@@ -3468,24 +3419,11 @@ function goToPage(pageNumber) {
                                             />
                                         </div>
                                     </div>
-                                    </div>
                                 </div>
                             </div>
 
-                            <div class="overflow-hidden border border-zinc-200 dark:border-zinc-800">
-                                <button
-                                    type="button"
-                                    class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-zinc-50 dark:hover:bg-zinc-900/60"
-                                    :aria-expanded="isRequisiteSectionOpen('bank')"
-                                    @click="toggleRequisiteSection('bank')"
-                                >
-                                    <ChevronDown
-                                        class="h-4 w-4 shrink-0 text-zinc-400 transition-transform"
-                                        :class="isRequisiteSectionOpen('bank') ? 'rotate-0' : '-rotate-90'"
-                                    />
-                                    <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Банковские реквизиты</div>
-                                </button>
-                                <div v-if="isRequisiteSectionOpen('bank')" class="border-t border-zinc-200 px-4 py-4 dark:border-zinc-800">
+                            <div class="border border-zinc-200 p-4 dark:border-zinc-800">
+                                <div class="mb-3 text-sm font-medium text-zinc-900 dark:text-zinc-100">Банковские реквизиты</div>
                                 <div class="mb-3 flex flex-wrap items-center gap-3">
                                     <label class="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
                                         <input v-model="form.is_non_resident" type="checkbox" :class="crmCheckbox" />
@@ -3565,14 +3503,38 @@ function goToPage(pageNumber) {
                                     <div
                                         v-for="(account, bankIndex) in form.bank_accounts"
                                         :key="account.id || bankIndex"
-                                        class="space-y-3 border border-zinc-200 p-3 dark:border-zinc-700"
+                                        class="overflow-hidden border border-zinc-200 dark:border-zinc-700"
                                     >
+                                        <button
+                                            type="button"
+                                            class="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-zinc-50 dark:hover:bg-zinc-900/60"
+                                            :aria-expanded="isBankAccountOpen(bankIndex)"
+                                            @click="toggleBankAccountAccordion(bankIndex)"
+                                        >
+                                            <ChevronDown
+                                                class="h-4 w-4 shrink-0 text-zinc-400 transition-transform"
+                                                :class="isBankAccountOpen(bankIndex) ? 'rotate-0' : '-rotate-90'"
+                                            />
+                                            <div class="min-w-0 flex-1">
+                                                <div class="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                                                    {{ bankAccountSummaryTitle(account, bankIndex) }}
+                                                    <span
+                                                        v-if="account.is_primary"
+                                                        class="ml-2 inline-flex align-middle text-[10px] font-semibold uppercase tracking-wide text-sky-700 dark:text-sky-300"
+                                                    >основной</span>
+                                                </div>
+                                                <div class="mt-0.5 truncate text-xs text-zinc-500 dark:text-zinc-400">
+                                                    {{ bankAccountSummarySubtitle(account) }}
+                                                </div>
+                                            </div>
+                                        </button>
+                                        <div v-if="isBankAccountOpen(bankIndex)" class="space-y-3 border-t border-zinc-200 px-3 py-3 dark:border-zinc-700">
                                         <div class="flex flex-wrap items-center gap-3">
                                             <label class="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
                                                 <input :checked="account.is_primary" type="radio" name="primary_bank_account" class="border-zinc-300" @change="setPrimaryBankAccount(bankIndex)" />
                                                 Основной
                                             </label>
-                                            <button type="button" class="text-xs text-rose-600 disabled:text-zinc-400" :disabled="form.bank_accounts.length <= 1" @click="removeBankAccount(bankIndex)">
+                                            <button type="button" class="text-xs text-rose-600 disabled:text-zinc-400" :disabled="form.bank_accounts.length <= 1" @click.stop="removeBankAccount(bankIndex)">
                                                 Удалить
                                             </button>
                                         </div>
@@ -3622,34 +3584,16 @@ function goToPage(pageNumber) {
                                                 <input v-model="account.correspondent_account" type="text" :class="crmFieldFluid" @input="account.correspondent_account = String(account.correspondent_account || '').replace(/\\D/g, '')" />
                                             </div>
                                         </div>
-                                    </div>
-                                </div>
+                                                                            </div>
+</div>
                                 </div>
                             </div>
                         </div>
 
-                        <div class="overflow-hidden border border-zinc-200 dark:border-zinc-800">
-                            <button
-                                type="button"
-                                class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-zinc-50 dark:hover:bg-zinc-900/60"
-                                :aria-expanded="isRequisiteSectionOpen('english')"
-                                @click="toggleRequisiteSection('english')"
-                            >
-                                <ChevronDown
-                                    class="h-4 w-4 shrink-0 text-zinc-400 transition-transform"
-                                    :class="isRequisiteSectionOpen('english') ? 'rotate-0' : '-rotate-90'"
-                                />
-                                <div class="min-w-0 flex-1">
-                                    <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Реквизиты на английском</div>
-                                    <div class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                                        {{ form.has_english_requisites ? 'Включены' : 'Выключены' }}
-                                    </div>
-                                </div>
-                            </button>
-                            <div v-if="isRequisiteSectionOpen('english')" class="border-t border-zinc-200 px-4 py-4 dark:border-zinc-800">
+                        <div class="border border-zinc-200 p-4 dark:border-zinc-800">
                             <label class="inline-flex items-center gap-2 text-sm font-medium text-zinc-900 dark:text-zinc-100">
                                 <input v-model="form.has_english_requisites" type="checkbox" :class="crmCheckbox" />
-                                Использовать EN-поля в печатных формах
+                                Реквизиты на английском
                             </label>
                             <p class="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
                                 Для печатных форм: переменные с суффиксом <span class="font-mono">_en</span> (например, <span class="font-mono">${customer.full_name_en}</span>).
@@ -3723,7 +3667,6 @@ function goToPage(pageNumber) {
                                         <input v-model="form.signer_authority_basis_en" type="text" :class="crmFieldFluid" />
                                     </div>
                                 </div>
-                            </div>
                             </div>
                         </div>
                     </div>
