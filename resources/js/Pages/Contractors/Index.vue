@@ -137,6 +137,8 @@ const roleColumnsConfig = computed(() => page.props.auth?.user?.role?.columns_co
 const search = ref(props.filters.search || '');
 const activeTab = ref(props.initialTab || 'general');
 const expandedContactIndex = ref(null);
+/** Bank accounts on Реквизиты — collapsed by default; each счёт toggles independently. */
+const expandedBankAccountIndexes = ref(new Set());
 const trakloBusyContactId = ref(null);
 const trakloInviteUrl = ref('');
 const trakloInviteMessage = ref('');
@@ -769,6 +771,8 @@ function applyFormState(contractor, options = {}) {
     mailSyncDomainsText.value = formatMailSyncDomainsList(payload.mail_sync_domains);
     if (resetTab) {
         activeTab.value = 'general';
+        expandedContactIndex.value = null;
+        expandedBankAccountIndexes.value = new Set();
     }
     addressSuggestions.value = {
         legal_address: [],
@@ -796,9 +800,6 @@ watch(() => props.selectedContractor, (contractor, previousContractor) => {
 
     applyFormState(contractor, { resetTab });
 
-    if (resetTab) {
-        expandedContactIndex.value = null;
-    }
 });
 
 watch(() => form.is_non_resident, (isNonResident) => {
@@ -1693,6 +1694,44 @@ function toggleContactAccordion(index) {
     expandedContactIndex.value = expandedContactIndex.value === index ? null : index;
 }
 
+function isBankAccountOpen(index) {
+    return expandedBankAccountIndexes.value.has(index);
+}
+
+function toggleBankAccountAccordion(index) {
+    const next = new Set(expandedBankAccountIndexes.value);
+    if (next.has(index)) {
+        next.delete(index);
+    } else {
+        next.add(index);
+    }
+    expandedBankAccountIndexes.value = next;
+}
+
+function bankAccountSummaryTitle(account, index) {
+    const label = String(account?.label ?? '').trim();
+    if (label !== '') {
+        return label;
+    }
+
+    return `Счёт ${index + 1}`;
+}
+
+function bankAccountSummarySubtitle(account) {
+    const bank = String(account?.bank_name ?? '').trim();
+    const number = String(account?.account_number ?? '').trim();
+    const currency = String(account?.currency ?? '').trim();
+    const parts = [bank || 'Банк не указан'];
+    if (number !== '') {
+        parts.push(number);
+    }
+    if (currency !== '') {
+        parts.push(currency);
+    }
+
+    return parts.join(' · ');
+}
+
 function removeContact(index) {
     removeItem(form.contacts, index);
 
@@ -1737,6 +1776,9 @@ function addBankAccount() {
         ...(Array.isArray(form.bank_accounts) ? form.bank_accounts : []),
         blankBankAccount({ is_primary: !hasPrimary }),
     ];
+    const next = new Set(expandedBankAccountIndexes.value);
+    next.add(form.bank_accounts.length - 1);
+    expandedBankAccountIndexes.value = next;
 }
 
 function removeBankAccount(index) {
@@ -1753,6 +1795,15 @@ function removeBankAccount(index) {
             form.bank_accounts[0].label = PRIMARY_BANK_LABEL;
         }
     }
+
+    const next = new Set();
+    for (const openIndex of expandedBankAccountIndexes.value) {
+        if (openIndex === index) {
+            continue;
+        }
+        next.add(openIndex > index ? openIndex - 1 : openIndex);
+    }
+    expandedBankAccountIndexes.value = next;
 }
 
 function setPrimaryBankAccount(index) {
@@ -3452,14 +3503,38 @@ function goToPage(pageNumber) {
                                     <div
                                         v-for="(account, bankIndex) in form.bank_accounts"
                                         :key="account.id || bankIndex"
-                                        class="space-y-3 border border-zinc-200 p-3 dark:border-zinc-700"
+                                        class="overflow-hidden border border-zinc-200 dark:border-zinc-700"
                                     >
+                                        <button
+                                            type="button"
+                                            class="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-zinc-50 dark:hover:bg-zinc-900/60"
+                                            :aria-expanded="isBankAccountOpen(bankIndex)"
+                                            @click="toggleBankAccountAccordion(bankIndex)"
+                                        >
+                                            <ChevronDown
+                                                class="h-4 w-4 shrink-0 text-zinc-400 transition-transform"
+                                                :class="isBankAccountOpen(bankIndex) ? 'rotate-0' : '-rotate-90'"
+                                            />
+                                            <div class="min-w-0 flex-1">
+                                                <div class="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                                                    {{ bankAccountSummaryTitle(account, bankIndex) }}
+                                                    <span
+                                                        v-if="account.is_primary"
+                                                        class="ml-2 inline-flex align-middle text-[10px] font-semibold uppercase tracking-wide text-sky-700 dark:text-sky-300"
+                                                    >основной</span>
+                                                </div>
+                                                <div class="mt-0.5 truncate text-xs text-zinc-500 dark:text-zinc-400">
+                                                    {{ bankAccountSummarySubtitle(account) }}
+                                                </div>
+                                            </div>
+                                        </button>
+                                        <div v-if="isBankAccountOpen(bankIndex)" class="space-y-3 border-t border-zinc-200 px-3 py-3 dark:border-zinc-700">
                                         <div class="flex flex-wrap items-center gap-3">
                                             <label class="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
                                                 <input :checked="account.is_primary" type="radio" name="primary_bank_account" class="border-zinc-300" @change="setPrimaryBankAccount(bankIndex)" />
                                                 Основной
                                             </label>
-                                            <button type="button" class="text-xs text-rose-600 disabled:text-zinc-400" :disabled="form.bank_accounts.length <= 1" @click="removeBankAccount(bankIndex)">
+                                            <button type="button" class="text-xs text-rose-600 disabled:text-zinc-400" :disabled="form.bank_accounts.length <= 1" @click.stop="removeBankAccount(bankIndex)">
                                                 Удалить
                                             </button>
                                         </div>
@@ -3509,7 +3584,8 @@ function goToPage(pageNumber) {
                                                 <input v-model="account.correspondent_account" type="text" :class="crmFieldFluid" @input="account.correspondent_account = String(account.correspondent_account || '').replace(/\\D/g, '')" />
                                             </div>
                                         </div>
-                                    </div>
+                                                                            </div>
+</div>
                                 </div>
                             </div>
                         </div>
