@@ -100,7 +100,7 @@
                             class="group flex w-full cursor-grab items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-left transition hover:border-emerald-300 hover:bg-emerald-50/40 active:cursor-grabbing dark:border-zinc-700 dark:bg-zinc-950 dark:hover:border-emerald-800 dark:hover:bg-emerald-950/30"
                             :title="variableTokenTitle(variable.path)"
                             @click="insertVariable(variable.path)"
-                            @dragstart="onVariableDragStart($event, variable.path)"
+                            @dragstart="onVariableDragStart($event, variable)"
                             @dragend="clearCrmVariableDrag"
                         >
                             <span class="min-w-0 flex-1">
@@ -238,8 +238,10 @@ function insertVariable(path) {
     grapesEditorRef.value?.insertVariable(path);
 }
 
-function onVariableDragStart(event, path) {
-    writeCrmVariableDrag(event.dataTransfer, path);
+function onVariableDragStart(event, variable) {
+    writeCrmVariableDrag(event.dataTransfer, variable?.path, {
+        label: variable?.label,
+    });
 }
 
 function openLeadPreview() {

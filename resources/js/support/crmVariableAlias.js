@@ -145,8 +145,9 @@ export function aliasChipsToTokens(html) {
  */
 export function crmVariableChipCanvasCss() {
     return `
-.${CRM_VAR_CHIP_CLASS}{
-  display:inline;
+.${CRM_VAR_CHIP_CLASS},
+span[${CRM_VAR_CHIP_ATTR}]{
+  display:inline !important;
   padding:0.05em 0.35em;
   margin:0 0.05em;
   border-radius:0.35em;
@@ -156,7 +157,9 @@ export function crmVariableChipCanvasCss() {
   font-family:Arial,sans-serif;
   font-size:0.92em;
   font-weight:600;
+  line-height:inherit;
   white-space:nowrap;
+  vertical-align:baseline;
   cursor:default;
   user-select:all;
 }

@@ -24,21 +24,26 @@ export function formatCrmVariableToken(path) {
 /**
  * @param {DataTransfer|null|undefined} dataTransfer
  * @param {string} path
+ * @param {{ label?: string }} [options]
+ *   Prefer human label for text/plain so a native/browser drop never leaves a raw `{path}` tail.
+ *   Path always travels in CRM_VARIABLE_MIME.
  */
-export function writeCrmVariableDrag(dataTransfer, path) {
+export function writeCrmVariableDrag(dataTransfer, path, options = {}) {
     if (!dataTransfer) {
         return;
     }
 
-    const token = formatCrmVariableToken(path);
-    if (token === '') {
+    const cleanPath = String(path ?? '').trim();
+    if (cleanPath === '') {
         return;
     }
 
+    const label = String(options?.label ?? '').trim();
     activeCrmVariableDrag = true;
     dataTransfer.effectAllowed = 'copy';
-    dataTransfer.setData(CRM_VARIABLE_MIME, path);
-    dataTransfer.setData('text/plain', token);
+    dataTransfer.setData(CRM_VARIABLE_MIME, cleanPath);
+    // Never put `{path}` in text/plain — GrapesJS/browser default drop leaves raw tails.
+    dataTransfer.setData('text/plain', label || cleanPath);
 }
 
 export function clearCrmVariableDrag() {
@@ -59,6 +64,7 @@ export function readCrmVariableDragToken(dataTransfer) {
         return formatCrmVariableToken(path);
     }
 
+    // Legacy / fallback only — new drags put alias (or bare path) in text/plain.
     const plain = dataTransfer.getData('text/plain')?.trim() ?? '';
     if (/^\{[^{}]+\}$/.test(plain)) {
         return plain;
@@ -68,7 +74,7 @@ export function readCrmVariableDragToken(dataTransfer) {
 }
 
 /**
- * Decide how to place a CRM variable token into the canvas.
+ * Decide how to place a CRM variable token into the canvas (selection-centric).
  *
  * @param {{
  *   hasRangeSelection: boolean,
@@ -100,6 +106,39 @@ export function resolveCrmVariableInsertMode(ctx) {
 
     if (nearSelected) {
         return 'append-selected';
+    }
+
+    return 'insert-new';
+}
+
+/**
+ * Prefer true inline drop: replace selection in the same text host, else caret-at-point,
+ * else append into that host. New block only when no text host exists.
+ *
+ * @param {{
+ *   hasTextHost: boolean,
+ *   hasDropPointCaret: boolean,
+ *   hasRangeSelection: boolean,
+ *   rangeInSameHost: boolean,
+ * }} ctx
+ * @returns {'replace-selection'|'insert-at-caret'|'append-host'|'insert-new'}
+ */
+export function resolveCrmVariableDropMode(ctx) {
+    const hasHost = Boolean(ctx?.hasTextHost);
+    const hasPointCaret = Boolean(ctx?.hasDropPointCaret);
+    const hasRange = Boolean(ctx?.hasRangeSelection);
+    const rangeInHost = Boolean(ctx?.rangeInSameHost);
+
+    if (hasHost && hasRange && rangeInHost) {
+        return 'replace-selection';
+    }
+
+    if (hasHost && hasPointCaret) {
+        return 'insert-at-caret';
+    }
+
+    if (hasHost) {
+        return 'append-host';
     }
 
     return 'insert-new';

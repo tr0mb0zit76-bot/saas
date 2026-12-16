@@ -9,6 +9,7 @@ import {
     formatCrmVariableToken,
     isCrmVariableDragActive,
     readCrmVariableDragToken,
+    resolveCrmVariableDropMode,
     resolveCrmVariableInsertMode,
     writeCrmVariableDrag,
 } from './crmVariableDrag.js';
@@ -29,14 +30,22 @@ const dt = {
 };
 
 assert.equal(isCrmVariableDragActive(), false);
-writeCrmVariableDrag(dt, 'counterparty.name');
+writeCrmVariableDrag(dt, 'counterparty.name', { label: 'Контрагент: Наименование' });
 assert.equal(isCrmVariableDragActive(), true);
 assert.equal(dt.effectAllowed, 'copy');
 assert.equal(store.get(CRM_VARIABLE_MIME), 'counterparty.name');
-assert.equal(store.get('text/plain'), '{counterparty.name}');
+// text/plain must NOT be the raw merge token (native drop leftovers)
+assert.equal(store.get('text/plain'), 'Контрагент: Наименование');
+assert.notEqual(store.get('text/plain'), '{counterparty.name}');
 assert.equal(readCrmVariableDragToken(dt), '{counterparty.name}');
 clearCrmVariableDrag();
 assert.equal(isCrmVariableDragActive(), false);
+
+store.clear();
+writeCrmVariableDrag(dt, 'offer.price');
+assert.equal(store.get('text/plain'), 'offer.price');
+assert.equal(readCrmVariableDragToken(dt), '{offer.price}');
+clearCrmVariableDrag();
 
 assert.equal(
     resolveCrmVariableInsertMode({
@@ -77,6 +86,43 @@ assert.equal(
         dropOnOrNearSelectedText: false,
     }),
     'replace-selection',
+);
+
+assert.equal(
+    resolveCrmVariableDropMode({
+        hasTextHost: true,
+        hasDropPointCaret: true,
+        hasRangeSelection: true,
+        rangeInSameHost: true,
+    }),
+    'replace-selection',
+);
+assert.equal(
+    resolveCrmVariableDropMode({
+        hasTextHost: true,
+        hasDropPointCaret: true,
+        hasRangeSelection: false,
+        rangeInSameHost: false,
+    }),
+    'insert-at-caret',
+);
+assert.equal(
+    resolveCrmVariableDropMode({
+        hasTextHost: true,
+        hasDropPointCaret: false,
+        hasRangeSelection: false,
+        rangeInSameHost: false,
+    }),
+    'append-host',
+);
+assert.equal(
+    resolveCrmVariableDropMode({
+        hasTextHost: false,
+        hasDropPointCaret: false,
+        hasRangeSelection: false,
+        rangeInSameHost: false,
+    }),
+    'insert-new',
 );
 
 console.log('crmVariableDrag.selfcheck: ok');
