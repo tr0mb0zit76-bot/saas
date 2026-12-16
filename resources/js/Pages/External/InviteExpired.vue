@@ -9,7 +9,7 @@ import { Head, Link } from '@inertiajs/vue3';
         <div class="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 text-center shadow-xl">
             <h1 class="text-xl font-semibold">Ссылка недействительна</h1>
             <p class="mt-3 text-sm text-slate-400">
-                Приглашение истекло или уже использовано. Попросите менеджера отправить новую ссылку.
+                Приглашение истекло или отозвано. Попросите менеджера отправить новую ссылку.
             </p>
             <Link
                 :href="route('mobile.login')"

@@ -23,14 +23,24 @@ class ExternalInviteController extends Controller
     {
         $invite = $this->inviteService->resolveByToken($token);
 
-        if ($invite === null || ! $invite->isOpen()) {
+        if ($invite === null || $invite->isRevoked()) {
+            return Inertia::render('External/InviteExpired');
+        }
+
+        // After activation, reopen must not look like InviteExpired / 410.
+        // TTL applies only to unactivated open invites.
+        if ($invite->isConsumed()) {
+            return $this->inviteService->redirectToExistingAccountLogin();
+        }
+
+        if ($invite->isExpired()) {
             return Inertia::render('External/InviteExpired');
         }
 
         $user = $invite->user;
 
         if ($user instanceof User && filled($user->getRawOriginal('password')) && ! $request->boolean('renew')) {
-            return redirect()->route('mobile.login');
+            return $this->inviteService->redirectToExistingAccountLogin();
         }
 
         return Inertia::render('External/InviteActivate', [

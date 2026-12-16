@@ -5,11 +5,15 @@ namespace App\Services\ExternalUsers;
 use App\Models\ContractorContact;
 use App\Models\ExternalUserInvite;
 use App\Models\User;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class ExternalUserInviteService
 {
+    public const ALREADY_ACTIVATED_STATUS = 'Аккаунт уже создан — войдите';
+
     public function hashToken(string $token): string
     {
         return hash('sha256', $token);
@@ -34,6 +38,7 @@ class ExternalUserInviteService
         $expiresAt = now()->addDays(max(1, (int) config('external_users.invite_ttl_days', 14)));
 
         $invite = DB::transaction(function () use ($contact, $externalParty, $createdBy, $linkedUser, $tokenHash, $expiresAt): ExternalUserInvite {
+            // Revoke only still-open invites; consumed cabinets keep their history.
             ExternalUserInvite::query()
                 ->where('contractor_contact_id', $contact->id)
                 ->whereNull('consumed_at')
@@ -71,8 +76,18 @@ class ExternalUserInviteService
             ->first();
     }
 
+    public function redirectToExistingAccountLogin(): RedirectResponse
+    {
+        return redirect()
+            ->route('mobile.login')
+            ->with('status', self::ALREADY_ACTIVATED_STATUS);
+    }
+
     /**
      * Single-use consume under row lock — concurrent POSTs cannot both activate.
+     *
+     * Consumed invites (even past expires_at) redirect to login instead of 410.
+     * TTL / revoke still fail closed for unactivated invites.
      *
      * @param  callable(User): void  $activateUser
      */
@@ -85,7 +100,15 @@ class ExternalUserInviteService
                 ->lockForUpdate()
                 ->first();
 
-            if ($invite === null || ! $invite->isOpen()) {
+            if ($invite === null || $invite->isRevoked()) {
+                abort(410, 'Ссылка недействительна или истекла.');
+            }
+
+            if ($invite->isConsumed()) {
+                throw new HttpResponseException($this->redirectToExistingAccountLogin());
+            }
+
+            if ($invite->isExpired()) {
                 abort(410, 'Ссылка недействительна или истекла.');
             }
 
@@ -93,6 +116,13 @@ class ExternalUserInviteService
 
             if (! $user instanceof User) {
                 abort(410, 'Пользователь не найден.');
+            }
+
+            // Idempotent: external user already activated — login path, no second account.
+            if (filled($user->getRawOriginal('password'))) {
+                $invite->forceFill(['consumed_at' => now()])->save();
+
+                throw new HttpResponseException($this->redirectToExistingAccountLogin());
             }
 
             $activateUser($user);
