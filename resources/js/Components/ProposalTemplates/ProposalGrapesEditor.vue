@@ -12,6 +12,13 @@ import grapesjs from 'grapesjs';
 import grapesjsPresetNewsletter from 'grapesjs-preset-newsletter';
 import ru from 'grapesjs/locale/ru';
 import 'grapesjs/dist/css/grapes.min.css';
+import {
+    clearCrmVariableDrag,
+    formatCrmVariableToken,
+    isCrmVariableDragActive,
+    readCrmVariableDragToken,
+    resolveCrmVariableInsertMode,
+} from '@/support/crmVariableDrag.js';
 
 const props = defineProps({
     htmlBody: {
@@ -28,6 +35,8 @@ const containerRef = ref(null);
 /** @type {import('grapesjs').Editor | null} */
 let editor = null;
 let canvasLoaded = false;
+/** @type {Array<{ doc: Document, type: string, handler: EventListener }>} */
+const canvasDragBindings = [];
 
 onMounted(() => {
     if (!containerRef.value) {
@@ -87,13 +96,316 @@ onMounted(() => {
         if (css !== '') {
             editor.setStyle(css);
         }
+
+        bindCanvasVariableDrop();
+    });
+
+    editor.on('canvas:frame:load', () => {
+        bindCanvasVariableDrop();
     });
 });
 
 onBeforeUnmount(() => {
+    unbindCanvasVariableDrop();
     editor?.destroy();
     editor = null;
 });
+
+function bindCanvasListener(doc, type, handler) {
+    if (!doc) {
+        return;
+    }
+
+    doc.addEventListener(type, handler);
+    canvasDragBindings.push({ doc, type, handler });
+}
+
+function unbindCanvasVariableDrop() {
+    while (canvasDragBindings.length > 0) {
+        const binding = canvasDragBindings.pop();
+        binding.doc.removeEventListener(binding.type, binding.handler);
+    }
+}
+
+function bindCanvasVariableDrop() {
+    if (!editor) {
+        return;
+    }
+
+    unbindCanvasVariableDrop();
+
+    const frameDoc = editor.Canvas.getDocument();
+    const canvasEl = editor.Canvas.getElement?.() ?? null;
+
+    const onDragOver = (event) => {
+        if (!isCrmVariableDragActive() && !hasCrmVariableDragTypes(event.dataTransfer)) {
+            return;
+        }
+
+        event.preventDefault();
+        if (event.dataTransfer) {
+            event.dataTransfer.dropEffect = 'copy';
+        }
+    };
+
+    const onDrop = (event) => {
+        const token = readCrmVariableDragToken(event.dataTransfer);
+        if (!token) {
+            return;
+        }
+
+        event.preventDefault();
+        event.stopPropagation();
+        clearCrmVariableDrag();
+        placeVariableToken(token, { dropEvent: event });
+    };
+
+    bindCanvasListener(frameDoc, 'dragover', onDragOver);
+    bindCanvasListener(frameDoc, 'drop', onDrop);
+
+    if (canvasEl) {
+        bindCanvasListener(canvasEl, 'dragover', onDragOver);
+        bindCanvasListener(canvasEl, 'drop', onDrop);
+    }
+}
+
+function hasCrmVariableDragTypes(dataTransfer) {
+    if (!dataTransfer?.types) {
+        return false;
+    }
+
+    // dragover: getData() is empty in most browsers — trust the custom MIME only
+    return Array.from(dataTransfer.types).includes('application/x-traklo-crm-variable');
+}
+
+function isTextComponent(component) {
+    return Boolean(component && (component.is?.('text') || component.get?.('type') === 'text'));
+}
+
+function componentFromElement(el) {
+    if (!editor || !el) {
+        return null;
+    }
+
+    const viaApi = editor.Components?.getComponent?.(el)
+        ?? editor.DomComponents?.getComponent?.(el)
+        ?? editor.Canvas?.getComponent?.(el)
+        ?? null;
+    if (viaApi) {
+        return viaApi;
+    }
+
+    const wrapper = editor.getWrapper?.();
+    if (!wrapper) {
+        return null;
+    }
+
+    const catalog = [wrapper, ...(wrapper.find?.('*') ?? [])];
+    let node = el.nodeType === 1 ? el : el.parentElement;
+
+    while (node) {
+        const match = catalog.find((cmp) => cmp.getEl?.() === node);
+        if (match) {
+            return match;
+        }
+        node = node.parentElement;
+    }
+
+    return null;
+}
+
+function readCanvasSelectionState(dropTargetEl = null) {
+    const empty = {
+        hasRangeSelection: false,
+        hasCollapsedCaret: false,
+        dropOnOrNearSelectedText: false,
+        range: null,
+        selectedText: null,
+        dropText: null,
+    };
+
+    if (!editor) {
+        return empty;
+    }
+
+    const selected = editor.getSelected();
+    const selectedText = isTextComponent(selected) ? selected : null;
+    const dropCmp = componentFromElement(dropTargetEl);
+    let dropText = null;
+
+    if (isTextComponent(dropCmp)) {
+        dropText = dropCmp;
+    } else if (dropCmp) {
+        let walk = dropCmp;
+        while (walk) {
+            if (isTextComponent(walk)) {
+                dropText = walk;
+                break;
+            }
+            walk = walk.parent?.();
+        }
+    }
+
+    const win = editor.Canvas.getWindow?.();
+    const sel = win?.getSelection?.();
+    let range = null;
+    let hasRangeSelection = false;
+    let hasCollapsedCaret = false;
+
+    if (sel && sel.rangeCount > 0) {
+        range = sel.getRangeAt(0);
+        const anchorInCanvas = Boolean(range.commonAncestorContainer);
+        if (anchorInCanvas) {
+            hasRangeSelection = !sel.isCollapsed;
+            hasCollapsedCaret = sel.isCollapsed;
+        }
+    }
+
+    const dropOnOrNearSelectedText = Boolean(
+        (selectedText && dropText && selectedText === dropText)
+        || (selectedText && !dropText)
+        || (selectedText && dropTargetEl && selectedText.getEl?.()?.contains?.(dropTargetEl)),
+    );
+
+    return {
+        hasRangeSelection,
+        hasCollapsedCaret,
+        dropOnOrNearSelectedText,
+        range,
+        selectedText,
+        dropText: dropText ?? selectedText,
+    };
+}
+
+/**
+ * Apply token into an active canvas Range (replace or caret insert), then sync model.
+ * @returns {boolean}
+ */
+function applyTokenToCanvasRange(token, range) {
+    if (!editor || !range || !token) {
+        return false;
+    }
+
+    const doc = editor.Canvas.getDocument?.();
+    const win = editor.Canvas.getWindow?.();
+    if (!doc || !win) {
+        return false;
+    }
+
+    try {
+        range.deleteContents();
+        const textNode = doc.createTextNode(token);
+        range.insertNode(textNode);
+        range.setStartAfter(textNode);
+        range.collapse(true);
+
+        const sel = win.getSelection?.();
+        sel?.removeAllRanges?.();
+        sel?.addRange?.(range);
+
+        const hostEl = textNode.parentElement;
+        const hostCmp = componentFromElement(hostEl) ?? editor.getSelected();
+        syncTextComponentFromDom(hostCmp);
+        if (hostCmp) {
+            editor.select(hostCmp);
+        }
+
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+function syncTextComponentFromDom(component) {
+    if (!isTextComponent(component)) {
+        return;
+    }
+
+    const el = component.getEl?.() ?? component.view?.el;
+    if (!el) {
+        return;
+    }
+
+    // Newsletter text cells often keep HTML in content
+    component.set('content', el.innerHTML);
+}
+
+function appendTokenToTextComponent(component, token) {
+    if (!isTextComponent(component) || !token) {
+        return false;
+    }
+
+    const current = component.get('content') ?? '';
+    component.set('content', `${current}${token}`);
+    editor?.select(component);
+    return true;
+}
+
+function appendNewTextComponent(token, preferredParent = null) {
+    if (!editor || !token) {
+        return;
+    }
+
+    const selected = preferredParent ?? editor.getSelected();
+    const parent = selected && selected.get('droppable') ? selected : editor.getWrapper();
+    const added = parent.append({
+        type: 'text',
+        content: token,
+        style: {
+            padding: '10px',
+            'font-family': 'Arial, sans-serif',
+        },
+    });
+
+    const component = Array.isArray(added) ? added[0] : added;
+    if (component) {
+        editor.select(component);
+    }
+}
+
+/**
+ * @param {string} tokenOrPath token `{path}` or bare path
+ * @param {{ dropEvent?: DragEvent|null }} [options]
+ */
+function placeVariableToken(tokenOrPath, options = {}) {
+    if (!editor) {
+        return;
+    }
+
+    const raw = String(tokenOrPath ?? '').trim();
+    if (raw === '') {
+        return;
+    }
+
+    const token = raw.startsWith('{') ? raw : formatCrmVariableToken(raw);
+    if (token === '') {
+        return;
+    }
+
+    const dropEvent = options.dropEvent ?? null;
+    const dropTargetEl = dropEvent?.target instanceof Element ? dropEvent.target : null;
+    const state = readCanvasSelectionState(dropTargetEl);
+    const mode = resolveCrmVariableInsertMode(state);
+
+    if (mode === 'replace-selection' || mode === 'insert-at-caret') {
+        if (state.range && applyTokenToCanvasRange(token, state.range.cloneRange())) {
+            return;
+        }
+    }
+
+    if ((mode === 'append-selected' || mode === 'replace-selection' || mode === 'insert-at-caret')
+        && state.dropText
+        && appendTokenToTextComponent(state.dropText, token)) {
+        return;
+    }
+
+    if (state.selectedText && appendTokenToTextComponent(state.selectedText, token)) {
+        return;
+    }
+
+    const dropCmp = componentFromElement(dropTargetEl);
+    appendNewTextComponent(token, dropCmp);
+}
 
 function syncFromEditor() {
     if (!editor) {
@@ -114,30 +426,18 @@ function insertVariable(path) {
         return;
     }
 
-    const token = `{${path}}`;
-    const selected = editor.getSelected();
-
-    if (selected && (selected.is('text') || selected.get('type') === 'text')) {
-        const current = selected.get('content') ?? '';
-        selected.set('content', `${current}${token}`);
-        editor.select(selected);
+    const token = formatCrmVariableToken(path);
+    if (token === '') {
         return;
     }
 
-    const parent = selected && selected.get('droppable') ? selected : editor.getWrapper();
-    const added = parent.append({
-        type: 'text',
-        content: token,
-        style: {
-            padding: '10px',
-            'font-family': 'Arial, sans-serif',
-        },
-    });
-
-    const component = Array.isArray(added) ? added[0] : added;
-    if (component) {
-        editor.select(component);
+    // Click: keep append-to-selected-text (or new text block). Selection replace is drop-only.
+    const selected = editor.getSelected();
+    if (isTextComponent(selected) && appendTokenToTextComponent(selected, token)) {
+        return;
     }
+
+    appendNewTextComponent(token, selected);
 }
 
 /**
