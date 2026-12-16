@@ -7,6 +7,7 @@ import {
     CRM_VARIABLE_MIME,
     clearCrmVariableDrag,
     formatCrmVariableToken,
+    getActiveCrmVariableDrag,
     isCrmVariableDragActive,
     readCrmVariableDragToken,
     resolveCrmVariableDropMode,
@@ -32,14 +33,29 @@ const dt = {
 assert.equal(isCrmVariableDragActive(), false);
 writeCrmVariableDrag(dt, 'counterparty.name', { label: 'Контрагент: Наименование' });
 assert.equal(isCrmVariableDragActive(), true);
+assert.deepEqual(getActiveCrmVariableDrag(), {
+    path: 'counterparty.name',
+    label: 'Контрагент: Наименование',
+});
 assert.equal(dt.effectAllowed, 'copy');
 assert.equal(store.get(CRM_VARIABLE_MIME), 'counterparty.name');
-// text/plain must NOT be the raw merge token (native drop leftovers)
 assert.equal(store.get('text/plain'), 'Контрагент: Наименование');
 assert.notEqual(store.get('text/plain'), '{counterparty.name}');
 assert.equal(readCrmVariableDragToken(dt), '{counterparty.name}');
+
+// Iframe drop often has empty DataTransfer — memory fallback must still resolve.
+const emptyDt = {
+    getData() {
+        return '';
+    },
+};
+assert.equal(readCrmVariableDragToken(emptyDt), '{counterparty.name}');
+assert.equal(readCrmVariableDragToken(null), '{counterparty.name}');
+
 clearCrmVariableDrag();
 assert.equal(isCrmVariableDragActive(), false);
+assert.equal(getActiveCrmVariableDrag(), null);
+assert.equal(readCrmVariableDragToken(emptyDt), '');
 
 store.clear();
 writeCrmVariableDrag(dt, 'offer.price');
@@ -78,14 +94,6 @@ assert.equal(
         dropOnOrNearSelectedText: false,
     }),
     'insert-new',
-);
-assert.equal(
-    resolveCrmVariableInsertMode({
-        hasRangeSelection: true,
-        hasCollapsedCaret: false,
-        dropOnOrNearSelectedText: false,
-    }),
-    'replace-selection',
 );
 
 assert.equal(

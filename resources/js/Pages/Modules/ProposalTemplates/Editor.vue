@@ -101,7 +101,7 @@
                             :title="variableTokenTitle(variable.path)"
                             @click="insertVariable(variable.path)"
                             @dragstart="onVariableDragStart($event, variable)"
-                            @dragend="clearCrmVariableDrag"
+                            @dragend="onVariableDragEnd"
                         >
                             <span class="min-w-0 flex-1">
                                 <span class="block truncate text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
@@ -239,9 +239,17 @@ function insertVariable(path) {
 }
 
 function onVariableDragStart(event, variable) {
+    // Snapshot canvas selection before HTML5 drag clears it.
+    grapesEditorRef.value?.prepareCrmVariableDrag?.();
     writeCrmVariableDrag(event.dataTransfer, variable?.path, {
         label: variable?.label,
     });
+}
+
+function onVariableDragEnd() {
+    // Iframe drop is unreliable; finish insert from last canvas dragover point.
+    grapesEditorRef.value?.completeCrmVariableDrag?.();
+    clearCrmVariableDrag();
 }
 
 function openLeadPreview() {
