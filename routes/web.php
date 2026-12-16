@@ -879,6 +879,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/create', 'create')->name('create');
         Route::post('/', 'store')->name('store');
+        Route::post('/import-eml', 'importEml')->name('import-eml');
         Route::get('/{proposalHtmlTemplate}/edit', 'edit')->name('edit');
         Route::patch('/{proposalHtmlTemplate}', 'update')->name('update');
         Route::get('/{proposalHtmlTemplate}/preview/{lead}', 'preview')->name('preview');

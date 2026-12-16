@@ -140,9 +140,28 @@ function insertVariable(path) {
     }
 }
 
+/**
+ * Replace canvas content (e.g. after .eml import).
+ * @param {{ html_body?: string, css_inline?: string|null }} payload
+ */
+function loadContent(payload = {}) {
+    const html = typeof payload.html_body === 'string' ? payload.html_body : '';
+    const css = typeof payload.css_inline === 'string' ? payload.css_inline : '';
+
+    if (!editor) {
+        return false;
+    }
+
+    editor.setComponents(html);
+    editor.setStyle(css);
+
+    return true;
+}
+
 defineExpose({
     syncFromEditor,
     insertVariable,
+    loadContent,
 });
 </script>
 

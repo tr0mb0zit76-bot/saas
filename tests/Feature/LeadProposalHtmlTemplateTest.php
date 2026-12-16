@@ -142,4 +142,95 @@ class LeadProposalHtmlTemplateTest extends TestCase
             ->has('variables')
             ->has('previewLeads'));
     }
+
+    public function test_settings_user_can_import_eml_as_json(): void
+    {
+        $role = Role::query()->firstOrCreate(
+            ['name' => 'admin-html-templates-eml'],
+            [
+                'display_name' => 'Админ',
+                'visibility_areas' => ['settings', 'modules_proposal_templates'],
+                'visibility_scopes' => ['leads' => 'all'],
+            ],
+        );
+
+        $user = User::factory()->create(['role_id' => $role->id]);
+
+        $eml = implode("\r\n", [
+            'From: seller@example.com',
+            'Subject: =?UTF-8?B?'.base64_encode('КП из письма').'?=',
+            'MIME-Version: 1.0',
+            'Content-Type: text/html; charset=UTF-8',
+            '',
+            '<html><body><h1>Hello KP</h1></body></html>',
+        ]);
+
+        $file = \Illuminate\Http\UploadedFile::fake()->createWithContent('offer.eml', $eml);
+
+        $response = $this->actingAs($user)
+            ->postJson(route('modules.proposal-templates.import-eml'), [
+                'eml' => $file,
+            ]);
+
+        $response->assertOk()
+            ->assertJsonPath('source', 'html')
+            ->assertJsonPath('subject', 'КП из письма');
+        $this->assertStringContainsString('Hello KP', (string) $response->json('html_body'));
+    }
+
+    public function test_import_eml_rejects_non_eml_extension(): void
+    {
+        $role = Role::query()->firstOrCreate(
+            ['name' => 'admin-html-templates-eml-bad'],
+            [
+                'display_name' => 'Админ',
+                'visibility_areas' => ['settings', 'modules_proposal_templates'],
+                'visibility_scopes' => ['leads' => 'all'],
+            ],
+        );
+
+        $user = User::factory()->create(['role_id' => $role->id]);
+        $file = \Illuminate\Http\UploadedFile::fake()->createWithContent('note.txt', "Subject: x\n\nbody");
+
+        $response = $this->actingAs($user)
+            ->postJson(route('modules.proposal-templates.import-eml'), [
+                'eml' => $file,
+            ]);
+
+        $response->assertStatus(422)
+            ->assertJsonValidationErrors(['eml']);
+    }
+
+    public function test_import_eml_with_open_editor_redirects_to_create(): void
+    {
+        $role = Role::query()->firstOrCreate(
+            ['name' => 'admin-html-templates-eml-redirect'],
+            [
+                'display_name' => 'Админ',
+                'visibility_areas' => ['settings', 'modules_proposal_templates'],
+                'visibility_scopes' => ['leads' => 'all'],
+            ],
+        );
+
+        $user = User::factory()->create(['role_id' => $role->id]);
+
+        $eml = implode("\r\n", [
+            'From: seller@example.com',
+            'Subject: Import redirect',
+            'MIME-Version: 1.0',
+            'Content-Type: text/plain; charset=UTF-8',
+            '',
+            "Plain body line\nSecond",
+        ]);
+        $file = \Illuminate\Http\UploadedFile::fake()->createWithContent('plain.eml', $eml);
+
+        $response = $this->actingAs($user)
+            ->from(route('modules.proposal-templates.index'))
+            ->post(route('modules.proposal-templates.import-eml'), [
+                'eml' => $file,
+                'open_editor' => '1',
+            ]);
+
+        $response->assertRedirect(route('modules.proposal-templates.create'));
+    }
 }
