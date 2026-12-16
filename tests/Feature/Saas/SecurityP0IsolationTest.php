@@ -22,6 +22,7 @@ use App\Support\RoleAccess;
 use App\Support\TenantContext;
 use App\Support\TenantStorage;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Mockery;
@@ -175,14 +176,21 @@ class SecurityP0IsolationTest extends SaasTestCase
         $invite = ExternalUserInvite::query()->findOrFail($payload['invite']->id);
         $this->assertNotNull($invite->fresh()->consumed_at);
 
+        Auth::logout();
+
+        // Reopen after consume → login hint (not InviteExpired / 410); password stays the first one.
         $this->get(route('external.invite.show', ['token' => $token]))
-            ->assertOk()
-            ->assertInertia(fn ($page) => $page->component('External/InviteExpired'));
+            ->assertRedirect(route('mobile.login'))
+            ->assertSessionHas('status', ExternalUserInviteService::ALREADY_ACTIVATED_STATUS);
 
         $this->post(route('external.invite.store', ['token' => $token]), [
             'password' => 'Password2!',
             'password_confirmation' => 'Password2!',
-        ])->assertStatus(410);
+        ])
+            ->assertRedirect(route('mobile.login'))
+            ->assertSessionHas('status', ExternalUserInviteService::ALREADY_ACTIVATED_STATUS);
+
+        $this->assertTrue(Hash::check('Password1!', $payload['user']->fresh()->password));
     }
 
     public function test_expired_external_invite_is_rejected(): void
