@@ -7,11 +7,19 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import grapesjs from 'grapesjs';
 import grapesjsPresetNewsletter from 'grapesjs-preset-newsletter';
 import ru from 'grapesjs/locale/ru';
 import 'grapesjs/dist/css/grapes.min.css';
+import {
+    aliasChipsToTokens,
+    buildCrmVariableChipHtml,
+    buildCrmVariableLabelIndex,
+    crmVariableChipCanvasCss,
+    parseCrmVariablePath,
+    tokensToAliasChips,
+} from '@/support/crmVariableAlias.js';
 import {
     clearCrmVariableDrag,
     formatCrmVariableToken,
@@ -29,6 +37,10 @@ const props = defineProps({
         type: String,
         default: '',
     },
+    variables: {
+        type: Array,
+        default: () => [],
+    },
 });
 
 const containerRef = ref(null);
@@ -37,6 +49,25 @@ let editor = null;
 let canvasLoaded = false;
 /** @type {Array<{ doc: Document, type: string, handler: EventListener }>} */
 const canvasDragBindings = [];
+
+const labelIndex = computed(() => buildCrmVariableLabelIndex(props.variables));
+
+function labelForPath(path) {
+    const clean = parseCrmVariablePath(path);
+    if (clean === '') {
+        return '';
+    }
+
+    return labelIndex.value.get(clean) ?? clean;
+}
+
+function decorateHtmlForEditor(html) {
+    return tokensToAliasChips(html ?? '', labelIndex.value);
+}
+
+function serializeHtmlForSave(html) {
+    return aliasChipsToTokens(html ?? '');
+}
 
 onMounted(() => {
     if (!containerRef.value) {
@@ -90,20 +121,43 @@ onMounted(() => {
         const css = props.cssInline?.trim() ?? '';
 
         if (html !== '') {
-            editor.setComponents(html);
+            editor.setComponents(decorateHtmlForEditor(html));
         }
 
         if (css !== '') {
             editor.setStyle(css);
         }
 
+        injectCrmVariableChipStyles();
         bindCanvasVariableDrop();
     });
 
     editor.on('canvas:frame:load', () => {
+        injectCrmVariableChipStyles();
         bindCanvasVariableDrop();
     });
 });
+
+function injectCrmVariableChipStyles() {
+    if (!editor) {
+        return;
+    }
+
+    const doc = editor.Canvas.getDocument?.();
+    if (!doc?.head) {
+        return;
+    }
+
+    const styleId = 'traklo-crm-var-chip-style';
+    let styleEl = doc.getElementById(styleId);
+    if (!styleEl) {
+        styleEl = doc.createElement('style');
+        styleEl.id = styleId;
+        doc.head.appendChild(styleEl);
+    }
+
+    styleEl.textContent = crmVariableChipCanvasCss();
+}
 
 onBeforeUnmount(() => {
     unbindCanvasVariableDrop();
@@ -278,7 +332,37 @@ function readCanvasSelectionState(dropTargetEl = null) {
 }
 
 /**
+ * Build a chip element (preferred) or text node with `{path}` for the canvas Range API.
+ * @returns {Node|null}
+ */
+function createVariableInsertNode(doc, tokenOrPath) {
+    if (!doc) {
+        return null;
+    }
+
+    const path = parseCrmVariablePath(tokenOrPath);
+    const token = formatCrmVariableToken(path);
+    if (token === '') {
+        return null;
+    }
+
+    const label = labelForPath(path);
+    const chipHtml = buildCrmVariableChipHtml(path, label);
+    if (chipHtml) {
+        const wrap = doc.createElement('span');
+        wrap.innerHTML = chipHtml;
+        const chip = wrap.firstChild;
+        if (chip) {
+            return chip;
+        }
+    }
+
+    return doc.createTextNode(token);
+}
+
+/**
  * Apply token into an active canvas Range (replace or caret insert), then sync model.
+ * Inserts an alias chip when a label is known; underlying save still stores `{path}`.
  * @returns {boolean}
  */
 function applyTokenToCanvasRange(token, range) {
@@ -294,16 +378,20 @@ function applyTokenToCanvasRange(token, range) {
 
     try {
         range.deleteContents();
-        const textNode = doc.createTextNode(token);
-        range.insertNode(textNode);
-        range.setStartAfter(textNode);
+        const node = createVariableInsertNode(doc, token);
+        if (!node) {
+            return false;
+        }
+
+        range.insertNode(node);
+        range.setStartAfter(node);
         range.collapse(true);
 
         const sel = win.getSelection?.();
         sel?.removeAllRanges?.();
         sel?.addRange?.(range);
 
-        const hostEl = textNode.parentElement;
+        const hostEl = node.parentElement;
         const hostCmp = componentFromElement(hostEl) ?? editor.getSelected();
         syncTextComponentFromDom(hostCmp);
         if (hostCmp) {
@@ -330,13 +418,29 @@ function syncTextComponentFromDom(component) {
     component.set('content', el.innerHTML);
 }
 
+function markupForVariableInsert(tokenOrPath) {
+    const path = parseCrmVariablePath(tokenOrPath);
+    const token = formatCrmVariableToken(path);
+    if (token === '') {
+        return '';
+    }
+
+    const chip = buildCrmVariableChipHtml(path, labelForPath(path));
+    return chip || token;
+}
+
 function appendTokenToTextComponent(component, token) {
     if (!isTextComponent(component) || !token) {
         return false;
     }
 
+    const insert = markupForVariableInsert(token);
+    if (insert === '') {
+        return false;
+    }
+
     const current = component.get('content') ?? '';
-    component.set('content', `${current}${token}`);
+    component.set('content', `${current}${insert}`);
     editor?.select(component);
     return true;
 }
@@ -346,11 +450,16 @@ function appendNewTextComponent(token, preferredParent = null) {
         return;
     }
 
+    const insert = markupForVariableInsert(token);
+    if (insert === '') {
+        return;
+    }
+
     const selected = preferredParent ?? editor.getSelected();
     const parent = selected && selected.get('droppable') ? selected : editor.getWrapper();
     const added = parent.append({
         type: 'text',
-        content: token,
+        content: insert,
         style: {
             padding: '10px',
             'font-family': 'Arial, sans-serif',
@@ -410,13 +519,13 @@ function placeVariableToken(tokenOrPath, options = {}) {
 function syncFromEditor() {
     if (!editor) {
         return {
-            html_body: props.htmlBody,
+            html_body: serializeHtmlForSave(props.htmlBody),
             css_inline: props.cssInline,
         };
     }
 
     return {
-        html_body: editor.getHtml(),
+        html_body: serializeHtmlForSave(editor.getHtml()),
         css_inline: editor.getCss({ avoidProtected: true }),
     };
 }
@@ -452,8 +561,9 @@ function loadContent(payload = {}) {
         return false;
     }
 
-    editor.setComponents(html);
+    editor.setComponents(decorateHtmlForEditor(html));
     editor.setStyle(css);
+    injectCrmVariableChipStyles();
 
     return true;
 }

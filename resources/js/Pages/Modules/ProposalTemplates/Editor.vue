@@ -98,12 +98,19 @@
                             type="button"
                             draggable="true"
                             class="group flex w-full cursor-grab items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-left transition hover:border-emerald-300 hover:bg-emerald-50/40 active:cursor-grabbing dark:border-zinc-700 dark:bg-zinc-950 dark:hover:border-emerald-800 dark:hover:bg-emerald-950/30"
-                            :title="`${variable.label} — клик или перетащите на холст`"
+                            :title="`{${variable.path}} — клик или перетащите на холст`"
                             @click="insertVariable(variable.path)"
                             @dragstart="onVariableDragStart($event, variable.path)"
                             @dragend="clearCrmVariableDrag"
                         >
-                            <span class="truncate font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">{ {{ variable.path }} }</span>
+                            <span class="min-w-0 flex-1">
+                                <span class="block truncate text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+                                    {{ variable.label || variable.path }}
+                                </span>
+                                <span class="mt-0.5 block truncate font-mono text-[9px] text-zinc-400 dark:text-zinc-500">
+                                    {{ `{${variable.path}}` }}
+                                </span>
+                            </span>
                             <span
                                 v-if="variable.group_name"
                                 class="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400"
@@ -118,6 +125,7 @@
                     ref="grapesEditorRef"
                     :html-body="initialHtmlBody"
                     :css-inline="initialCssInline"
+                    :variables="variables"
                 />
             </div>
         </form>
