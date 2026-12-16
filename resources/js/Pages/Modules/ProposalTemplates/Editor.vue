@@ -8,6 +8,17 @@
                 <Link :href="route('modules.proposal-templates.index')" :class="toolbarBtnSecondary">
                     К списку
                 </Link>
+                <label :class="[toolbarBtnSecondary, emlImporting ? 'pointer-events-none opacity-60' : 'cursor-pointer']">
+                    <input
+                        ref="emlInputRef"
+                        type="file"
+                        accept=".eml,message/rfc822"
+                        class="sr-only"
+                        :disabled="emlImporting"
+                        @change="onEmlSelected"
+                    />
+                    {{ emlImporting ? 'Импорт…' : 'Импорт .eml' }}
+                </label>
                 <button
                     type="button"
                     :class="toolbarBtnSecondary"
@@ -26,6 +37,19 @@
                 </button>
             </template>
         </CrmPageHeader>
+
+        <p
+            v-if="emlError"
+            class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200"
+        >
+            {{ emlError }}
+        </p>
+        <p
+            v-else-if="emlNotice"
+            class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
+        >
+            {{ emlNotice }}
+        </p>
 
         <form id="proposal-template-form" class="flex min-h-0 flex-1 flex-col gap-2" @submit.prevent="submit">
             <div class="flex flex-wrap items-center gap-2">
@@ -98,8 +122,9 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { Link, useForm } from '@inertiajs/vue3';
+import axios from 'axios';
 import CrmPageHeader from '@/Components/Crm/CrmPageHeader.vue';
 import ProposalGrapesEditor from '@/Components/ProposalTemplates/ProposalGrapesEditor.vue';
 import CrmLayout from '@/Layouts/CrmLayout.vue';
@@ -127,20 +152,37 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    emlImport: {
+        type: Object,
+        default: null,
+    },
 });
 
 const grapesEditorRef = ref(null);
+const emlInputRef = ref(null);
 const variableFilter = ref('');
 const previewLeadId = ref('');
+const emlImporting = ref(false);
+const emlError = ref('');
+const emlNotice = ref('');
 
 const defaultHtmlBody = '<table style="width:100%;max-width:600px;margin:0 auto;"><tr><td style="padding:24px;font-family:Arial,sans-serif;"><h1 style="margin:0 0 16px;">Коммерческое предложение</h1><p style="margin:0 0 12px;">Уважаемый {counterparty.contact_person}!</p><p style="margin:0 0 12px;">Маршрут: {route.loading_first_city} → {route.unloading_last_city}</p><p style="margin:0;">Ставка: {offer.price} {offer.currency}</p></td></tr></table>';
 const defaultCssInline = 'body{margin:0;padding:0;background:#f4f4f5;}';
 
-const initialHtmlBody = props.template?.html_body ?? defaultHtmlBody;
-const initialCssInline = props.template?.css_inline ?? defaultCssInline;
+const seedFromEml = props.emlImport && typeof props.emlImport.html_body === 'string'
+    ? props.emlImport
+    : null;
+
+const initialHtmlBody = seedFromEml?.html_body
+    ?? props.template?.html_body
+    ?? defaultHtmlBody;
+const initialCssInline = seedFromEml?.css_inline
+    ?? props.template?.css_inline
+    ?? defaultCssInline;
 
 const form = useForm({
-    name: props.template?.name ?? '',
+    name: props.template?.name
+        ?? (seedFromEml?.subject ? String(seedFromEml.subject).slice(0, 120) : ''),
     slug: props.template?.slug ?? '',
     is_active: props.template?.is_active ?? true,
     html_body: initialHtmlBody,
@@ -161,6 +203,16 @@ const filteredVariables = computed(() => {
 
 const canPreviewOnLead = computed(() => Boolean(props.template?.id && previewLeadId.value));
 
+onMounted(() => {
+    if (!seedFromEml) {
+        return;
+    }
+
+    emlNotice.value = seedFromEml.source === 'plain'
+        ? 'Импортирован text/plain → простой HTML. Можно править в редакторе.'
+        : 'Импортирован HTML из .eml. Можно править в редакторе.';
+});
+
 function insertVariable(path) {
     grapesEditorRef.value?.insertVariable(path);
 }
@@ -176,6 +228,58 @@ function openLeadPreview() {
     });
 
     window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+function applyEmlPayload(payload) {
+    form.html_body = payload.html_body;
+    form.css_inline = payload.css_inline ?? '';
+
+    if (!props.template?.id && !form.name && payload.subject) {
+        form.name = String(payload.subject).slice(0, 120);
+    }
+
+    grapesEditorRef.value?.loadContent({
+        html_body: payload.html_body,
+        css_inline: payload.css_inline ?? '',
+    });
+
+    emlNotice.value = payload.source === 'plain'
+        ? 'Импортирован text/plain → простой HTML. Можно править в редакторе.'
+        : 'Импортирован HTML из .eml. Можно править в редакторе.';
+    emlError.value = '';
+}
+
+async function onEmlSelected(event) {
+    const input = event.target;
+    const file = input?.files?.[0];
+
+    if (!file) {
+        return;
+    }
+
+    emlImporting.value = true;
+    emlError.value = '';
+    emlNotice.value = '';
+
+    const body = new FormData();
+    body.append('eml', file);
+
+    try {
+        const { data } = await axios.post(route('modules.proposal-templates.import-eml'), body, {
+            headers: { Accept: 'application/json' },
+        });
+        applyEmlPayload(data);
+    } catch (error) {
+        const message = error?.response?.data?.errors?.eml?.[0]
+            ?? error?.response?.data?.message
+            ?? 'Не удалось импортировать .eml.';
+        emlError.value = message;
+    } finally {
+        emlImporting.value = false;
+        if (emlInputRef.value) {
+            emlInputRef.value.value = '';
+        }
+    }
 }
 
 function submit() {

@@ -2,27 +2,35 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ImportProposalHtmlTemplateEmlRequest;
 use App\Http\Requests\StoreProposalHtmlTemplateRequest;
 use App\Http\Requests\UpdateProposalHtmlTemplateRequest;
 use App\Models\Lead;
 use App\Models\ProposalHtmlTemplate;
 use App\Models\ProposalHtmlTemplateVariable;
+use App\Services\Commercial\EmlHtmlBodyParser;
 use App\Services\Commercial\LeadProposalHtmlRenderer;
 use App\Support\LeadViewAuthorization;
 use App\Support\ProposalHtmlTemplateVariableCatalog;
 use App\Support\RoleAccess;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use InvalidArgumentException;
+use RuntimeException;
+use Throwable;
 
 class ProposalHtmlTemplateController extends Controller
 {
     public function __construct(
         private readonly ProposalHtmlTemplateVariableCatalog $variableCatalog,
         private readonly LeadProposalHtmlRenderer $htmlRenderer,
+        private readonly EmlHtmlBodyParser $emlHtmlBodyParser,
     ) {}
 
     public function index(Request $request): Response
@@ -45,10 +53,13 @@ class ProposalHtmlTemplateController extends Controller
     {
         abort_unless($this->canManage($request), 403);
 
+        $imported = $request->session()->pull('proposal_html_template_eml_import');
+
         return Inertia::render('Modules/ProposalTemplates/Editor', [
             'template' => null,
             'variables' => $this->variablesForUi(),
             'previewLeads' => $this->previewLeadsForUi(),
+            'emlImport' => is_array($imported) ? $imported : null,
         ]);
     }
 
@@ -60,7 +71,55 @@ class ProposalHtmlTemplateController extends Controller
             'template' => $this->serializeTemplate($proposalHtmlTemplate),
             'variables' => $this->variablesForUi(),
             'previewLeads' => $this->previewLeadsForUi(),
+            'emlImport' => null,
         ]);
+    }
+
+    public function importEml(ImportProposalHtmlTemplateEmlRequest $request): JsonResponse|RedirectResponse
+    {
+        abort_unless($this->canManage($request), 403);
+
+        $file = $request->file('eml');
+        $raw = @file_get_contents($file->getRealPath());
+
+        if (! is_string($raw)) {
+            throw ValidationException::withMessages([
+                'eml' => 'Не удалось прочитать файл.',
+            ]);
+        }
+
+        try {
+            $parsed = $this->emlHtmlBodyParser->parse($raw);
+        } catch (InvalidArgumentException|RuntimeException $e) {
+            throw ValidationException::withMessages([
+                'eml' => $e->getMessage(),
+            ]);
+        } catch (Throwable) {
+            throw ValidationException::withMessages([
+                'eml' => 'Не удалось разобрать письмо. Проверьте, что это корректный .eml.',
+            ]);
+        }
+
+        $payload = [
+            'html_body' => $parsed['html_body'],
+            'css_inline' => $parsed['css_inline'],
+            'subject' => $parsed['subject'],
+            'source' => $parsed['source'],
+        ];
+
+        if ($request->boolean('open_editor') || ! $request->expectsJson()) {
+            $request->session()->flash('proposal_html_template_eml_import', $payload);
+
+            return to_route('modules.proposal-templates.create')
+                ->with('flash', [
+                    'type' => 'success',
+                    'message' => $parsed['source'] === 'plain'
+                        ? 'Текст письма загружен в редактор (plain → HTML).'
+                        : 'HTML письма загружен в редактор.',
+                ]);
+        }
+
+        return response()->json($payload);
     }
 
     public function store(StoreProposalHtmlTemplateRequest $request): RedirectResponse
