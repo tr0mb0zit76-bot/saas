@@ -272,7 +272,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->middleware('feature:import_cost')
             ->name('leads.precalculation.tn-ved.search');
         Route::post('/leads/precalculation/calculate', 'calculatePrecalculation')->name('leads.precalculation.calculate');
-        Route::get('/leads/{lead}/precalculation/document', 'precalculationDocument')->name('leads.precalculation.document');
+        Route::match(['get', 'post'], '/leads/{lead}/precalculation/document', 'precalculationDocument')
+            ->name('leads.precalculation.document');
         Route::get('/leads/{lead}', 'show')->name('leads.show');
         Route::patch('/leads/{lead}', 'update')->name('leads.update');
         Route::delete('/leads/{lead}', 'destroy')->name('leads.destroy');

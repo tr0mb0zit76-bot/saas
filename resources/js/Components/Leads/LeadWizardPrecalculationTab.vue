@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import axios from 'axios';
 import { Minus, Plus, RefreshCw } from 'lucide-vue-next';
 import {
     blankGoodsLine,
@@ -111,7 +112,7 @@ function updateStatus(status) {
     };
 }
 
-function openPrecalculationDocument(format = 'html') {
+async function openPrecalculationDocument(format = 'html') {
     if (!props.leadId) {
         return;
     }
@@ -122,7 +123,27 @@ function openPrecalculationDocument(format = 'html') {
         preview: 1,
     });
 
-    window.open(url, '_blank', 'noopener,noreferrer');
+    // POST live wizard payload so preview matches unsaved tab state (GET alone 404'd on null DB).
+    try {
+        const response = await axios.post(
+            url,
+            { precalculation: precalculation.value },
+            {
+                responseType: 'blob',
+                headers: {
+                    Accept: format === 'pdf' ? 'application/pdf' : 'text/html',
+                },
+            },
+        );
+
+        const contentType = format === 'pdf' ? 'application/pdf' : 'text/html;charset=UTF-8';
+        const blob = new Blob([response.data], { type: contentType });
+        const objectUrl = URL.createObjectURL(blob);
+        window.open(objectUrl, '_blank', 'noopener,noreferrer');
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+    } catch (error) {
+        calculateError.value = 'Не удалось открыть предпросмотр предрасчёта.';
+    }
 }
 
 function defaultCurrencyCode() {

@@ -145,7 +145,12 @@ class LeadController extends Controller
     ): \Symfony\Component\HttpFoundation\Response {
         abort_unless($this->hasLeadsFeatureTables(), 404);
         abort_unless($this->canAccessLead($request, $lead), 403);
-        abort_if(! is_array($lead->precalculation) || $lead->precalculation === [], 404);
+
+        // Wizard may POST live unsaved payload; GET uses DB (blank when null/[] — never 404).
+        $lead->setAttribute(
+            'precalculation',
+            $this->resolvePrecalculationPayloadForDocument($request, $lead),
+        );
 
         $format = strtolower((string) $request->query('format', 'html'));
         $document = $documentService->render($lead);
@@ -1595,6 +1600,23 @@ class LeadController extends Controller
         }
 
         return $precalculationAttributes;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function resolvePrecalculationPayloadForDocument(Request $request, Lead $lead): array
+    {
+        $incoming = $request->input('precalculation');
+        if (is_array($incoming)) {
+            return LeadPrecalculationPayloadNormalizer::normalize($incoming);
+        }
+
+        if (is_array($lead->precalculation) && $lead->precalculation !== []) {
+            return $lead->precalculation;
+        }
+
+        return LeadPrecalculationPayloadNormalizer::blank();
     }
 
     private function serializeLead(Lead $lead): array
