@@ -359,6 +359,22 @@ class LeadController extends Controller
             $newStatus = $this->resolveLeadStatusForSave($request);
             $resolvedStatus = $newStatus;
 
+            $loadingLocation = $request->string('loading_location')->toString() ?: null;
+            $unloadingLocation = $request->string('unloading_location')->toString() ?: null;
+            $financeAttributes = $this->leadFinanceAttributes($request);
+            $performersAttributes = $this->leadPerformersAttributes($request);
+            $precalculationAttributes = $this->leadPrecalculationAttributes($request);
+
+            // Status «Отложен» is often saved from the main tab with empty nested POST
+            // (skeletons / omitted arrays). Never wipe commercial proposal data on that transition.
+            if ($newStatus === 'on_hold') {
+                $loadingLocation = $loadingLocation ?: $lead->loading_location;
+                $unloadingLocation = $unloadingLocation ?: $lead->unloading_location;
+                $financeAttributes = $this->preserveLeadFinanceOnEmpty($lead, $financeAttributes);
+                $performersAttributes = $this->preserveLeadPerformersOnEmpty($lead, $performersAttributes);
+                $precalculationAttributes = $this->preserveLeadPrecalculationOnEmpty($lead, $precalculationAttributes);
+            }
+
             $lead->update([
                 'status' => $newStatus,
                 // Keep traklo cabinet source when wizard select only offers "inbound".
@@ -371,19 +387,21 @@ class LeadController extends Controller
                 'title' => $request->string('title')->toString(),
                 'description' => $request->string('description')->toString() ?: null,
                 'transport_type' => $request->string('transport_type')->toString() ?: null,
-                'loading_location' => $request->string('loading_location')->toString() ?: null,
-                'unloading_location' => $request->string('unloading_location')->toString() ?: null,
-                'planned_shipping_date' => $request->input('planned_shipping_date'),
-                ...$this->leadFinanceAttributes($request),
-                ...$this->leadPerformersAttributes($request),
-                ...$this->leadPrecalculationAttributes($request),
+                'loading_location' => $loadingLocation,
+                'unloading_location' => $unloadingLocation,
+                'planned_shipping_date' => $newStatus === 'on_hold' && ! $request->filled('planned_shipping_date')
+                    ? $lead->planned_shipping_date
+                    : $request->input('planned_shipping_date'),
+                ...$financeAttributes,
+                ...$performersAttributes,
+                ...$precalculationAttributes,
                 'next_contact_at' => $request->input('next_contact_at'),
                 'lost_reason' => $request->string('lost_reason')->toString() ?: null,
                 'lead_qualification' => $request->input('qualification', []),
                 'updated_by' => $request->user()?->id,
             ]);
 
-            $this->syncNestedData($lead, $request);
+            $this->syncNestedData($lead, $request, preserveExistingWhenEmpty: $newStatus === 'on_hold');
             $this->syncLeadRouteSummary($lead, $request);
 
             $this->maybeApplyCloseOutcomeFromRequest($lead, $request);
@@ -1019,45 +1037,78 @@ class LeadController extends Controller
         return (int) $user->id;
     }
 
-    private function syncNestedData(Lead $lead, Request $request): void
+    private function syncNestedData(Lead $lead, Request $request, bool $preserveExistingWhenEmpty = false): void
     {
-        $lead->routePoints()->delete();
-        $lead->cargoItems()->delete();
-        $lead->activities()->where('type', '!=', 'status_change')->delete();
-
-        $routeSequence = 0;
+        $incomingRoutePoints = [];
         foreach ($request->input('route_points', []) as $routePoint) {
-            if (! is_array($routePoint) || ! LeadRoutePointPayloadNormalizer::isMeaningful($routePoint)) {
-                continue;
+            if (is_array($routePoint) && LeadRoutePointPayloadNormalizer::isMeaningful($routePoint)) {
+                $incomingRoutePoints[] = $routePoint;
             }
-
-            $routeSequence++;
-            $payload = LeadRoutePointPayloadNormalizer::toDatabase($routePoint);
-            $payload['sequence'] = $payload['sequence'] ?? $routeSequence;
-
-            if (! Schema::hasColumn('lead_route_points', 'stage')) {
-                unset($payload['stage']);
-            }
-
-            $lead->routePoints()->create($payload);
         }
 
+        $incomingCargoItems = [];
         foreach ($request->input('cargo_items', []) as $cargoItem) {
-            if (! is_array($cargoItem) || ! LeadCargoItemPayloadNormalizer::isMeaningful($cargoItem)) {
-                continue;
+            if (is_array($cargoItem) && LeadCargoItemPayloadNormalizer::isMeaningful($cargoItem)) {
+                $incomingCargoItems[] = $cargoItem;
             }
-
-            $lead->cargoItems()->create(LeadCargoItemPayloadNormalizer::toDatabase($cargoItem));
         }
 
+        $shouldReplaceRoutes = ! ($preserveExistingWhenEmpty
+            && $incomingRoutePoints === []
+            && $lead->routePoints()->exists());
+
+        if ($shouldReplaceRoutes) {
+            $lead->routePoints()->delete();
+
+            $routeSequence = 0;
+            foreach ($incomingRoutePoints as $routePoint) {
+                $routeSequence++;
+                $payload = LeadRoutePointPayloadNormalizer::toDatabase($routePoint);
+                $payload['sequence'] = $payload['sequence'] ?? $routeSequence;
+
+                if (! Schema::hasColumn('lead_route_points', 'stage')) {
+                    unset($payload['stage']);
+                }
+
+                $lead->routePoints()->create($payload);
+            }
+        }
+
+        $shouldReplaceCargo = ! ($preserveExistingWhenEmpty
+            && $incomingCargoItems === []
+            && $lead->cargoItems()->exists());
+
+        if ($shouldReplaceCargo) {
+            $lead->cargoItems()->delete();
+
+            foreach ($incomingCargoItems as $cargoItem) {
+                $lead->cargoItems()->create(LeadCargoItemPayloadNormalizer::toDatabase($cargoItem));
+            }
+        }
+
+        $incomingActivities = [];
         foreach ($request->input('activities', []) as $activity) {
-            $lead->activities()->create([
-                'type' => $activity['type'],
-                'subject' => $activity['subject'] ?? null,
-                'content' => $activity['content'] ?? null,
-                'next_action_at' => $activity['next_action_at'] ?? null,
-                'created_by' => $request->user()?->id,
-            ]);
+            if (is_array($activity) && filled($activity['type'] ?? null)) {
+                $incomingActivities[] = $activity;
+            }
+        }
+
+        $shouldReplaceActivities = ! ($preserveExistingWhenEmpty
+            && $incomingActivities === []
+            && $lead->activities()->where('type', '!=', 'status_change')->exists());
+
+        if ($shouldReplaceActivities) {
+            $lead->activities()->where('type', '!=', 'status_change')->delete();
+
+            foreach ($incomingActivities as $activity) {
+                $lead->activities()->create([
+                    'type' => $activity['type'],
+                    'subject' => $activity['subject'] ?? null,
+                    'content' => $activity['content'] ?? null,
+                    'next_action_at' => $activity['next_action_at'] ?? null,
+                    'created_by' => $request->user()?->id,
+                ]);
+            }
         }
     }
 
@@ -1434,6 +1485,116 @@ class LeadController extends Controller
         return [
             'precalculation' => $this->leadPrecalculationService->calculate($normalized),
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $financeAttributes
+     * @return array<string, mixed>
+     */
+    private function preserveLeadFinanceOnEmpty(Lead $lead, array $financeAttributes): array
+    {
+        foreach (['target_price', 'calculated_cost', 'expected_margin', 'customer_payment_form', 'carrier_payment_form'] as $field) {
+            if (! array_key_exists($field, $financeAttributes)) {
+                continue;
+            }
+
+            $incoming = $financeAttributes[$field];
+            if ($incoming !== null && $incoming !== '') {
+                continue;
+            }
+
+            if ($lead->{$field} !== null && $lead->{$field} !== '') {
+                $financeAttributes[$field] = $lead->{$field};
+            }
+        }
+
+        if (
+            (! array_key_exists('target_currency', $financeAttributes) || $financeAttributes['target_currency'] === '' || $financeAttributes['target_currency'] === null)
+            && filled($lead->target_currency)
+        ) {
+            $financeAttributes['target_currency'] = $lead->target_currency;
+        }
+
+        if (
+            ($financeAttributes['expected_margin'] ?? null) === null
+            && $financeAttributes['target_price'] !== null
+            && $financeAttributes['target_price'] !== ''
+            && $financeAttributes['calculated_cost'] !== null
+            && $financeAttributes['calculated_cost'] !== ''
+        ) {
+            $financeAttributes['expected_margin'] = $this->resolveLeadExpectedMargin(
+                $financeAttributes['target_price'],
+                $financeAttributes['calculated_cost'],
+            );
+        }
+
+        return $financeAttributes;
+    }
+
+    /**
+     * @param  array<string, mixed>  $performersAttributes
+     * @return array<string, mixed>
+     */
+    private function preserveLeadPerformersOnEmpty(Lead $lead, array $performersAttributes): array
+    {
+        if ($performersAttributes === [] || ! array_key_exists('performers', $performersAttributes)) {
+            return $performersAttributes;
+        }
+
+        $incoming = $performersAttributes['performers'];
+        if (! is_array($lead->performers) || $lead->performers === []) {
+            return $performersAttributes;
+        }
+
+        if ($incoming === null || $incoming === []) {
+            $performersAttributes['performers'] = $lead->performers;
+
+            return $performersAttributes;
+        }
+
+        $hasPricedLeg = false;
+        foreach ($incoming as $performer) {
+            if (! is_array($performer)) {
+                continue;
+            }
+
+            if (($performer['estimated_cost'] ?? null) !== null && $performer['estimated_cost'] !== '') {
+                $hasPricedLeg = true;
+                break;
+            }
+
+            if (filled($performer['contractor_id'] ?? null) || filled($performer['contractor_name'] ?? null)) {
+                $hasPricedLeg = true;
+                break;
+            }
+        }
+
+        if (! $hasPricedLeg) {
+            $performersAttributes['performers'] = $lead->performers;
+        }
+
+        return $performersAttributes;
+    }
+
+    /**
+     * @param  array<string, mixed>  $precalculationAttributes
+     * @return array<string, mixed>
+     */
+    private function preserveLeadPrecalculationOnEmpty(Lead $lead, array $precalculationAttributes): array
+    {
+        if ($precalculationAttributes === [] || ! array_key_exists('precalculation', $precalculationAttributes)) {
+            return $precalculationAttributes;
+        }
+
+        if ($precalculationAttributes['precalculation'] !== null) {
+            return $precalculationAttributes;
+        }
+
+        if (is_array($lead->precalculation) && $lead->precalculation !== []) {
+            $precalculationAttributes['precalculation'] = $lead->precalculation;
+        }
+
+        return $precalculationAttributes;
     }
 
     private function serializeLead(Lead $lead): array
