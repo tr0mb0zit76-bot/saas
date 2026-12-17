@@ -4,11 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Enums\LeadCloseOutcomeFlag;
 use App\Http\Requests\AdvanceLeadProcessStageRequest;
-use App\Http\Requests\CalculateLeadPrecalculationRequest;
 use App\Http\Requests\ConvertLeadRequest;
 use App\Http\Requests\MassUpdateLeadsRequest;
 use App\Http\Requests\MergeLeadPortraitRequest;
-use App\Http\Requests\SearchImportCostTnVedRequest;
 use App\Http\Requests\StoreInlineOrderContractorRequest;
 use App\Http\Requests\StoreLeadAttachmentRequest;
 use App\Http\Requests\StoreLeadNextStepRequest;
@@ -29,17 +27,15 @@ use App\Models\Task;
 use App\Services\ActivityLedgerService;
 use App\Services\Commercial\LeadAttentionQueueService;
 use App\Services\Commercial\LeadCloseOutcomeService;
-use App\Services\Commercial\LeadPrecalculationDocumentService;
 use App\Services\Commercial\LeadProposalHtmlRenderer;
 use App\Services\Commercial\LeadProposalPdfService;
 use App\Services\Contractor\ContractorPortraitService;
 use App\Services\DaDataService;
-use App\Services\ImportCostCalculatorService;
 use App\Services\CarrierMatching\CarrierMatchingService;
+use App\Services\LeadCarrierOfferStatsRecorder;
 use App\Services\LeadBusinessProcessService;
 use App\Services\LeadConversionService;
 use App\Services\LeadLinkedTaskService;
-use App\Services\LeadPrecalculationService;
 use App\Services\LeadPrintFormDraftService;
 use App\Services\Leads\LeadBasedOnTemplateBuilder;
 use App\Services\Leads\LeadGridMutationService;
@@ -47,17 +43,16 @@ use App\Services\Leads\LeadOperationalBriefService;
 use App\Services\Leads\LeadRoutePriceBenchmarkService;
 use App\Services\Leads\TaskLeadTemplateBuilder;
 use App\Services\PrintFormDraftResponseBuilder;
+use App\Services\SalesMarginCounterService;
 use App\Support\ActivityEventType;
 use App\Support\AtiDictionaryOptionCatalog;
 use App\Support\CardSmartLinksResolver;
 use App\Support\ContractorDecisionMakerLabel;
 use App\Support\ContractorIdentity;
 use App\Support\CurrencyDictionary;
-use App\Support\ImportCostTnVedCatalog;
 use App\Support\LeadCargoItemPayloadNormalizer;
 use App\Support\LeadCloseOutcomeFlagCatalog;
 use App\Support\LeadPerformerPayloadNormalizer;
-use App\Support\LeadPrecalculationPayloadNormalizer;
 use App\Support\LeadRoutePointPayloadNormalizer;
 use App\Support\LeadSource;
 use App\Support\LeadStatus;
@@ -96,81 +91,9 @@ class LeadController extends Controller
         private readonly LeadOperationalBriefService $leadOperationalBriefService,
         private readonly LeadRoutePriceBenchmarkService $leadRoutePriceBenchmark,
         private readonly LeadGridMutationService $leadGridMutationService,
-        private readonly LeadPrecalculationService $leadPrecalculationService,
-        private readonly ImportCostCalculatorService $importCostCalculatorService,
+        private readonly LeadCarrierOfferStatsRecorder $leadCarrierOfferStatsRecorder,
+        private readonly SalesMarginCounterService $salesMarginCounterService,
     ) {}
-
-    public function searchPrecalculationTnVed(SearchImportCostTnVedRequest $request): JsonResponse
-    {
-        abort_unless($this->hasLeadsFeatureTables(), 404);
-
-        $validated = $request->validated();
-
-        return response()->json([
-            'items' => ImportCostTnVedCatalog::search(
-                (string) $validated['q'],
-                (int) ($validated['limit'] ?? 30),
-            ),
-        ]);
-    }
-
-    public function calculatePrecalculation(CalculateLeadPrecalculationRequest $request): JsonResponse
-    {
-        abort_unless($this->hasLeadsFeatureTables(), 404);
-
-        $payload = $request->validated();
-        $goodsLines = is_array($payload['goods_lines'] ?? null) ? $payload['goods_lines'] : [];
-
-        // ADR-019: goods/TN VED path requires import_cost; transport (service_lines) stays available.
-        if ($goodsLines !== []) {
-            $tenant = TenantContext::get();
-            abort_unless(
-                $tenant !== null && $tenant->featureEnabled('import_cost'),
-                403,
-                'Customs precalculation requires the import_cost feature.',
-            );
-        }
-
-        return response()->json(
-            $this->leadPrecalculationService->calculate($payload),
-        );
-    }
-
-    public function precalculationDocument(
-        Request $request,
-        Lead $lead,
-        LeadPrecalculationDocumentService $documentService,
-    ): \Symfony\Component\HttpFoundation\Response {
-        abort_unless($this->hasLeadsFeatureTables(), 404);
-        abort_unless($this->canAccessLead($request, $lead), 403);
-
-        // Wizard may POST live unsaved payload; GET uses DB (blank when null/[] — never 404).
-        $lead->setAttribute(
-            'precalculation',
-            $this->resolvePrecalculationPayloadForDocument($request, $lead),
-        );
-
-        $format = strtolower((string) $request->query('format', 'html'));
-        $document = $documentService->render($lead);
-
-        if ($format === 'pdf') {
-            $pdf = $documentService->renderPdf($lead);
-            abort_if($pdf === null, 503, 'PDF недоступен: проверьте настройку Gotenberg.');
-
-            $download = $request->boolean('download');
-            $fileName = str_replace('.html', '.pdf', $document['file_name']);
-
-            return response($pdf, 200, [
-                'Content-Type' => 'application/pdf',
-                'Content-Disposition' => ($download ? 'attachment' : 'inline').'; filename="'.$fileName.'"',
-            ]);
-        }
-
-        return response($document['html'], 200, [
-            'Content-Type' => 'text/html; charset=UTF-8',
-            'Content-Disposition' => ($request->boolean('download') ? 'attachment' : 'inline').'; filename="'.$document['file_name'].'"',
-        ]);
-    }
 
     public function index(Request $request): Response
     {
@@ -268,7 +191,6 @@ class LeadController extends Controller
                 'planned_shipping_date' => $request->input('planned_shipping_date'),
                 ...$this->leadFinanceAttributes($request),
                 ...$this->leadPerformersAttributes($request),
-                ...$this->leadPrecalculationAttributes($request),
                 'next_contact_at' => $request->input('next_contact_at'),
                 'lost_reason' => $request->string('lost_reason')->toString() ?: null,
                 'lead_qualification' => $request->input('qualification', []),
@@ -288,6 +210,10 @@ class LeadController extends Controller
                     ->findOrFail((int) $request->integer('business_process_id'));
 
                 $this->leadBusinessProcessService->startProcess($lead, $process, $request->user());
+            }
+
+            if (Schema::hasColumn('leads', 'performers')) {
+                $this->leadCarrierOfferStatsRecorder->recordFromLead($lead->fresh(), 'saved');
             }
 
             return $lead->fresh(['businessProcess', 'businessProcessStage']);
@@ -366,7 +292,6 @@ class LeadController extends Controller
             $unloadingLocation = $request->string('unloading_location')->toString() ?: null;
             $financeAttributes = $this->leadFinanceAttributes($request);
             $performersAttributes = $this->leadPerformersAttributes($request);
-            $precalculationAttributes = $this->leadPrecalculationAttributes($request);
 
             // Status «Отложен» is often saved from the main tab with empty nested POST
             // (skeletons / omitted arrays). Never wipe commercial proposal data on that transition.
@@ -375,7 +300,6 @@ class LeadController extends Controller
                 $unloadingLocation = $unloadingLocation ?: $lead->unloading_location;
                 $financeAttributes = $this->preserveLeadFinanceOnEmpty($lead, $financeAttributes);
                 $performersAttributes = $this->preserveLeadPerformersOnEmpty($lead, $performersAttributes);
-                $precalculationAttributes = $this->preserveLeadPrecalculationOnEmpty($lead, $precalculationAttributes);
             }
 
             $lead->update([
@@ -397,7 +321,6 @@ class LeadController extends Controller
                     : $request->input('planned_shipping_date'),
                 ...$financeAttributes,
                 ...$performersAttributes,
-                ...$precalculationAttributes,
                 'next_contact_at' => $request->input('next_contact_at'),
                 'lost_reason' => $request->string('lost_reason')->toString() ?: null,
                 'lead_qualification' => $request->input('qualification', []),
@@ -411,6 +334,10 @@ class LeadController extends Controller
 
             if ($previousStatus !== 'lost' && $newStatus === 'lost') {
                 $cancelledTasks = $this->leadLinkedTaskService->cancelOpenTasksForLostLead($lead->fresh(), $request->user());
+            }
+
+            if (Schema::hasColumn('leads', 'performers')) {
+                $this->leadCarrierOfferStatsRecorder->recordFromLead($lead->fresh(), 'saved');
             }
         });
 
@@ -885,7 +812,9 @@ class LeadController extends Controller
             'loadingTypeOptions' => AtiDictionaryOptionCatalog::options('loading_type', AtiDictionaryOptionCatalog::fallbackLoadingTypeOptions()),
             'truckBodyTypeOptions' => AtiDictionaryOptionCatalog::options('truck_body_type', AtiDictionaryOptionCatalog::fallbackTruckBodyTypeOptions()),
             'trailerTypeOptions' => AtiDictionaryOptionCatalog::options('trailer_type', AtiDictionaryOptionCatalog::fallbackTrailerTypeOptions()),
-            'importCostPrecalculationMeta' => $this->importCostCalculatorService->pagePayload(),
+            'marginCounterDeductionRules' => $this->salesMarginCounterService->deductionRuleOptionsForDate(
+                now()->toDateString(),
+            ),
             'cargoTitleSuggestions' => Schema::hasTable('cargos')
                 ? Cargo::query()
                     ->whereNotNull('title')
@@ -1404,32 +1333,42 @@ class LeadController extends Controller
     }
 
     /**
-     * @return array{
-     *     target_price: mixed,
-     *     target_currency: string,
-     *     customer_payment_form: string|null,
-     *     carrier_payment_form: string|null,
-     *     calculated_cost: mixed,
-     *     expected_margin: float|null
-     * }
+     * @return array<string, mixed>
      */
     private function leadFinanceAttributes(StoreLeadRequest $request): array
     {
         $targetPrice = $request->input('target_price');
         $calculatedCost = $request->input('calculated_cost');
 
-        return [
+        if ($request->has('performers')) {
+            $performersInput = $request->input('performers');
+            $rollup = LeadPerformerPayloadNormalizer::selectedCostRollup(
+                is_array($performersInput) ? $performersInput : [],
+            );
+            $calculatedCost = $rollup['amount_rub'];
+        }
+
+        $attributes = [
             'target_price' => $targetPrice,
             'target_currency' => $request->string('target_currency')->toString() ?: 'RUB',
             'customer_payment_form' => $request->filled('customer_payment_form')
                 ? $request->string('customer_payment_form')->toString()
                 : null,
-            'carrier_payment_form' => $request->filled('carrier_payment_form')
-                ? $request->string('carrier_payment_form')->toString()
-                : null,
             'calculated_cost' => $calculatedCost,
             'expected_margin' => $this->resolveLeadExpectedMargin($targetPrice, $calculatedCost),
         ];
+
+        if (Schema::hasColumn('leads', 'customer_payment_schedule')) {
+            $schedule = $request->input('customer_payment_schedule');
+            $attributes['customer_payment_schedule'] = is_array($schedule) ? $schedule : null;
+        }
+
+        if (Schema::hasColumn('leads', 'commercial_quote')) {
+            $quote = $request->input('commercial_quote');
+            $attributes['commercial_quote'] = is_array($quote) ? $quote : null;
+        }
+
+        return $attributes;
     }
 
     private function resolveLeadExpectedMargin(mixed $targetPrice, mixed $calculatedCost): ?float
@@ -1460,37 +1399,12 @@ class LeadController extends Controller
     }
 
     /**
-     * @return array{precalculation: array<string, mixed>|null}
-     */
-    private function leadPrecalculationAttributes(StoreLeadRequest $request): array
-    {
-        if (! Schema::hasColumn('leads', 'precalculation') || ! $request->has('precalculation')) {
-            return [];
-        }
-
-        $input = $request->input('precalculation');
-        if (! is_array($input)) {
-            return ['precalculation' => null];
-        }
-
-        $normalized = LeadPrecalculationPayloadNormalizer::normalize($input);
-
-        if ($normalized['goods_lines'] === [] && $normalized['service_lines'] === []) {
-            return ['precalculation' => null];
-        }
-
-        return [
-            'precalculation' => $this->leadPrecalculationService->calculate($normalized),
-        ];
-    }
-
-    /**
      * @param  array<string, mixed>  $financeAttributes
      * @return array<string, mixed>
      */
     private function preserveLeadFinanceOnEmpty(Lead $lead, array $financeAttributes): array
     {
-        foreach (['target_price', 'calculated_cost', 'expected_margin', 'customer_payment_form', 'carrier_payment_form'] as $field) {
+        foreach (['target_price', 'calculated_cost', 'expected_margin', 'customer_payment_form'] as $field) {
             if (! array_key_exists($field, $financeAttributes)) {
                 continue;
             }
@@ -1502,6 +1416,22 @@ class LeadController extends Controller
 
             if ($lead->{$field} !== null && $lead->{$field} !== '') {
                 $financeAttributes[$field] = $lead->{$field};
+            }
+        }
+
+        foreach (['customer_payment_schedule', 'commercial_quote'] as $jsonField) {
+            if (! array_key_exists($jsonField, $financeAttributes)) {
+                continue;
+            }
+
+            $incoming = $financeAttributes[$jsonField];
+            if (is_array($incoming) && $incoming !== []) {
+                continue;
+            }
+
+            $existing = $lead->{$jsonField};
+            if (is_array($existing) && $existing !== []) {
+                $financeAttributes[$jsonField] = $existing;
             }
         }
 
@@ -1573,44 +1503,6 @@ class LeadController extends Controller
         return $performersAttributes;
     }
 
-    /**
-     * @param  array<string, mixed>  $precalculationAttributes
-     * @return array<string, mixed>
-     */
-    private function preserveLeadPrecalculationOnEmpty(Lead $lead, array $precalculationAttributes): array
-    {
-        if ($precalculationAttributes === [] || ! array_key_exists('precalculation', $precalculationAttributes)) {
-            return $precalculationAttributes;
-        }
-
-        if ($precalculationAttributes['precalculation'] !== null) {
-            return $precalculationAttributes;
-        }
-
-        if (is_array($lead->precalculation) && $lead->precalculation !== []) {
-            $precalculationAttributes['precalculation'] = $lead->precalculation;
-        }
-
-        return $precalculationAttributes;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function resolvePrecalculationPayloadForDocument(Request $request, Lead $lead): array
-    {
-        $incoming = $request->input('precalculation');
-        if (is_array($incoming)) {
-            return LeadPrecalculationPayloadNormalizer::normalize($incoming);
-        }
-
-        if (is_array($lead->precalculation) && $lead->precalculation !== []) {
-            return $lead->precalculation;
-        }
-
-        return LeadPrecalculationPayloadNormalizer::blank();
-    }
-
     private function serializeLead(Lead $lead): array
     {
         return [
@@ -1635,7 +1527,12 @@ class LeadController extends Controller
             'quote_sent_at' => optional($lead->quote_sent_at)?->toIso8601String(),
             'quote_agreed_at' => optional($lead->quote_agreed_at)?->toIso8601String(),
             'customer_payment_form' => $lead->customer_payment_form,
-            'carrier_payment_form' => $lead->carrier_payment_form,
+            'customer_payment_schedule' => Schema::hasColumn('leads', 'customer_payment_schedule')
+                ? (is_array($lead->customer_payment_schedule) ? $lead->customer_payment_schedule : null)
+                : null,
+            'commercial_quote' => Schema::hasColumn('leads', 'commercial_quote')
+                ? (is_array($lead->commercial_quote) ? $lead->commercial_quote : null)
+                : null,
             'calculated_cost' => $lead->calculated_cost,
             'expected_margin' => $lead->expected_margin,
             'proposal_sent_at' => optional($lead->proposal_sent_at)?->toIso8601String(),
@@ -1647,9 +1544,6 @@ class LeadController extends Controller
             'qualification' => $lead->lead_qualification ?? [],
             'performers' => LeadPerformerPayloadNormalizer::normalizeList(
                 is_array($lead->performers) ? $lead->performers : null,
-            ),
-            'precalculation' => $this->leadPrecalculationService->normalize(
-                is_array($lead->precalculation) ? $lead->precalculation : null,
             ),
             'route_points' => $lead->routePoints
                 ->map(fn ($point): array => LeadRoutePointPayloadNormalizer::toFrontend($point))

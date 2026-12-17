@@ -10,7 +10,6 @@ use App\Http\Requests\UpdateOrderRequest;
 use App\Models\Contractor;
 use App\Models\Order;
 use App\Models\PrintFormTemplate;
-use App\Services\Commercial\LeadPrecalculationDocumentService;
 use App\Services\DaDataService;
 use App\Services\OrderCompensationService;
 use App\Services\OrderIntakeGoldenLibraryService;
@@ -30,7 +29,6 @@ use App\Support\ContractorIdentity;
 use App\Support\OrderAgentLexicon;
 use App\Support\OrderDeleteAuthorization;
 use App\Support\OrderDocumentAccessAuthorization;
-use App\Support\OrderLeadPrecalculationSnapshotResolver;
 use App\Support\OrderPrintFormContext;
 use App\Support\OrderViewAuthorization;
 use App\Support\PaymentFormDictionary;
@@ -302,35 +300,6 @@ class OrderWizardController extends Controller
         );
 
         return $draftResponseBuilder->fromGeneratedFile($request, $generatedFile);
-    }
-
-    public function leadPrecalculationSnapshotDocument(
-        Request $request,
-        Order $order,
-        LeadPrecalculationDocumentService $documentService,
-    ): \Symfony\Component\HttpFoundation\Response {
-        abort_unless(OrderDocumentAccessAuthorization::userMayViewDocuments($request->user(), $order), 403);
-        abort_if(OrderLeadPrecalculationSnapshotResolver::rawSnapshot($order) === null, 404);
-
-        $format = strtolower((string) $request->query('format', 'html'));
-        $document = $documentService->renderForOrderSnapshot($order);
-
-        if ($format === 'pdf') {
-            $pdf = $documentService->renderPdfForOrderSnapshot($order);
-            abort_if($pdf === null, 503, 'PDF недоступен: проверьте настройку Gotenberg.');
-
-            $download = $request->boolean('download');
-            $fileName = str_replace('.html', '.pdf', $document['file_name']);
-
-            return response($pdf, 200, [
-                'Content-Type' => 'application/pdf',
-                'Content-Disposition' => ($download ? 'attachment' : 'inline').'; filename="'.$fileName.'"',
-            ]);
-        }
-
-        return response($document['html'], 200, [
-            'Content-Type' => 'text/html; charset=UTF-8',
-        ]);
     }
 
     /**

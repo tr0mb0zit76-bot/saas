@@ -10,39 +10,42 @@ final class LeadToOrderFinanceMapper
      * @param  list<array<string, mixed>>|null  $performers
      * @return list<array<string, mixed>>
      */
-    public static function contractorsCosts(
-        ?array $performers,
-        string $fallbackCurrency = 'RUB',
-        ?string $fallbackPaymentForm = 'no_vat',
-        mixed $calculatedCostFallback = null,
-    ): array {
-        $normalized = LeadPerformerPayloadNormalizer::normalizeList($performers, $fallbackCurrency);
-        $defaultPayment = $fallbackPaymentForm ?: 'no_vat';
+    public static function contractorsCosts(?array $performers): array
+    {
+        $normalized = LeadPerformerPayloadNormalizer::normalizeList($performers);
         $contractorsCosts = [];
 
         foreach ($normalized as $performer) {
-            if ($performer['estimated_cost'] === null) {
+            $offers = is_array($performer['offers'] ?? null) ? $performer['offers'] : [];
+            $selected = null;
+            foreach ($offers as $offer) {
+                if (is_array($offer) && ($offer['selected'] ?? false)) {
+                    $selected = $offer;
+                    break;
+                }
+            }
+            if ($selected === null && count($offers) === 1 && is_array($offers[0])) {
+                $selected = $offers[0];
+            }
+            if ($selected === null) {
                 continue;
+            }
+            if ($selected['amount'] === null) {
+                continue;
+            }
+
+            $schedule = $selected['payment_schedule'] ?? [];
+            if (! is_array($schedule)) {
+                $schedule = [];
             }
 
             $contractorsCosts[] = [
                 'stage' => $performer['stage'],
-                'contractor_id' => $performer['contractor_id'],
-                'amount' => $performer['estimated_cost'],
-                'currency' => $performer['currency'] ?? $fallbackCurrency,
-                'payment_form' => $performer['payment_form'] ?: $defaultPayment,
-                'payment_schedule' => [],
-            ];
-        }
-
-        if ($contractorsCosts === [] && $calculatedCostFallback !== null && $calculatedCostFallback !== '') {
-            $contractorsCosts[] = [
-                'stage' => 'leg_1',
-                'contractor_id' => null,
-                'amount' => $calculatedCostFallback,
-                'currency' => $fallbackCurrency,
-                'payment_form' => $defaultPayment,
-                'payment_schedule' => [],
+                'contractor_id' => $selected['contractor_id'],
+                'amount' => $selected['amount'],
+                'currency' => $selected['currency'] ?? 'RUB',
+                'payment_form' => $selected['payment_form'],
+                'payment_schedule' => $schedule,
             ];
         }
 

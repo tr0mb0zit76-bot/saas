@@ -13,10 +13,14 @@ class LeadConversionPerLegCurrencyTest extends PureUnitTestCase
             [
                 [
                     'stage' => 'leg_1',
-                    'estimated_cost' => 10000,
-                    'currency' => 'CNY',
-                    'payment_form' => 'cash',
-                    'contractor_id' => 7,
+                    'offers' => [[
+                        'selected' => true,
+                        'amount' => 10000,
+                        'currency' => 'CNY',
+                        'payment_form' => 'cash',
+                        'contractor_id' => 7,
+                        'payment_schedule' => [],
+                    ]],
                 ],
                 [
                     'stage' => 'leg_2',
@@ -26,8 +30,6 @@ class LeadConversionPerLegCurrencyTest extends PureUnitTestCase
                     'contractor_id' => null,
                 ],
             ],
-            'RUB',
-            'no_vat',
         );
 
         $this->assertCount(2, $costs);
@@ -35,6 +37,6 @@ class LeadConversionPerLegCurrencyTest extends PureUnitTestCase
         $this->assertSame('cash', $costs[0]['payment_form']);
         $this->assertSame(7, $costs[0]['contractor_id']);
         $this->assertSame('RUB', $costs[1]['currency']);
-        $this->assertSame('no_vat', $costs[1]['payment_form']);
+        $this->assertNull($costs[1]['payment_form']);
     }
 }
