@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests;
 
+use App\Services\ManagementAccounting\BankStatementXlsxParser;
 use App\Support\RoleAccess;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreManagementAccountingImportRequest extends FormRequest
 {
@@ -19,7 +21,22 @@ class StoreManagementAccountingImportRequest extends FormRequest
     {
         return [
             'bank_account_id' => ['nullable', 'integer', 'exists:management_bank_accounts,id'],
-            'statement_file' => ['required', 'file', 'mimes:xlsx', 'max:10240'],
+            'statement_format' => [
+                'nullable',
+                'string',
+                Rule::in([
+                    'auto',
+                    BankStatementXlsxParser::FORMAT_SBER_REGISTRY,
+                    BankStatementXlsxParser::FORMAT_VTB_STATEMENT,
+                    BankStatementXlsxParser::FORMAT_ATB_FAKTURA,
+                ]),
+            ],
+            'statement_file' => [
+                'required',
+                'file',
+                'max:10240',
+                'extensions:xlsx,xls,zip',
+            ],
         ];
     }
 
@@ -30,7 +47,8 @@ class StoreManagementAccountingImportRequest extends FormRequest
     {
         return [
             'statement_file.required' => 'Выберите файл выписки.',
-            'statement_file.mimes' => 'Поддерживается формат XLSX (реестр банковских документов).',
+            'statement_file.extensions' => 'Поддерживаются XLSX, SpreadsheetML .xls и ZIP с выпиской.',
+            'statement_format.in' => 'Неизвестный формат выписки.',
         ];
     }
 }
