@@ -40,7 +40,6 @@ const amounts = reactive({
 const marginPercent = ref('');
 const selectedRuleId = ref('');
 const skipKpiDeduction = ref(false);
-const ruleSource = ref('none');
 const counterLoading = ref(false);
 const counterResult = ref(null);
 let debounceTimer = null;
@@ -69,10 +68,6 @@ const schedulePercent = computed({
     },
 });
 
-const selectedRule = computed(() => props.deductionRules.find(
-    (rule) => String(rule.id) === String(selectedRuleId.value),
-) ?? null);
-
 const showCurrencyBreakdown = computed(() => {
     const codes = Object.keys(costRollup.value.by_currency || {});
 
@@ -86,20 +81,6 @@ const pricedByCurrency = computed(() => {
     }
 
     return priceByCurrency(costRollup.value.by_currency, margin);
-});
-
-const appliedRuleLabel = computed(() => {
-    if (skipKpiDeduction.value) {
-        return 'Вычет не применяется (персональное условие)';
-    }
-    if (selectedRule.value) {
-        return `${selectedRule.value.name} · ${selectedRule.value.deduction_label}`;
-    }
-    if (props.deductionRules.length === 0) {
-        return 'Нет активных правил компании';
-    }
-
-    return 'Правило не подобрано — выберите вручную';
 });
 
 function carrierPaymentFormsFromPerformers() {
@@ -170,25 +151,16 @@ function matchCompanyRule() {
     return rules[0];
 }
 
-function resolveDeductionRule({ force = false } = {}) {
+function resolveDeductionRule() {
     if (props.personalDeduction?.kpi_deduction_disabled) {
         skipKpiDeduction.value = true;
         selectedRuleId.value = '';
-        ruleSource.value = 'personal_none';
         return;
     }
 
     skipKpiDeduction.value = false;
     const matched = matchCompanyRule();
-    if (matched) {
-        if (force || selectedRuleId.value === '' || ruleSource.value !== 'manual') {
-            selectedRuleId.value = String(matched.id);
-            ruleSource.value = 'company_match';
-        }
-    } else if (props.deductionRules.length > 0 && selectedRuleId.value === '') {
-        selectedRuleId.value = String(props.deductionRules[0].id);
-        ruleSource.value = 'company_default';
-    }
+    selectedRuleId.value = matched ? String(matched.id) : '';
 }
 
 watch(
@@ -238,9 +210,9 @@ function scheduleRecalculate() {
 
 async function recalculateCounter() {
     if (!skipKpiDeduction.value && !selectedRuleId.value) {
-        counterResult.value = { warning: props.deductionRules.length === 0
-            ? 'Нет активных правил компании. Проверьте «Настройки → Мотивация».'
-            : 'Не удалось подобрать условие вычета.' };
+        counterResult.value = {
+            warning: 'Не удалось рассчитать маржу. Проверьте ставки и форму оплаты.',
+        };
 
         return;
     }
@@ -283,12 +255,6 @@ async function recalculateCounter() {
     } finally {
         counterLoading.value = false;
     }
-}
-
-function onManualRuleChange() {
-    ruleSource.value = 'manual';
-    skipKpiDeduction.value = false;
-    scheduleRecalculate();
 }
 
 function applyCustomerPrice() {
@@ -414,7 +380,7 @@ function formatMoney(value, currency = 'RUB') {
             <div class="flex items-center gap-2">
                 <h3 :class="crmSectionTitle">Считалка</h3>
                 <ServiceHint>
-                    <p>Себестоимость из ★ на «Финансах». Вычет KPI подбирается автоматически (персональное условие → правила компании).</p>
+                    <p>Себестоимость из ★ на «Финансах». Маржа считается автоматически по ставке заказчика.</p>
                 </ServiceHint>
             </div>
 
@@ -451,23 +417,6 @@ function formatMoney(value, currency = 'RUB') {
                             >
                         </label>
                     </div>
-
-                    <div class="rounded-lg border border-zinc-200 px-3 py-2 text-xs dark:border-zinc-800">
-                        <div class="font-medium text-zinc-700 dark:text-zinc-200">Вычет KPI</div>
-                        <div class="mt-0.5 text-zinc-500">{{ appliedRuleLabel }}</div>
-                        <details v-if="!skipKpiDeduction && deductionRules.length" class="mt-2">
-                            <summary class="cursor-pointer text-zinc-500">Сменить правило</summary>
-                            <select
-                                v-model="selectedRuleId"
-                                :class="`${crmFieldFluid} mt-1`"
-                                @change="onManualRuleChange"
-                            >
-                                <option v-for="rule in deductionRules" :key="rule.id" :value="String(rule.id)">
-                                    {{ rule.name }} · {{ rule.deduction_label }}
-                                </option>
-                            </select>
-                        </details>
-                    </div>
                 </div>
 
                 <div class="space-y-3">
@@ -486,7 +435,7 @@ function formatMoney(value, currency = 'RUB') {
                     <div class="grid gap-2 sm:grid-cols-2">
                         <label class="space-y-1">
                             <span class="text-xs font-medium text-zinc-600 dark:text-zinc-400">Форма оплаты</span>
-                            <select v-model="customerPaymentForm" :class="crmFieldFluid" @change="resolveDeductionRule({ force: true }); scheduleRecalculate()">
+                            <select v-model="customerPaymentForm" :class="crmFieldFluid" @change="resolveDeductionRule(); scheduleRecalculate()">
                                 <option value="">Не указано</option>
                                 <option v-for="option in paymentFormOptions" :key="option.value" :value="option.value">
                                     {{ option.label }}
