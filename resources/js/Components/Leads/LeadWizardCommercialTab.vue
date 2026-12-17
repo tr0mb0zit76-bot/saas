@@ -3,7 +3,11 @@ import { computed, reactive, ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import ServiceHint from '@/Components/Crm/ServiceHint.vue';
 import PrintWorkflowDocList from '@/Components/Orders/PrintWorkflowDocList.vue';
-import { priceByCurrency, selectedOfferCostRollup } from '@/support/leadWizardPerformers.js';
+import {
+    customerRateFromDesiredMargin,
+    scaleCostByCurrencyToRate,
+    selectedOfferCostRollup,
+} from '@/support/leadWizardPerformers.js';
 import { crmBtnPrimary, crmBtnSecondary, crmFieldFluid, crmPageEyebrow, crmPanel, crmSectionTitle } from '@/support/crmUi.js';
 
 const selectedTemplateId = defineModel('selectedTemplateId', { type: String, default: '' });
@@ -37,12 +41,16 @@ const amounts = reactive({
     additional_expenses: '0',
 });
 
-const marginPercent = ref('');
+/** User target margin % → drives customer rate. */
+const desiredMarginPercent = ref('');
+/** 'desired' | 'rate' — last field the user edited (avoids feedback loops). */
+const lastEdited = ref(null);
 const selectedRuleId = ref('');
 const skipKpiDeduction = ref(false);
 const counterLoading = ref(false);
 const counterResult = ref(null);
 let debounceTimer = null;
+let hydrateDone = false;
 
 const schedulePercent = computed({
     get() {
@@ -74,13 +82,26 @@ const showCurrencyBreakdown = computed(() => {
     return codes.length > 1 || (codes.length === 1 && codes[0] !== 'RUB');
 });
 
+const calculatedMarginPercent = computed(() => {
+    const value = counterResult.value?.summary?.margin_percent;
+
+    return value === null || value === undefined ? null : Number(value);
+});
+
+const calculatedMarginAmount = computed(() => {
+    const value = counterResult.value?.summary?.margin;
+
+    return value === null || value === undefined ? null : Number(value);
+});
+
 const pricedByCurrency = computed(() => {
-    const margin = Number(marginPercent.value);
-    if (!Number.isFinite(margin)) {
+    const rate = parseAmount(amounts.customer_rate);
+    const cost = costRollup.value.amount_rub;
+    if (rate === null || cost === null || cost === undefined || cost <= 0) {
         return commercialQuote.value?.price_by_currency ?? {};
     }
 
-    return priceByCurrency(costRollup.value.by_currency, margin);
+    return scaleCostByCurrencyToRate(costRollup.value.by_currency, cost, rate);
 });
 
 function carrierPaymentFormsFromPerformers() {
@@ -173,20 +194,46 @@ watch(
 );
 
 watch(
-    () => [targetPrice.value, commercialQuote.value?.margin_percent],
+    () => [targetPrice.value, commercialQuote.value],
     () => {
-        if (targetPrice.value !== null && targetPrice.value !== undefined && targetPrice.value !== '') {
+        if (hydrateDone) {
+            return;
+        }
+
+        const hasPrice = targetPrice.value !== null && targetPrice.value !== undefined && targetPrice.value !== '';
+        const quote = commercialQuote.value;
+        if (!hasPrice && quote == null) {
+            return;
+        }
+
+        if (hasPrice) {
             amounts.customer_rate = String(targetPrice.value);
+            lastEdited.value = 'rate';
         }
-        if (commercialQuote.value?.margin_percent != null && marginPercent.value === '') {
-            marginPercent.value = String(commercialQuote.value.margin_percent);
+        if (quote?.margin_percent != null && quote.margin_percent !== '') {
+            desiredMarginPercent.value = String(quote.margin_percent);
+            if (!hasPrice) {
+                lastEdited.value = 'desired';
+                syncRateFromDesiredMargin();
+            }
         }
+        if (quote?.bonus != null) {
+            amounts.bonus = String(quote.bonus);
+        }
+        if (quote?.additional_expenses != null) {
+            amounts.additional_expenses = String(quote.additional_expenses);
+        }
+        hydrateDone = true;
+        scheduleRecalculate();
     },
     { immediate: true },
 );
 
 watch(costRollup, (rollup) => {
     calculatedCost.value = rollup.amount_rub;
+    if (lastEdited.value === 'desired') {
+        syncRateFromDesiredMargin();
+    }
     scheduleRecalculate();
 }, { deep: true });
 
@@ -203,9 +250,42 @@ function parseAmount(value) {
     return numeric;
 }
 
+function syncRateFromDesiredMargin() {
+    const cost = costRollup.value.amount_rub;
+    const rate = customerRateFromDesiredMargin(cost, desiredMarginPercent.value);
+    if (rate === null) {
+        return;
+    }
+
+    amounts.customer_rate = String(rate);
+}
+
+function onDesiredMarginInput() {
+    lastEdited.value = 'desired';
+    syncRateFromDesiredMargin();
+    scheduleRecalculate();
+}
+
+function onCustomerRateInput() {
+    lastEdited.value = 'rate';
+    scheduleRecalculate();
+}
+
+function onCostExtrasInput() {
+    if (lastEdited.value === 'desired') {
+        syncRateFromDesiredMargin();
+    }
+    scheduleRecalculate();
+}
+
 function scheduleRecalculate() {
     clearTimeout(debounceTimer);
     debounceTimer = setTimeout(recalculateCounter, 450);
+}
+
+function recalculateNow() {
+    clearTimeout(debounceTimer);
+    recalculateCounter();
 }
 
 async function recalculateCounter() {
@@ -224,6 +304,13 @@ async function recalculateCounter() {
         return;
     }
 
+    const customerRate = parseAmount(amounts.customer_rate);
+    if (customerRate === null) {
+        counterResult.value = { warning: 'Укажите желаемую маржу % или ставку заказчика.' };
+
+        return;
+    }
+
     counterLoading.value = true;
 
     try {
@@ -238,7 +325,7 @@ async function recalculateCounter() {
             body: JSON.stringify({
                 skip_kpi_deduction: skipKpiDeduction.value,
                 kpi_deduction_rule_id: skipKpiDeduction.value ? null : Number.parseInt(selectedRuleId.value, 10),
-                customer_rate: parseAmount(amounts.customer_rate),
+                customer_rate: customerRate,
                 carrier_rate: carrierRate,
                 bonus: parseAmount(amounts.bonus) ?? 0,
                 additional_expenses: parseAmount(amounts.additional_expenses) ?? 0,
@@ -247,9 +334,6 @@ async function recalculateCounter() {
         });
 
         counterResult.value = await response.json();
-        if (counterResult.value?.summary?.margin_percent != null && marginPercent.value === '') {
-            marginPercent.value = String(counterResult.value.summary.margin_percent);
-        }
     } catch {
         counterResult.value = { error: 'Не удалось выполнить расчёт.' };
     } finally {
@@ -266,40 +350,27 @@ function applyCustomerPrice() {
     targetPrice.value = customerRate;
     targetCurrency.value = 'RUB';
 
-    const margin = Number(marginPercent.value);
-    const marginValue = Number.isFinite(margin) ? margin : (counterResult.value?.summary?.margin_percent ?? null);
-    if (marginValue != null) {
-        marginPercent.value = String(marginValue);
-    }
+    const desired = Number(desiredMarginPercent.value);
+    const marginValue = Number.isFinite(desired)
+        ? desired
+        : (calculatedMarginPercent.value ?? null);
 
     commercialQuote.value = {
         margin_percent: marginValue,
+        calculated_margin_percent: calculatedMarginPercent.value,
         kpi_rule_id: skipKpiDeduction.value ? null : (selectedRuleId.value ? Number(selectedRuleId.value) : null),
         skip_kpi_deduction: skipKpiDeduction.value,
         bonus: parseAmount(amounts.bonus) ?? 0,
         additional_expenses: parseAmount(amounts.additional_expenses) ?? 0,
         cost_by_currency: { ...costRollup.value.by_currency },
-        price_by_currency: priceByCurrency(costRollup.value.by_currency, marginValue ?? 0),
+        price_by_currency: scaleCostByCurrencyToRate(
+            costRollup.value.by_currency,
+            costRollup.value.amount_rub,
+            customerRate,
+        ),
         cost_rub: costRollup.value.amount_rub,
         price_rub: customerRate,
         rates: { ...costRollup.value.rates },
-    };
-}
-
-function onMarginPercentInput() {
-    const margin = Number(marginPercent.value);
-    if (!Number.isFinite(margin)) {
-        return;
-    }
-
-    if (!commercialQuote.value) {
-        return;
-    }
-
-    commercialQuote.value = {
-        ...commercialQuote.value,
-        margin_percent: margin,
-        price_by_currency: priceByCurrency(costRollup.value.by_currency, margin),
     };
 }
 
@@ -380,7 +451,11 @@ function formatMoney(value, currency = 'RUB') {
             <div class="flex items-center gap-2">
                 <h3 :class="crmSectionTitle">Считалка</h3>
                 <ServiceHint>
-                    <p>Себестоимость из ★ на «Финансах». Маржа считается автоматически по ставке заказчика.</p>
+                    <p>
+                        Себестоимость из ★ на «Финансах».
+                        Желаемая маржа % считает ставку заказчика от себестоимости;
+                        расчётная маржа % — фактическая после вычетов/расходов.
+                    </p>
                 </ServiceHint>
             </div>
 
@@ -400,20 +475,22 @@ function formatMoney(value, currency = 'RUB') {
                     <div class="grid grid-cols-3 gap-2">
                         <label class="space-y-1">
                             <span class="text-[11px] font-medium text-zinc-500">Бонус, ₽</span>
-                            <input v-model="amounts.bonus" type="text" :class="crmFieldFluid" @input="scheduleRecalculate">
+                            <input v-model="amounts.bonus" type="text" :class="crmFieldFluid" @input="onCostExtrasInput">
                         </label>
                         <label class="space-y-1">
                             <span class="text-[11px] font-medium text-zinc-500">Доп. расходы</span>
-                            <input v-model="amounts.additional_expenses" type="text" :class="crmFieldFluid" @input="scheduleRecalculate">
+                            <input v-model="amounts.additional_expenses" type="text" :class="crmFieldFluid" @input="onCostExtrasInput">
                         </label>
                         <label class="space-y-1">
-                            <span class="text-[11px] font-medium text-zinc-500">Маржа, %</span>
+                            <span class="text-[11px] font-medium text-zinc-500">Желаемая маржа, %</span>
                             <input
-                                v-model="marginPercent"
+                                v-model="desiredMarginPercent"
                                 type="number"
                                 step="0.1"
+                                max="99.9"
                                 :class="crmFieldFluid"
-                                @input="onMarginPercentInput"
+                                placeholder="напр. 15"
+                                @input="onDesiredMarginInput"
                             >
                         </label>
                     </div>
@@ -428,7 +505,7 @@ function formatMoney(value, currency = 'RUB') {
                             inputmode="decimal"
                             :class="crmFieldFluid"
                             placeholder="0"
-                            @input="scheduleRecalculate"
+                            @input="onCustomerRateInput"
                         >
                     </label>
 
@@ -455,23 +532,30 @@ function formatMoney(value, currency = 'RUB') {
                         </span>
                     </div>
 
-                    <div v-if="counterLoading" class="text-sm text-zinc-500">Считаем…</div>
-                    <div
-                        v-else-if="counterResult?.summary"
-                        class="rounded-lg border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-800"
-                    >
-                        <div class="flex justify-between gap-2">
-                            <span>Маржа</span>
-                            <span class="font-semibold tabular-nums">{{ formatMoney(counterResult.summary.margin) }}</span>
-                        </div>
-                        <div class="text-xs text-zinc-500">{{ counterResult.summary.margin_percent }}%</div>
+                    <div class="rounded-lg border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-800">
+                        <div class="text-[11px] font-medium uppercase tracking-wide text-zinc-500">Расчётная маржа</div>
+                        <div v-if="counterLoading" class="mt-1 text-zinc-500">Считаем…</div>
+                        <template v-else-if="calculatedMarginPercent !== null">
+                            <div class="mt-1 flex justify-between gap-2">
+                                <span class="font-semibold tabular-nums">{{ calculatedMarginPercent }}%</span>
+                                <span class="tabular-nums text-zinc-600 dark:text-zinc-300">{{ formatMoney(calculatedMarginAmount) }}</span>
+                            </div>
+                            <p class="mt-1 text-[11px] text-zinc-500">После вычетов KPI, бонуса и доп. расходов.</p>
+                        </template>
+                        <p v-else-if="counterResult?.warning" class="mt-1 text-sm text-amber-800 dark:text-amber-200">{{ counterResult.warning }}</p>
+                        <p v-else-if="counterResult?.error" class="mt-1 text-sm text-rose-700 dark:text-rose-300">{{ counterResult.error }}</p>
+                        <p v-else class="mt-1 text-xs text-zinc-500">Укажите желаемую маржу или ставку заказчика.</p>
                     </div>
-                    <p v-else-if="counterResult?.warning" class="text-sm text-amber-800 dark:text-amber-200">{{ counterResult.warning }}</p>
-                    <p v-else-if="counterResult?.error" class="text-sm text-rose-700 dark:text-rose-300">{{ counterResult.error }}</p>
 
-                    <div class="flex flex-wrap gap-2">
-                        <button type="button" :class="crmBtnPrimary" @click="applyCustomerPrice">Применить цену</button>
-                        <button type="button" :class="crmBtnSecondary" @click="scheduleRecalculate">Пересчитать</button>
+                    <div class="flex flex-wrap items-start gap-2">
+                        <div>
+                            <button type="button" :class="crmBtnPrimary" @click="applyCustomerPrice">Сохранить цену в лид</button>
+                            <p class="mt-1 max-w-[14rem] text-[11px] text-zinc-500">Пишет ставку заказчика и котировку в карточку лида.</p>
+                        </div>
+                        <div>
+                            <button type="button" :class="crmBtnSecondary" @click="recalculateNow">Обновить расчёт</button>
+                            <p class="mt-1 max-w-[12rem] text-[11px] text-zinc-500">Пересчитывает расчётную маржу без сохранения.</p>
+                        </div>
                     </div>
                 </div>
             </div>

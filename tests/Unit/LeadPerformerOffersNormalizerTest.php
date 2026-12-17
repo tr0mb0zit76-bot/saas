@@ -99,4 +99,10 @@ class LeadPerformerOffersNormalizerTest extends PureUnitTestCase
         $this->assertSame(110.0, $priced['RUB']);
         $this->assertSame(220.0, $priced['USD']);
     }
+
+    public function test_customer_rate_from_desired_margin_uses_true_margin(): void
+    {
+        $this->assertSame(2000.0, LeadPerformerPayloadNormalizer::customerRateFromDesiredMargin(1700.0, 15.0));
+        $this->assertNull(LeadPerformerPayloadNormalizer::customerRateFromDesiredMargin(100.0, 100.0));
+    }
 }

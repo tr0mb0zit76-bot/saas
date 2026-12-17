@@ -163,6 +163,18 @@ final class LeadPerformerPayloadNormalizer
         return $priced;
     }
 
+    /**
+     * True margin on sell: customer_rate = cost / (1 − margin%).
+     */
+    public static function customerRateFromDesiredMargin(float $costRub, float $marginPercent): ?float
+    {
+        if ($costRub < 0 || $marginPercent >= 100) {
+            return null;
+        }
+
+        return round($costRub / (1 - ($marginPercent / 100)), 2);
+    }
+
     public static function normalizeCurrency(?string $currency, ?string $defaultCurrency = null): string
     {
         $value = strtoupper(trim((string) ($currency ?? '')));

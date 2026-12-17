@@ -218,6 +218,34 @@ export function priceByCurrency(costByCurrency, marginPercent) {
     return priced;
 }
 
+/** True margin on sell: customer_rate = cost / (1 − margin%). */
+export function customerRateFromDesiredMargin(costRub, marginPercent) {
+    const cost = Number(costRub);
+    const margin = Number(marginPercent);
+    if (!Number.isFinite(cost) || cost < 0 || !Number.isFinite(margin) || margin >= 100) {
+        return null;
+    }
+
+    return Math.round((cost / (1 - margin / 100)) * 100) / 100;
+}
+
+/** Scale per-currency costs so RUB total matches the chosen customer rate. */
+export function scaleCostByCurrencyToRate(costByCurrency, costRub, customerRate) {
+    const cost = Number(costRub);
+    const rate = Number(customerRate);
+    if (!Number.isFinite(cost) || cost <= 0 || !Number.isFinite(rate) || rate < 0) {
+        return {};
+    }
+
+    const factor = rate / cost;
+    const priced = {};
+    Object.entries(costByCurrency || {}).forEach(([currency, amount]) => {
+        priced[currency] = Math.round(Number(amount) * factor * 100) / 100;
+    });
+
+    return priced;
+}
+
 export function selectLeadOffer(performers, legIndex, offerId) {
     const next = normalizeLeadPerformers(performers).map((performer, index) => {
         if (index !== legIndex) {
