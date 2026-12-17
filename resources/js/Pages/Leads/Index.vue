@@ -21,8 +21,6 @@
             </template>
         </CrmPageHeader>
 
-        <LeadSalesCoachingPanel v-if="!featureUnavailable && !isLeadModalOpen" :insights="salesCoachingInsights" />
-
         <LeadAttentionPanel
             v-if="!featureUnavailable && !isLeadModalOpen"
             :queue="leadAttentionQueue"
@@ -77,7 +75,6 @@
                     :truck-body-type-options="page.props.truckBodyTypeOptions ?? []"
                     :trailer-type-options="page.props.trailerTypeOptions ?? []"
                     :cargo-title-suggestions="page.props.cargoTitleSuggestions ?? []"
-                    :sales-coaching-insights="page.props.salesCoachingInsights ?? null"
                     @close="closeLeadModal"
                 />
             </section>
@@ -92,7 +89,6 @@ import { Plus } from 'lucide-vue-next';
 import CrmPageHeader from '@/Components/Crm/CrmPageHeader.vue';
 import { crmBtnCreate, crmGridPanel } from '@/support/crmUi.js';
 import LeadsGrid from '@/Components/Leads/LeadsGrid.vue';
-import LeadSalesCoachingPanel from '@/Components/Leads/LeadSalesCoachingPanel.vue';
 import LeadAttentionPanel from '@/Components/Leads/LeadAttentionPanel.vue';
 import CrmLayout from '@/Layouts/CrmLayout.vue';
 import Modal from '@/Components/Modal.vue';
@@ -105,7 +101,6 @@ defineOptions({
 const page = usePage();
 const userId = computed(() => page.props.auth?.user?.id ?? 'guest');
 const rows = computed(() => page.props.leads ?? []);
-const salesCoachingInsights = computed(() => page.props.salesCoachingInsights ?? null);
 const leadAttentionQueue = computed(() => page.props.leadAttentionQueue ?? null);
 const availableColumns = computed(() => page.props.leadColumns ?? []);
 const roleColumnsConfig = computed(() => page.props.auth?.user?.role?.columns_config ?? {});
@@ -133,7 +128,6 @@ const modalPropKeys = [
     'currentUserId',
     'canAssignResponsible',
     'canUseLeadTasks',
-    'salesCoachingInsights',
 ];
 
 watch(selectedLead, (lead) => {
@@ -164,7 +158,7 @@ function openCreateLeadFrom(row) {
     router.get(route('leads.create', { from: row.id }), {}, {
         preserveScroll: true,
         preserveState: true,
-        only: [...modalPropKeys, 'leads', 'salesCoachingInsights', 'leadAttentionQueue'],
+        only: [...modalPropKeys, 'leads', 'leadAttentionQueue'],
     });
 }
 
