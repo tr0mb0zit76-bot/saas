@@ -28,7 +28,6 @@ import {
     formatCrmVariableToken,
     isCrmVariableDragActive,
     readCrmVariableDragToken,
-    resolveCrmVariableDropMode,
 } from '@/support/crmVariableDrag.js';
 
 const props = defineProps({
@@ -289,9 +288,16 @@ function bindCanvasVariableDrop() {
         pendingSelectionSnapshot = null;
     };
 
+    const onSelectionChange = () => {
+        refreshSelectionSnapshot();
+    };
+
     // Capture phase so we beat GrapesJS / browser default text drops.
     bindCanvasListener(frameDoc, 'dragover', onDragOver, true);
     bindCanvasListener(frameDoc, 'drop', onDrop, true);
+    bindCanvasListener(frameDoc, 'selectionchange', onSelectionChange, false);
+    bindCanvasListener(frameDoc, 'mouseup', onSelectionChange, false);
+    bindCanvasListener(frameDoc, 'keyup', onSelectionChange, false);
 
     if (canvasEl) {
         bindCanvasListener(canvasEl, 'dragover', onDragOver, true);
@@ -383,6 +389,10 @@ function mapEventToFramePoint(event) {
     return { x, y };
 }
 
+/**
+ * Snapshot canvas caret or selection (including collapsed caret).
+ * Needed because clicking/dragging from the sidebar steals focus from the iframe.
+ */
 function refreshSelectionSnapshot() {
     if (!editor) {
         return;
@@ -390,7 +400,7 @@ function refreshSelectionSnapshot() {
 
     const win = editor.Canvas.getWindow?.();
     const sel = win?.getSelection?.();
-    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
+    if (!sel || sel.rangeCount === 0) {
         return;
     }
 
@@ -402,7 +412,7 @@ function refreshSelectionSnapshot() {
         isTextComponent(editor.getSelected()) ? editor.getSelected() : null
     );
 
-    if (!textCmp || !range) {
+    if (!textCmp || !rangeBelongsToTextComponent(range, textCmp)) {
         return;
     }
 
@@ -410,11 +420,17 @@ function refreshSelectionSnapshot() {
         pendingSelectionSnapshot = {
             range: range.cloneRange(),
             textCmp,
-            selectedText: String(range.toString() ?? '').trim(),
+            selectedText: sel.isCollapsed ? '' : String(range.toString() ?? ''),
+            collapsed: Boolean(sel.isCollapsed),
         };
     } catch {
         // ignore detached ranges
     }
+}
+
+/** Public: call on sidebar pointerdown before focus leaves the canvas. */
+function snapshotCanvasCaret() {
+    refreshSelectionSnapshot();
 }
 
 function findTextComponentFromElement(el) {
@@ -514,44 +530,6 @@ function rangeFromFramePoint(x, y) {
     }
 
     return null;
-}
-
-/**
- * If the caret sits inside `[placeholder]`, expand to that whole bracket token.
- * @param {Range|null} range
- * @returns {Range|null}
- */
-function expandRangeToBracketPlaceholder(range) {
-    if (!range) {
-        return null;
-    }
-
-    const node = range.startContainer;
-    if (!node || node.nodeType !== Node.TEXT_NODE) {
-        return range;
-    }
-
-    const text = node.textContent ?? '';
-    const offset = range.startOffset;
-    const re = /\[[^\]]+\]/g;
-    let match = re.exec(text);
-    while (match) {
-        const start = match.index;
-        const end = start + match[0].length;
-        if (offset >= start && offset <= end) {
-            try {
-                const expanded = node.ownerDocument.createRange();
-                expanded.setStart(node, start);
-                expanded.setEnd(node, end);
-                return expanded;
-            } catch {
-                return range;
-            }
-        }
-        match = re.exec(text);
-    }
-
-    return range;
 }
 
 function rangeBelongsToTextComponent(range, textCmp) {
@@ -726,8 +704,8 @@ function markupForVariableInsert(tokenOrPath) {
 }
 
 /**
- * Preferred path: mutate the text component's HTML string so the chip stays
- * inside the existing paragraph (no Grapes block append).
+ * HTML-string fallback when a live Range is unavailable (focus left the iframe).
+ * Word rules only: replace `selectedText`, or insert at `atPlainOffset`.
  * @returns {boolean}
  */
 function insertChipIntoTextComponent(component, token, options = {}) {
@@ -742,12 +720,18 @@ function insertChipIntoTextComponent(component, token, options = {}) {
 
     const before = getTextComponentHtml(component);
     if (before === '' && !component.getEl?.()) {
-        // No DOM and no content — refuse rather than create a chip-only block.
+        return false;
+    }
+
+    const selectedText = String(options.selectedText ?? '');
+    const atPlainOffset = options.atPlainOffset;
+    if (selectedText === '' && !Number.isFinite(atPlainOffset)) {
         return false;
     }
 
     const { html, changed } = insertChipIntoHtml(before, chip, {
-        selectedText: options.selectedText,
+        selectedText: selectedText || undefined,
+        atPlainOffset,
     });
 
     if (!changed || html === before) {
@@ -760,6 +744,30 @@ function insertChipIntoTextComponent(component, token, options = {}) {
     }
 
     return setTextComponentHtml(component, html);
+}
+
+/**
+ * Visible-text offset of a collapsed caret inside a text component (for HTML fallback).
+ * @returns {number} plain offset or -1
+ */
+function plainOffsetFromRangeInComponent(component, range) {
+    if (!component || !range || !range.collapsed) {
+        return -1;
+    }
+
+    const hostEl = component.getEl?.() ?? component.view?.el;
+    if (!hostEl || !hostEl.contains(range.startContainer)) {
+        return -1;
+    }
+
+    try {
+        const pre = range.cloneRange();
+        pre.selectNodeContents(hostEl);
+        pre.setEnd(range.startContainer, range.startOffset);
+        return String(pre.toString() ?? '').length;
+    } catch {
+        return -1;
+    }
 }
 
 /**
@@ -833,8 +841,8 @@ function applyTokenToCanvasRange(token, range, options = {}) {
 }
 
 /**
- * Insert chip at iframe viewport point (or into nearest text). Returns success.
- * Never creates a new Grapes text block — only mutates existing text HTML.
+ * Word-like insert at drop point / caret / selection.
+ * Never creates a new Grapes text block; never wipes a whole paragraph.
  * @param {string} tokenOrPath
  * @param {number} [x]
  * @param {number} [y]
@@ -867,58 +875,41 @@ function placeVariableAtFramePoint(tokenOrPath, x, y) {
         return false;
     }
 
-    let pointRange = Number.isFinite(x) && Number.isFinite(y)
+    const pointRange = Number.isFinite(x) && Number.isFinite(y)
         ? rangeFromFramePoint(x, y)
         : null;
-    if (pointRange) {
-        pointRange = expandRangeToBracketPlaceholder(pointRange);
-    }
 
-    const replaceRange = (() => {
-        if (snap?.range && rangeBelongsToTextComponent(snap.range, textHost)) {
-            return snap.range;
-        }
-        if (pointRange && rangeBelongsToTextComponent(pointRange, textHost) && !pointRange.collapsed) {
-            return pointRange;
-        }
-        return null;
-    })();
+    const snapRange = (snap?.range && rangeBelongsToTextComponent(snap.range, textHost))
+        ? snap.range
+        : null;
+    const snapHasSelection = Boolean(snapRange && !snapRange.collapsed && String(snap.selectedText ?? '') !== '');
 
-    const mode = resolveCrmVariableDropMode({
-        hasTextHost: true,
-        hasDropPointCaret: Boolean(
-            pointRange && rangeBelongsToTextComponent(pointRange, textHost),
-        ),
-        hasRangeSelection: Boolean(replaceRange && !replaceRange.collapsed),
-        rangeInSameHost: Boolean(replaceRange && rangeBelongsToTextComponent(replaceRange, textHost)),
-    });
-
-    const selectedText = String(snap?.selectedText ?? '').trim();
-
-    // 1) Prefer HTML surgery (DOM source of truth) — survives focus leaving the iframe.
-    if (insertChipIntoTextComponent(textHost, token, { selectedText })) {
-        return true;
-    }
-
-    // 2) Range insert when the range is still attached to this host.
-    if (mode === 'replace-selection' && replaceRange) {
+    // 1) Selection replace (Word): drop on / near a prior selection in this host.
+    if (snapHasSelection) {
         try {
-            if (applyTokenToCanvasRange(token, replaceRange.cloneRange(), {
+            if (applyTokenToCanvasRange(token, snapRange.cloneRange(), {
                 replace: true,
                 textHost,
             })) {
                 return true;
             }
         } catch {
-            // fall through
+            // fall through to HTML fallback
+        }
+        if (insertChipIntoTextComponent(textHost, token, {
+            selectedText: String(snap.selectedText ?? ''),
+        })) {
+            return true;
         }
     }
 
+    // 2) Caret insert at drop point (Word).
     if (pointRange && rangeBelongsToTextComponent(pointRange, textHost)) {
         try {
-            const caret = expandRangeToBracketPlaceholder(pointRange.cloneRange());
+            const caret = pointRange.cloneRange();
+            caret.collapse(true);
             if (applyTokenToCanvasRange(token, caret, {
-                replace: !caret.collapsed,
+                replace: false,
                 textHost,
             })) {
                 return true;
@@ -926,9 +917,30 @@ function placeVariableAtFramePoint(tokenOrPath, x, y) {
         } catch {
             // fall through
         }
+        const offset = plainOffsetFromRangeInComponent(textHost, pointRange);
+        if (offset >= 0 && insertChipIntoTextComponent(textHost, token, { atPlainOffset: offset })) {
+            return true;
+        }
     }
 
-    // Do not appendNewTextComponent — that is the "chip as its own block" failure mode.
+    // 3) Prior collapsed caret snapshot (drag started after selecting a caret).
+    if (snapRange?.collapsed) {
+        try {
+            if (applyTokenToCanvasRange(token, snapRange.cloneRange(), {
+                replace: false,
+                textHost,
+            })) {
+                return true;
+            }
+        } catch {
+            // fall through
+        }
+        const offset = plainOffsetFromRangeInComponent(textHost, snapRange);
+        if (offset >= 0 && insertChipIntoTextComponent(textHost, token, { atPlainOffset: offset })) {
+            return true;
+        }
+    }
+
     return false;
 }
 
@@ -956,60 +968,65 @@ function insertVariable(path) {
         return;
     }
 
+    // Prefer caret/selection snapshotted on sidebar pointerdown (before focus steal).
+    refreshSelectionSnapshot();
+    const snap = pendingSelectionSnapshot;
     const selected = editor.getSelected();
-    const win = editor.Canvas.getWindow?.();
-    const sel = win?.getSelection?.();
-
-    let selectedText = '';
-    let rangeHost = isTextComponent(selected) ? selected : null;
-
-    if (sel && sel.rangeCount > 0) {
-        try {
-            const range = sel.getRangeAt(0);
-            if (!sel.isCollapsed) {
-                selectedText = String(range.toString() ?? '').trim();
-            }
-            const host = findTextComponentFromElement(
-                range.commonAncestorContainer?.nodeType === 1
-                    ? range.commonAncestorContainer
-                    : range.commonAncestorContainer?.parentElement,
-            );
-            if (host) {
-                rangeHost = host;
-            }
-        } catch {
-            // ignore
-        }
-    }
-
-    const textHost = rangeHost ?? (isTextComponent(selected) ? selected : null);
-
-    // Click leaves the iframe — prefer HTML surgery on the selected text component.
-    if (textHost && insertChipIntoTextComponent(textHost, token, { selectedText })) {
+    const textHost = snap?.textCmp
+        ?? (isTextComponent(selected) ? selected : null);
+    if (!textHost) {
         return;
     }
 
-    // If focus is still in the canvas, Range insert into the text node.
-    if (sel && sel.rangeCount > 0 && textHost) {
+    const win = editor.Canvas.getWindow?.();
+    const sel = win?.getSelection?.();
+    let liveRange = null;
+    if (sel && sel.rangeCount > 0) {
         try {
-            let range = sel.getRangeAt(0).cloneRange();
-            if (sel.isCollapsed) {
-                range = expandRangeToBracketPlaceholder(range);
-            }
+            const range = sel.getRangeAt(0);
             if (rangeBelongsToTextComponent(range, textHost)) {
-                if (applyTokenToCanvasRange(token, range, {
-                    replace: !range.collapsed,
-                    textHost,
-                })) {
-                    return;
-                }
+                liveRange = range;
             }
         } catch {
-            // fall through
+            liveRange = null;
         }
     }
 
-    // Never create a new text block for CRM vars — that ate the greeting on prod.
+    const range = liveRange ?? snap?.range ?? null;
+    if (range && rangeBelongsToTextComponent(range, textHost)) {
+        const replace = !range.collapsed;
+        try {
+            if (applyTokenToCanvasRange(token, range.cloneRange(), {
+                replace,
+                textHost,
+            })) {
+                pendingSelectionSnapshot = null;
+                return;
+            }
+        } catch {
+            // fall through to HTML fallback
+        }
+
+        if (replace) {
+            const selectedText = String(range.toString() ?? snap?.selectedText ?? '');
+            if (selectedText !== '' && insertChipIntoTextComponent(textHost, token, { selectedText })) {
+                pendingSelectionSnapshot = null;
+                return;
+            }
+        } else {
+            const offset = plainOffsetFromRangeInComponent(textHost, range);
+            if (offset >= 0 && insertChipIntoTextComponent(textHost, token, { atPlainOffset: offset })) {
+                pendingSelectionSnapshot = null;
+                return;
+            }
+        }
+    }
+
+    // Last HTML fallback from snapshot only (never wipe / never new block).
+    if (snap?.selectedText) {
+        insertChipIntoTextComponent(textHost, token, { selectedText: snap.selectedText });
+    }
+    pendingSelectionSnapshot = null;
 }
 
 /**
@@ -1037,6 +1054,7 @@ defineExpose({
     loadContent,
     prepareCrmVariableDrag,
     completeCrmVariableDrag,
+    snapshotCanvasCaret,
 });
 </script>
 

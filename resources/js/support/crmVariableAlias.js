@@ -140,13 +140,14 @@ export function aliasChipsToTokens(html) {
 }
 
 /**
- * Insert a chip into existing HTML without wiping neighbors.
- * Prefer replace of `selectedText`, else first `[…]` placeholder, else append before
- * a trailing `!` / `.` when present, else append.
+ * Word-like HTML surgery helpers (no Grapes). Does NOT invent a caret:
+ * - with `selectedText` → replace that plain-text run once (selection replace)
+ * - with `atPlainOffset` → insert chip at that visible-text offset (caret insert)
+ * - otherwise → no change (caller must use a live Range)
  *
  * @param {string} html
  * @param {string} chipHtml
- * @param {{ selectedText?: string }} [options]
+ * @param {{ selectedText?: string, atPlainOffset?: number }} [options]
  * @returns {{ html: string, changed: boolean }}
  */
 export function insertChipIntoHtml(html, chipHtml, options = {}) {
@@ -156,9 +157,8 @@ export function insertChipIntoHtml(html, chipHtml, options = {}) {
         return { html: source, changed: false };
     }
 
-    const selected = String(options.selectedText ?? '').trim();
+    const selected = String(options.selectedText ?? '');
     if (selected !== '') {
-        // Prefer a text-node occurrence (not inside tags).
         const plainIdx = indexOfPlainText(source, selected);
         if (plainIdx >= 0) {
             return {
@@ -166,35 +166,29 @@ export function insertChipIntoHtml(html, chipHtml, options = {}) {
                 changed: true,
             };
         }
+        return { html: source, changed: false };
     }
 
-    if (/\[[^\]]+\]/.test(source)) {
+    if (Number.isFinite(options.atPlainOffset)) {
+        const htmlOffset = htmlOffsetFromPlainOffset(source, Number(options.atPlainOffset));
+        if (htmlOffset < 0) {
+            return { html: source, changed: false };
+        }
         return {
-            html: source.replace(/\[[^\]]+\]/, chip),
+            html: source.slice(0, htmlOffset) + chip + source.slice(htmlOffset),
             changed: true,
         };
     }
 
-    // «Добрый день,!» → insert chip before trailing punctuation when possible.
-    const beforePunct = source.replace(/([!.?…]+)(\s*<\/[^>]+>)?\s*$/u, `${chip}$1$2`);
-    if (beforePunct !== source) {
-        return { html: beforePunct, changed: true };
-    }
-
-    return { html: `${source}${chip}`, changed: true };
+    return { html: source, changed: false };
 }
 
 /**
- * Find `needle` as visible text, skipping HTML tags.
+ * Map visible (tag-stripped) text → indexes into the raw HTML string.
  * @param {string} html
- * @param {string} needle
- * @returns {number} start index in html or -1
+ * @returns {{ plain: string, map: number[] }}
  */
-function indexOfPlainText(html, needle) {
-    if (!needle) {
-        return -1;
-    }
-
+function buildPlainTextIndex(html) {
     let plain = '';
     /** @type {number[]} */
     const map = [];
@@ -217,12 +211,47 @@ function indexOfPlainText(html, needle) {
         plain += ch;
     }
 
+    return { plain, map };
+}
+
+/**
+ * Find `needle` as visible text, skipping HTML tags.
+ * @param {string} html
+ * @param {string} needle
+ * @returns {number} start index in html or -1
+ */
+function indexOfPlainText(html, needle) {
+    if (!needle) {
+        return -1;
+    }
+
+    const { plain, map } = buildPlainTextIndex(html);
     const at = plain.indexOf(needle);
     if (at < 0) {
         return -1;
     }
 
     return map[at] ?? -1;
+}
+
+/**
+ * @param {string} html
+ * @param {number} plainOffset
+ * @returns {number} index in html where that plain offset sits, or -1
+ */
+function htmlOffsetFromPlainOffset(html, plainOffset) {
+    const { plain, map } = buildPlainTextIndex(html);
+    if (plainOffset < 0) {
+        return -1;
+    }
+    if (plainOffset >= plain.length) {
+        // Append after last visible character (or at start if empty).
+        if (map.length === 0) {
+            return html.length;
+        }
+        return map[map.length - 1] + 1;
+    }
+    return map[plainOffset] ?? -1;
 }
 
 /**

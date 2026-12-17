@@ -29,7 +29,6 @@ assert.match(chip, new RegExp(CRM_VAR_CHIP_CLASS));
 assert.match(chip, new RegExp(`${CRM_VAR_CHIP_ATTR}="counterparty\\.contact_person"`));
 assert.match(chip, /Контрагент: Контактное лицо/);
 assert.match(chip, /title="\{counterparty\.contact_person\}"/);
-// Visible body is the alias (token only in title=)
 assert.equal(
     chip.replace(/ title="[^"]*"/, '').includes('{counterparty.contact_person}'),
     false,
@@ -41,14 +40,12 @@ assert.match(withChips, /Контрагент: Контактное лицо/);
 assert.match(withChips, /Ставка/);
 assert.match(withChips, /\{unknown\.field\}/);
 assert.match(withChips, new RegExp(CRM_VAR_CHIP_ATTR));
-// Bare merge tokens for known paths are gone (only remain inside title="…")
 assert.equal(withChips.includes('>{counterparty.contact_person}<'), false);
 assert.equal(withChips.includes('>{offer.price}<'), false);
 
 const restored = aliasChipsToTokens(withChips);
 assert.equal(restored, htmlIn);
 
-// Round-trip with nested tags / attrs
 const nested = tokensToAliasChips(
     '<td style="color:red">{counterparty.contact_person}</td>',
     index,
@@ -56,24 +53,20 @@ const nested = tokensToAliasChips(
 assert.match(nested, new RegExp(CRM_VAR_CHIP_ATTR));
 assert.equal(aliasChipsToTokens(nested), '<td style="color:red">{counterparty.contact_person}</td>');
 
-// Inline insert must keep surrounding greeting text
-const greet = '<div>Добрый день, <strong>[Имя Отчество]</strong>!</div>';
-const greetChip = insertChipIntoHtml(greet, chip);
-assert.equal(greetChip.changed, true);
-assert.match(greetChip.html, /Добрый день,/);
-assert.match(greetChip.html, new RegExp(CRM_VAR_CHIP_ATTR));
-assert.doesNotMatch(greetChip.html, /\[Имя Отчество\]/);
-assert.match(greetChip.html, /!/);
+// Word: selection replace only — neighbors stay
+const greet = 'Добрый день, [Имя Отчество]! Спасибо.';
+const sel = insertChipIntoHtml(greet, chip, { selectedText: '[Имя Отчество]' });
+assert.equal(sel.changed, true);
+assert.equal(sel.html, `Добрый день, ${chip}! Спасибо.`);
 
-const selectedReplace = insertChipIntoHtml(
-    'Добрый день, [Имя Отчество]!',
-    chip,
-    { selectedText: '[Имя Отчество]' },
-);
-assert.equal(selectedReplace.html, `Добрый день, ${chip}!`);
+// Word: caret insert at plain offset — do not eat greeting / later sentence
+const caretAt = 'Hello world'.indexOf('world');
+const caret = insertChipIntoHtml('Hello world', chip, { atPlainOffset: caretAt });
+assert.equal(caret.html, `Hello ${chip}world`);
 
-// Must not wipe neighbors when content is only greeting + punct
-const punctOnly = insertChipIntoHtml('Добрый день,!', chip);
-assert.equal(punctOnly.html, `Добрый день,${chip}!`);
+// Without selection/caret offset — no silent […] rewrite (not Word)
+const noOp = insertChipIntoHtml('Добрый день, [Имя Отчество]!', chip);
+assert.equal(noOp.changed, false);
+assert.equal(noOp.html, 'Добрый день, [Имя Отчество]!');
 
 console.log('crmVariableAlias.selfcheck: ok');
