@@ -9,12 +9,12 @@ use App\Models\User;
 use App\Support\LeadPerformerPayloadNormalizer;
 use App\Support\LeadToOrderFinanceMapper;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class LeadConversionService
 {
     public function __construct(
         private readonly OrderWizardService $orderWizardService,
+        private readonly LeadCarrierOfferStatsRecorder $leadCarrierOfferStatsRecorder,
     ) {}
 
     public function convert(Lead $lead, User $user, ?int $ownCompanyId = null): Order
@@ -28,7 +28,10 @@ class LeadConversionService
                 return $existingOrder;
             }
 
-            $performers = $this->orderPerformersFromLead($lead);
+            $performers = LeadPerformerPayloadNormalizer::normalizeList(
+                is_array($lead->performers) ? $lead->performers : null,
+            );
+            LeadPerformerPayloadNormalizer::assertConvertible($performers);
 
             $payload = [
                 'status' => 'new',
@@ -37,7 +40,7 @@ class LeadConversionService
                 'order_date' => optional($lead->planned_shipping_date)->toDateString() ?? now()->toDateString(),
                 'order_number' => null,
                 'special_notes' => $lead->description,
-                'performers' => $performers,
+                'performers' => $this->orderPerformersFromLead($lead),
                 'route_points' => $lead->routePoints->map(fn ($point): array => [
                     'type' => $point->type,
                     'stage' => (string) ($point->stage ?? 'leg_1'),
@@ -68,13 +71,14 @@ class LeadConversionService
             $order = $this->orderWizardService->create($payload, $user);
 
             $order->forceFill(['lead_id' => $lead->id])->save();
-            $this->attachLeadPrecalculationSnapshot($order, $lead);
 
             $lead->forceFill([
                 'status' => 'won',
                 'updated_by' => $user->id,
                 'metadata' => array_merge($lead->metadata ?? [], ['converted_order_id' => $order->id]),
             ])->save();
+
+            $this->leadCarrierOfferStatsRecorder->recordFromLead($lead->fresh(), 'converted');
 
             $lead->activities()->create([
                 'type' => 'status_change',
@@ -144,10 +148,12 @@ class LeadConversionService
         $clientCurrency = $lead->target_currency ?: 'RUB';
         $contractorsCosts = LeadToOrderFinanceMapper::contractorsCosts(
             is_array($lead->performers) ? $lead->performers : null,
-            $clientCurrency,
-            $lead->carrier_payment_form ?: 'no_vat',
-            $lead->calculated_cost,
         );
+
+        $clientSchedule = $lead->customer_payment_schedule;
+        if (! is_array($clientSchedule)) {
+            $clientSchedule = [];
+        }
 
         if ($lead->target_price === null && $contractorsCosts === []) {
             return null;
@@ -157,38 +163,10 @@ class LeadConversionService
             'client_price' => $lead->target_price,
             'client_currency' => $clientCurrency,
             'client_payment_form' => $lead->customer_payment_form,
-            'client_payment_schedule' => [],
+            'client_payment_schedule' => $clientSchedule,
             'contractors_costs' => $contractorsCosts,
             'additional_costs' => [],
             'kpi_percent' => null,
         ];
-    }
-
-    private function attachLeadPrecalculationSnapshot(Order $order, Lead $lead): void
-    {
-        if (! is_array($lead->precalculation) || $lead->precalculation === []) {
-            return;
-        }
-
-        $snapshot = [
-            'lead_precalculation_snapshot' => $lead->precalculation,
-            'lead_precalculation_snapshot_at' => now()->toIso8601String(),
-        ];
-
-        if (Schema::hasColumn('orders', 'metadata')) {
-            $metadata = is_array($order->metadata) ? $order->metadata : [];
-            $order->forceFill([
-                'metadata' => array_merge($metadata, $snapshot),
-            ])->saveQuietly();
-
-            return;
-        }
-
-        if (Schema::hasColumn('orders', 'wizard_state')) {
-            $wizardState = is_array($order->wizard_state) ? $order->wizard_state : [];
-            $order->forceFill([
-                'wizard_state' => array_merge($wizardState, $snapshot),
-            ])->saveQuietly();
-        }
     }
 }

@@ -49,12 +49,6 @@
             <OrderWizardRouteTab v-else-if="activeTab === 'route'" />
             <OrderWizardCargoTab v-else-if="activeTab === 'cargo'" />
 
-            <OrderWizardLeadPrecalculationSnapshot
-                v-else-if="activeTab === 'lead_precalc' && leadPrecalculationSnapshot"
-                :snapshot="leadPrecalculationSnapshot"
-                :order-id="order.id"
-            />
-
             <OrderWizardFinanceTab v-else-if="activeTab === 'finance'" />
 
             <OrderWizardNormsPenaltiesTab
@@ -163,12 +157,11 @@
 <script setup>
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, watch } from 'vue';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { Calculator, ClipboardList, FileText, Gavel, History, Mail, MapPinned, Minus, Package, Plus, ScrollText, Wallet } from 'lucide-vue-next';
+import { ClipboardList, FileText, Gavel, History, Mail, MapPinned, Minus, Package, Plus, ScrollText, Wallet } from 'lucide-vue-next';
 import OrderWizardBodyAlerts from '@/Components/Orders/OrderWizardBodyAlerts.vue';
 import OrderWizardCounterpartyModal from '@/Components/Orders/OrderWizardCounterpartyModal.vue';
 import OrderWizardDocumentAttachModal from '@/Components/Orders/OrderWizardDocumentAttachModal.vue';
 import OrderWizardIntakePanel from '@/Components/Orders/OrderWizardIntakePanel.vue';
-import OrderWizardLeadPrecalculationSnapshot from '@/Components/Orders/OrderWizardLeadPrecalculationSnapshot.vue';
 import OrderWizardMailTab from '@/Components/Orders/OrderWizardMailTab.vue';
 import OrderWizardMainTab from '@/Components/Orders/OrderWizardMainTab.vue';
 import OrderWizardNormsPenaltiesTab from '@/Components/Orders/OrderWizardNormsPenaltiesTab.vue';
@@ -306,15 +299,10 @@ const props = defineProps({
     mailComposeDefaults: { type: Object, default: null },
 });
 
-const leadPrecalculationSnapshot = computed(() => props.order?.lead_precalculation_snapshot ?? null);
-
 const tabs = computed(() => [
     { key: 'main', label: 'Основное', icon: ClipboardList },
     { key: 'route', label: 'Маршрут', icon: MapPinned },
     { key: 'cargo', label: 'Груз', icon: Package },
-    ...(leadPrecalculationSnapshot.value
-        ? [{ key: 'lead_precalc', label: 'Предрасчёт', icon: Calculator }]
-        : []),
     { key: 'finance', label: 'Финансы', icon: Wallet },
     { key: 'norms_penalties', label: 'Нормативы / штрафы', icon: Gavel },
     { key: 'documents', label: 'Документы', icon: FileText },

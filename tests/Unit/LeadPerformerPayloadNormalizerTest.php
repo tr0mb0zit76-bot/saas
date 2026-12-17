@@ -35,25 +35,4 @@ class LeadPerformerPayloadNormalizerTest extends PureUnitTestCase
         $this->assertSame('RUB', $row['currency']);
         $this->assertNull($row['payment_form']);
     }
-
-    public function test_cost_rollup_same_and_mixed_currencies(): void
-    {
-        $same = LeadPerformerPayloadNormalizer::costRollup([
-            ['estimated_cost' => 100, 'currency' => 'USD'],
-            ['estimated_cost' => 50, 'currency' => 'USD'],
-        ]);
-
-        $this->assertFalse($same['mixed']);
-        $this->assertSame(150.0, $same['amount']);
-        $this->assertSame('USD', $same['currency']);
-
-        $mixed = LeadPerformerPayloadNormalizer::costRollup([
-            ['estimated_cost' => 100, 'currency' => 'CNY'],
-            ['estimated_cost' => 50, 'currency' => 'RUB'],
-        ]);
-
-        $this->assertTrue($mixed['mixed']);
-        $this->assertNull($mixed['amount']);
-        $this->assertSame(['CNY' => 100.0, 'RUB' => 50.0], $mixed['by_currency']);
-    }
 }

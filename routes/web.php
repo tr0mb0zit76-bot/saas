@@ -267,13 +267,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/leads/contractors', 'storeInlineContractor')->name('leads.contractors.store');
         Route::get('/leads/counterparty-authority-hint', 'counterpartyAuthorityHint')->name('leads.counterparty-authority-hint');
         Route::post('/leads/mass-update', 'massUpdate')->name('leads.mass-update');
-        // ADR-019: TN VED / customs search only with Растаможка (import_cost). Transport calculate stays on leads.
-        Route::get('/leads/precalculation/tn-ved/search', 'searchPrecalculationTnVed')
-            ->middleware('feature:import_cost')
-            ->name('leads.precalculation.tn-ved.search');
-        Route::post('/leads/precalculation/calculate', 'calculatePrecalculation')->name('leads.precalculation.calculate');
-        Route::match(['get', 'post'], '/leads/{lead}/precalculation/document', 'precalculationDocument')
-            ->name('leads.precalculation.document');
         Route::get('/leads/{lead}', 'show')->name('leads.show');
         Route::patch('/leads/{lead}', 'update')->name('leads.update');
         Route::delete('/leads/{lead}', 'destroy')->name('leads.destroy');
@@ -481,8 +474,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         Route::whereNumber('order')->group(function () {
             Route::get('/orders/{order}/edit', 'edit')->name('orders.edit');
-            Route::get('/orders/{order}/lead-precalculation-snapshot/document', 'leadPrecalculationSnapshotDocument')
-                ->name('orders.lead-precalculation-snapshot.document');
             Route::post('/orders/{order}/save', 'update')->name('orders.save');
             Route::match(['patch', 'post'], '/orders/{order}', 'update')->name('orders.update');
             Route::post('/orders/{order}/portal-invites/carrier', [OrderPortalInviteController::class, 'storeCarrier'])

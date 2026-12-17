@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\KpiDeductionRule;
+use App\Models\SalaryCoefficient;
 use App\Support\KpiDeductionCarrierRule;
 use App\Support\KpiDeductionRuleAmount;
 use App\Support\KpiDeductionRuleDescription;
@@ -18,7 +19,7 @@ class SalesMarginCounterService
     ) {}
 
     /**
-     * @return list<array{id: int, name: string, description: string, deduction_label: string}>
+     * @return list<array<string, mixed>>
      */
     public function deductionRuleOptionsForDate(string $date): array
     {
@@ -28,9 +29,87 @@ class SalesMarginCounterService
                 'name' => $rule->name,
                 'description' => KpiDeductionRuleDescription::build($rule),
                 'deduction_label' => KpiDeductionRuleAmount::ratesLabel($rule),
+                'deduction_primary_percent' => $rule->deduction_primary_percent !== null
+                    ? (float) $rule->deduction_primary_percent
+                    : null,
+                'customer_payment_form' => $rule->customer_payment_form,
+                'customer_vat_rate_percent' => $rule->customer_vat_rate_percent !== null
+                    ? (float) $rule->customer_vat_rate_percent
+                    : null,
+                'carrier_rule' => $rule->carrier_rule,
+                'carrier_payment_forms' => is_array($rule->carrier_payment_forms) ? $rule->carrier_payment_forms : [],
+                'carrier_vat_rate_percent' => $rule->carrier_vat_rate_percent !== null
+                    ? (float) $rule->carrier_vat_rate_percent
+                    : null,
             ])
             ->values()
             ->all();
+    }
+
+    /**
+     * @param  list<string>  $carrierPaymentForms
+     * @return array{skip: bool, rule: array<string, mixed>|null, source: string}
+     */
+    public function resolveForManager(
+        ?int $managerId,
+        string $date,
+        ?string $customerPaymentForm,
+        array $carrierPaymentForms,
+    ): array {
+        if ($managerId !== null && $managerId > 0) {
+            $personal = SalaryCoefficient::getForManagerOnDate($managerId, $date);
+            if ($personal !== null && (bool) ($personal->kpi_deduction_disabled ?? false)) {
+                return [
+                    'skip' => true,
+                    'rule' => null,
+                    'source' => 'personal_none',
+                ];
+            }
+        }
+
+        $matched = app(KpiDeductionRuleResolver::class)->matchRule(
+            $date,
+            $customerPaymentForm,
+            $carrierPaymentForms,
+        );
+
+        if ($matched instanceof KpiDeductionRule) {
+            return [
+                'skip' => false,
+                'rule' => [
+                    'id' => $matched->id,
+                    'name' => $matched->name,
+                    'deduction_label' => KpiDeductionRuleAmount::ratesLabel($matched),
+                    'deduction_primary_percent' => $matched->deduction_primary_percent !== null
+                        ? (float) $matched->deduction_primary_percent
+                        : null,
+                ],
+                'source' => 'company_match',
+            ];
+        }
+
+        $fallback = KpiDeductionRule::activeForDate($date)->first();
+
+        if ($fallback instanceof KpiDeductionRule) {
+            return [
+                'skip' => false,
+                'rule' => [
+                    'id' => $fallback->id,
+                    'name' => $fallback->name,
+                    'deduction_label' => KpiDeductionRuleAmount::ratesLabel($fallback),
+                    'deduction_primary_percent' => $fallback->deduction_primary_percent !== null
+                        ? (float) $fallback->deduction_primary_percent
+                        : null,
+                ],
+                'source' => 'company_default',
+            ];
+        }
+
+        return [
+            'skip' => false,
+            'rule' => null,
+            'source' => 'none',
+        ];
     }
 
     /**
@@ -39,13 +118,18 @@ class SalesMarginCounterService
      */
     public function calculate(array $input): array
     {
+        $skipDeduction = (bool) ($input['skip_kpi_deduction'] ?? false);
         $ruleId = (int) ($input['kpi_deduction_rule_id'] ?? 0);
-        $rule = KpiDeductionRule::query()->find($ruleId);
+        $rule = null;
 
-        if (! $rule instanceof KpiDeductionRule || ! $rule->is_active) {
-            return [
-                'error' => 'Выберите действующее условие вычета.',
-            ];
+        if (! $skipDeduction) {
+            $rule = KpiDeductionRule::query()->find($ruleId);
+
+            if (! $rule instanceof KpiDeductionRule || ! $rule->is_active) {
+                return [
+                    'error' => 'Выберите действующее условие вычета.',
+                ];
+            }
         }
 
         $customerRate = $this->nullableAmount($input['customer_rate'] ?? null);
@@ -66,32 +150,46 @@ class SalesMarginCounterService
             ];
         }
 
-        $kpiDeduction = KpiDeductionRuleAmount::deductionAmount($rule, $customerRate);
-        $ratesLabel = KpiDeductionRuleAmount::ratesLabel($rule);
+        $kpiDeduction = $skipDeduction || ! $rule instanceof KpiDeductionRule
+            ? 0.0
+            : KpiDeductionRuleAmount::deductionAmount($rule, $customerRate);
+        $ratesLabel = $skipDeduction
+            ? 'вычет не применяется'
+            : KpiDeductionRuleAmount::ratesLabel($rule);
         $fixedExpense = round($carrierRate + $additionalExpenses + ($bonus * $bonusMultiplier), 2);
 
-        $customerPaymentForm = filled($rule->customer_payment_form)
+        $customerPaymentForm = $rule instanceof KpiDeductionRule && filled($rule->customer_payment_form)
             ? (string) $rule->customer_payment_form
-            : PaymentFormDictionary::defaultClientVatCode();
-        $carrierPaymentForm = $this->inferCarrierPaymentForm($rule);
+            : (string) ($input['customer_payment_form'] ?? PaymentFormDictionary::defaultClientVatCode());
+        $carrierPaymentForm = $rule instanceof KpiDeductionRule
+            ? $this->inferCarrierPaymentForm($rule)
+            : (string) ($input['carrier_payment_form'] ?? 'no_vat');
 
-        $marginSupplement = KpiDeductionRuleAmount::marginSupplementAmount(
-            $rule,
-            $customerPaymentForm,
-            [
-                ['payment_form' => $carrierPaymentForm, 'amount' => $carrierRate],
-            ],
-        );
+        $marginSupplement = $rule instanceof KpiDeductionRule
+            ? KpiDeductionRuleAmount::marginSupplementAmount(
+                $rule,
+                $customerPaymentForm,
+                [
+                    ['payment_form' => $carrierPaymentForm, 'amount' => $carrierRate],
+                ],
+            )
+            : 0.0;
 
         $margin = round($customerRate - $kpiDeduction - $fixedExpense + $marginSupplement, 2);
         $marginPercent = $customerRate > 0 ? round(($margin / $customerRate) * 100, 2) : 0.0;
 
         return [
-            'rule' => [
-                'id' => $rule->id,
-                'name' => $rule->name,
-                'description' => KpiDeductionRuleDescription::build($rule),
-            ],
+            'rule' => $rule instanceof KpiDeductionRule
+                ? [
+                    'id' => $rule->id,
+                    'name' => $rule->name,
+                    'description' => KpiDeductionRuleDescription::build($rule),
+                ]
+                : [
+                    'id' => null,
+                    'name' => 'Вычет не применяется',
+                    'description' => 'Персональное условие мотивации',
+                ],
             'summary' => [
                 'customer_rate' => round($customerRate, 2),
                 'carrier_rate' => round($carrierRate, 2),

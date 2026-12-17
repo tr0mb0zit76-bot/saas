@@ -440,6 +440,11 @@
                         <span>Запись активна</span>
                     </label>
 
+                    <label v-if="!isFinanceModule" class="inline-flex items-center gap-2 text-sm">
+                        <input v-model="createSalaryForm.kpi_deduction_disabled" type="checkbox" class="h-4 w-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:ring-zinc-400">
+                        <span>Вычет не применяется</span>
+                    </label>
+
                     <div class="flex justify-end">
                         <button
                             type="button"
@@ -461,6 +466,7 @@
                             <th class="px-3 py-3 text-left font-medium text-zinc-600 dark:text-zinc-300">Сотрудник</th>
                             <th class="px-3 py-3 text-left font-medium text-zinc-600 dark:text-zinc-300">Оклад</th>
                             <th class="px-3 py-3 text-left font-medium text-zinc-600 dark:text-zinc-300">Бонус</th>
+                            <th v-if="!isFinanceModule" class="px-3 py-3 text-left font-medium text-zinc-600 dark:text-zinc-300">Вычет</th>
                             <th class="px-3 py-3 text-left font-medium text-zinc-600 dark:text-zinc-300">С</th>
                             <th class="px-3 py-3 text-left font-medium text-zinc-600 dark:text-zinc-300">По</th>
                             <th class="px-3 py-3 text-left font-medium text-zinc-600 dark:text-zinc-300">Статус</th>
@@ -498,6 +504,12 @@
                                     >
                                     <span class="text-zinc-500 dark:text-zinc-400">%</span>
                                 </div>
+                            </td>
+                            <td v-if="!isFinanceModule" class="px-3 py-2">
+                                <label class="inline-flex items-center gap-2 text-xs">
+                                    <input v-model="coefficient.kpi_deduction_disabled" type="checkbox" class="h-4 w-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:ring-zinc-400">
+                                    <span>{{ coefficient.kpi_deduction_disabled ? 'Не применяется' : 'Как в компании' }}</span>
+                                </label>
                             </td>
                             <td class="px-3 py-2">
                                 <input
@@ -540,7 +552,7 @@
                             </td>
                         </tr>
                         <tr v-if="salaryDrafts.length === 0">
-                            <td colspan="7" class="px-3 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                            <td :colspan="isFinanceModule ? 7 : 8" class="px-3 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
                                 Персональные коэффициенты ещё не заданы — добавьте запись слева.
                             </td>
                         </tr>
@@ -629,6 +641,7 @@ const createSalaryForm = useForm({
     manager_id: '',
     base_salary: 0,
     bonus_percent: 0,
+    kpi_deduction_disabled: false,
     effective_from: '',
     effective_to: '',
     is_active: true,
@@ -782,6 +795,7 @@ function storeSalaryCoefficient() {
         onSuccess: () => {
             createSalaryForm.reset();
             createSalaryForm.is_active = true;
+            createSalaryForm.kpi_deduction_disabled = false;
         },
     });
 }
@@ -791,6 +805,7 @@ function saveSalaryCoefficient(coefficient) {
         manager_id: coefficient.manager_id,
         base_salary: coefficient.base_salary,
         bonus_percent: coefficient.bonus_percent,
+        kpi_deduction_disabled: Boolean(coefficient.kpi_deduction_disabled),
         effective_from: coefficient.effective_from,
         effective_to: coefficient.effective_to,
         is_active: coefficient.is_active,

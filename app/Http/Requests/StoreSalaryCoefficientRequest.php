@@ -25,6 +25,7 @@ class StoreSalaryCoefficientRequest extends FormRequest
             'manager_id' => ['required', 'integer', 'exists:users,id'],
             'base_salary' => ['required', 'integer', 'min:0'],
             'bonus_percent' => ['required', 'integer', 'min:0', 'max:100'],
+            'kpi_deduction_disabled' => ['sometimes', 'boolean'],
             'effective_from' => ['required', 'date'],
             'effective_to' => ['nullable', 'date', 'after_or_equal:effective_from'],
             'is_active' => ['required', 'boolean'],

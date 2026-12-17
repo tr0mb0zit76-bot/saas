@@ -16,7 +16,6 @@ use App\Support\OrderAdditionalCostNormalizer;
 use App\Support\OrderCargoItemsPayloadNormalizer;
 use App\Support\OrderDocumentAccessAuthorization;
 use App\Support\OrderFinancialEditAuthorization;
-use App\Support\OrderLeadPrecalculationSnapshotResolver;
 use App\Support\PaymentFormDictionary;
 use App\Support\PaymentScheduleAutomaticStatus;
 use App\Support\PerformerRouteActualDates;
@@ -345,7 +344,6 @@ class OrderWizardOrderPresenter
                 'created_at' => optional($log->created_at)?->toIso8601String(),
             ])->values()->all(),
             'smart_links' => [],
-            'lead_precalculation_snapshot' => OrderLeadPrecalculationSnapshotResolver::forWizard($order),
         ];
     }
 

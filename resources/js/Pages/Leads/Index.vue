@@ -75,6 +75,8 @@
                     :truck-body-type-options="page.props.truckBodyTypeOptions ?? []"
                     :trailer-type-options="page.props.trailerTypeOptions ?? []"
                     :cargo-title-suggestions="page.props.cargoTitleSuggestions ?? []"
+                    :margin-counter-deduction-rules="page.props.marginCounterDeductionRules ?? []"
+                    :margin-counter-personal="page.props.marginCounterPersonal ?? { kpi_deduction_disabled: false }"
                     @close="closeLeadModal"
                 />
             </section>

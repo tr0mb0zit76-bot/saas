@@ -291,8 +291,6 @@
                 v-else-if="activeTab === 'route'"
                 v-model:performers="form.performers"
                 v-model:route-points="form.route_points"
-                :currency-options="currencyOptions"
-                :payment-form-options="paymentFormOptions"
                 :default-currency="form.target_currency || 'RUB'"
             />
 
@@ -307,28 +305,38 @@
                 :cargo-title-suggestions="cargoTitleSuggestions"
             />
 
-            <LeadWizardPrecalculationTab
-                v-else-if="activeTab === 'precalculation'"
-                v-model:precalculation="form.precalculation"
-                :lead-id="selectedLeadId"
-                :performers="form.performers"
-                :import-cost-meta="importCostPrecalculationMeta"
-                :currency-options="currencyOptions"
-                @apply-finance="applyPrecalculationFinance"
-            />
-
             <LeadWizardFinanceTab
                 v-else-if="activeTab === 'finance'"
+                v-model:performers="form.performers"
+                v-model:calculated-cost="form.calculated_cost"
+                v-model:target-price="form.target_price"
+                v-model:target-currency="form.target_currency"
+                :currency-options="currencyOptions"
+                :payment-form-options="paymentFormOptions"
+                :route-price-benchmark="props.selectedLead?.route_price_benchmark ?? null"
+                :route-points="form.route_points"
+            />
+
+            <LeadWizardCommercialTab
+                v-else-if="activeTab === 'commercial'"
+                v-model:selected-template-id="selectedTemplateId"
+                v-model:selected-html-template-id="selectedHtmlTemplateId"
                 v-model:target-price="form.target_price"
                 v-model:target-currency="form.target_currency"
                 v-model:calculated-cost="form.calculated_cost"
                 v-model:customer-payment-form="form.customer_payment_form"
-                v-model:carrier-payment-form="form.carrier_payment_form"
-                v-model:performers="form.performers"
-                :currency-options="currencyOptions"
+                v-model:customer-payment-schedule="form.customer_payment_schedule"
+                v-model:commercial-quote="form.commercial_quote"
+                :lead-id="selectedLeadId"
+                :performers="form.performers"
+                :offers="form.offers"
+                :orders="form.orders"
                 :payment-form-options="paymentFormOptions"
-                :expected-margin="form.expected_margin"
-                :route-price-benchmark="props.selectedLead?.route_price_benchmark ?? null"
+                :deduction-rules="marginCounterDeductionRules"
+                :personal-deduction="marginCounterPersonal"
+                :print-form-template-options="printFormTemplateOptions"
+                :proposal-html-template-options="proposalHtmlTemplateOptions"
+                @send-offer="openSendOfferModal"
             />
 
             <LeadWizardDocumentsTab
@@ -357,17 +365,6 @@
                 </div>
             </div>
 
-            <LeadWizardCommercialTab
-                v-else-if="activeTab === 'commercial'"
-                v-model:selected-template-id="selectedTemplateId"
-                v-model:selected-html-template-id="selectedHtmlTemplateId"
-                :lead-id="selectedLeadId"
-                :offers="form.offers"
-                :orders="form.orders"
-                :print-form-template-options="printFormTemplateOptions"
-                :proposal-html-template-options="proposalHtmlTemplateOptions"
-                @send-offer="openSendOfferModal"
-            />
         </div>
 
         <div
@@ -449,7 +446,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
-import { ArrowRightLeft, Banknote, Calculator, ClipboardList, FileText, History, MapPinned, Package, Paperclip, Plus, Save, Trash2, Truck, X } from 'lucide-vue-next';
+import { ArrowRightLeft, Banknote, ClipboardList, FileText, History, MapPinned, Package, Paperclip, Plus, Save, Trash2, Truck, X } from 'lucide-vue-next';
 import ActivityTimeline from '@/Components/CommercialIntelligence/ActivityTimeline.vue';
 import CardSmartLinksBar from '@/Components/Crm/CardSmartLinksBar.vue';
 import CrmLayout from '@/Layouts/CrmLayout.vue';
@@ -461,12 +458,8 @@ import LeadStatusPipeline from '@/Components/Leads/LeadStatusPipeline.vue';
 import LeadWizardDocumentsTab from '@/Components/Leads/LeadWizardDocumentsTab.vue';
 import LeadWizardFinanceTab from '@/Components/Leads/LeadWizardFinanceTab.vue';
 import LeadWizardCommercialTab from '@/Components/Leads/LeadWizardCommercialTab.vue';
-import LeadWizardPrecalculationTab from '@/Components/Leads/LeadWizardPrecalculationTab.vue';
 import LeadWizardRouteTab from '@/Components/Leads/LeadWizardRouteTab.vue';
-import {
-    blankLeadPrecalculation,
-    normalizeLeadPrecalculation,
-} from '@/support/leadWizardPrecalculation.js';
+import { blankSingleInstallmentSchedule, normalizePaymentSchedule } from '@/support/orderPaymentScheduleUi.js';
 import {
     defaultLeadPerformers,
     normalizeLeadPerformers,
@@ -568,9 +561,13 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
-    importCostPrecalculationMeta: {
+    marginCounterDeductionRules: {
+        type: Array,
+        default: () => [],
+    },
+    marginCounterPersonal: {
         type: Object,
-        default: () => ({}),
+        default: () => ({ kpi_deduction_disabled: false }),
     },
 });
 
@@ -593,11 +590,10 @@ const allWizardTabs = [
     { key: 'main', label: 'Основное', icon: ClipboardList },
     { key: 'route', label: 'Маршрут', icon: MapPinned },
     { key: 'cargo', label: 'Груз', icon: Package },
-    { key: 'precalculation', label: 'Предрасчёт', icon: Calculator },
     { key: 'finance', label: 'Финансы', icon: Banknote },
+    { key: 'commercial', label: 'Коммерческое', icon: FileText },
     { key: 'documents', label: 'Документы', icon: Paperclip },
     { key: 'activities', label: 'Коммуникации', icon: History },
-    { key: 'commercial', label: 'Коммерческое', icon: FileText },
 ];
 
 function defaultResponsibleId() {
@@ -627,7 +623,8 @@ function blankForm() {
         target_price: null,
         target_currency: 'RUB',
         customer_payment_form: '',
-        carrier_payment_form: '',
+        customer_payment_schedule: blankSingleInstallmentSchedule(),
+        commercial_quote: null,
         calculated_cost: null,
         expected_margin: null,
         next_contact_at: '',
@@ -637,7 +634,6 @@ function blankForm() {
         qualification: { need: '', timeline: '', authority: '', budget: '' },
         route_points: defaultLeadRoutePoints(),
         performers: defaultLeadPerformers(),
-        precalculation: blankLeadPrecalculation(),
         cargo_items: normalizeLeadCargoItems([], dictionaryProps.value),
         activities: [],
         offers: [],
@@ -671,10 +667,14 @@ function leadToForm(lead) {
             normalizeLeadPerformers(lead.performers),
         ),
         performers: normalizeLeadPerformers(lead.performers),
-        precalculation: normalizeLeadPrecalculation(lead.precalculation),
         cargo_items: normalizeLeadCargoItems(lead.cargo_items, dictionaryProps.value),
         customer_payment_form: lead.customer_payment_form ?? '',
-        carrier_payment_form: lead.carrier_payment_form ?? '',
+        customer_payment_schedule: lead.customer_payment_schedule
+            ? normalizePaymentSchedule(lead.customer_payment_schedule)
+            : blankSingleInstallmentSchedule(),
+        commercial_quote: lead.commercial_quote && typeof lead.commercial_quote === 'object'
+            ? { ...lead.commercial_quote }
+            : null,
         activities: lead.activities ?? [],
         offers: lead.offers ?? [],
         orders: lead.orders ?? [],
@@ -1302,22 +1302,6 @@ async function markStatusTouchedByUser() {
     } catch (error) {
         console.error('Lead on_hold status update failed', error);
     }
-}
-
-function applyPrecalculationFinance(payload) {
-    if (payload?.target_price !== undefined && payload?.target_price !== null) {
-        form.target_price = payload.target_price;
-    }
-
-    if (payload?.target_currency) {
-        form.target_currency = payload.target_currency;
-    }
-
-    if (payload?.calculated_cost !== undefined && payload?.calculated_cost !== null) {
-        form.calculated_cost = payload.calculated_cost;
-    }
-
-    activeTab.value = 'finance';
 }
 
 function submit() {

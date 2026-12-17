@@ -5,32 +5,139 @@ import {
     blankLeadRoutePoint,
     normalizeRoutePointSequences,
 } from '@/support/leadWizardRoute.js';
+import { blankSingleInstallmentSchedule, normalizePaymentSchedule } from '@/support/orderPaymentScheduleUi.js';
 
-export function normalizeLeadPerformer(performer = {}, defaultCurrency = 'RUB') {
-    const normalized = normalizePerformer(performer);
-    const estimatedCost = performer?.estimated_cost;
-    let parsedEstimatedCost = null;
+let offerSeq = 0;
 
-    if (estimatedCost !== null && estimatedCost !== undefined && estimatedCost !== '') {
-        const numeric = Number(estimatedCost);
+export function newLeadOfferId() {
+    offerSeq += 1;
+    return `lo_${Date.now().toString(36)}_${offerSeq}`;
+}
+
+export function blankLeadOffer(overrides = {}) {
+    const currency = String(overrides.currency ?? 'RUB').trim().toUpperCase() || 'RUB';
+
+    return normalizeLeadOffer({
+        id: newLeadOfferId(),
+        contractor_id: null,
+        contractor_name: null,
+        amount: null,
+        currency,
+        exchange_rate: currency === 'RUB' ? 1 : null,
+        payment_form: null,
+        payment_schedule: blankSingleInstallmentSchedule(),
+        selected: false,
+        note: null,
+        source: 'manual',
+        ...overrides,
+    });
+}
+
+export function normalizeLeadOffer(offer = {}) {
+    const currency = String(offer?.currency ?? 'RUB').trim().toUpperCase() || 'RUB';
+    let amount = null;
+    if (offer?.amount !== null && offer?.amount !== undefined && offer?.amount !== '') {
+        const numeric = Number(offer.amount);
         if (Number.isFinite(numeric)) {
-            parsedEstimatedCost = numeric;
+            amount = numeric;
         }
     }
 
-    const currency = String(performer?.currency ?? defaultCurrency ?? 'RUB').trim().toUpperCase() || 'RUB';
-    const paymentForm = performer?.payment_form == null || performer?.payment_form === ''
-        ? null
-        : String(performer.payment_form);
+    let exchangeRate = offer?.exchange_rate;
+    if (currency === 'RUB') {
+        exchangeRate = 1;
+    } else if (exchangeRate !== null && exchangeRate !== undefined && exchangeRate !== '') {
+        const numeric = Number(exchangeRate);
+        exchangeRate = Number.isFinite(numeric) ? numeric : null;
+    } else {
+        exchangeRate = null;
+    }
+
+    const schedule = offer?.payment_schedule && typeof offer.payment_schedule === 'object'
+        ? normalizePaymentSchedule(offer.payment_schedule)
+        : blankSingleInstallmentSchedule();
 
     return {
-        stage: toStageKey(normalized.stage) || 'leg_1',
-        contractor_id: normalized.contractor_id,
-        contractor_name: normalized.contractor_name,
-        estimated_cost: parsedEstimatedCost,
+        id: String(offer?.id ?? newLeadOfferId()).slice(0, 64),
+        contractor_id: offer?.contractor_id != null && offer?.contractor_id !== ''
+            ? Number(offer.contractor_id)
+            : null,
+        contractor_name: offer?.contractor_name ? String(offer.contractor_name) : null,
+        amount,
         currency,
-        payment_form: paymentForm,
+        exchange_rate: exchangeRate,
+        payment_form: offer?.payment_form == null || offer?.payment_form === ''
+            ? null
+            : String(offer.payment_form),
+        payment_schedule: schedule,
+        selected: Boolean(offer?.selected),
+        note: offer?.note ? String(offer.note) : null,
+        source: offer?.source ? String(offer.source) : 'manual',
     };
+}
+
+function projectFromSelected(stage, offers, defaultCurrency = 'RUB') {
+    const list = Array.isArray(offers) ? offers.map((offer) => normalizeLeadOffer(offer)) : [];
+    let selectedCount = 0;
+    list.forEach((offer) => {
+        if (offer.selected) {
+            selectedCount += 1;
+        }
+    });
+    if (list.length === 1 && selectedCount === 0) {
+        list[0].selected = true;
+        selectedCount = 1;
+    }
+    if (selectedCount > 1) {
+        let kept = false;
+        list.forEach((offer) => {
+            if (offer.selected && !kept) {
+                kept = true;
+            } else {
+                offer.selected = false;
+            }
+        });
+    }
+
+    const selected = list.find((offer) => offer.selected) ?? (list.length === 1 ? list[0] : null);
+
+    return {
+        stage: toStageKey(stage) || 'leg_1',
+        contractor_id: selected?.contractor_id ?? null,
+        contractor_name: selected?.contractor_name ?? null,
+        estimated_cost: selected?.amount ?? null,
+        currency: selected?.currency ?? (defaultCurrency || 'RUB'),
+        exchange_rate: selected?.exchange_rate ?? (selected ? null : 1),
+        payment_form: selected?.payment_form ?? null,
+        payment_schedule: selected?.payment_schedule ?? blankSingleInstallmentSchedule(),
+        offers: list,
+    };
+}
+
+export function normalizeLeadPerformer(performer = {}, defaultCurrency = 'RUB') {
+    const normalized = normalizePerformer(performer);
+    let offers = Array.isArray(performer?.offers) ? performer.offers.map((offer) => normalizeLeadOffer(offer)) : [];
+
+    if (offers.length === 0) {
+        const hasCost = performer?.estimated_cost !== null && performer?.estimated_cost !== undefined && performer?.estimated_cost !== '';
+        const hasContractor = performer?.contractor_id != null && performer?.contractor_id !== '';
+        if (hasCost || hasContractor) {
+            offers = [normalizeLeadOffer({
+                id: `lo_migrated_${toStageKey(normalized.stage) || 'leg_1'}`,
+                contractor_id: normalized.contractor_id,
+                contractor_name: normalized.contractor_name,
+                amount: performer.estimated_cost,
+                currency: performer.currency ?? defaultCurrency,
+                exchange_rate: 1,
+                payment_form: performer.payment_form,
+                payment_schedule: performer.payment_schedule,
+                selected: true,
+                source: 'migrated',
+            })];
+        }
+    }
+
+    return projectFromSelected(normalized.stage, offers, defaultCurrency);
 }
 
 export function defaultLeadPerformers(defaultCurrency = 'RUB') {
@@ -45,33 +152,159 @@ export function normalizeLeadPerformers(performers, defaultCurrency = 'RUB') {
     return performers.map((performer) => normalizeLeadPerformer(performer, defaultCurrency));
 }
 
-export function leadPerformerCostRollup(performers) {
+export function selectedOfferCostRollup(performers) {
     const byCurrency = {};
+    const rates = {};
+    let amountRub = 0;
+    let has = false;
 
     (Array.isArray(performers) ? performers : []).forEach((performer) => {
-        const amount = performer?.estimated_cost;
-        if (amount === null || amount === undefined || amount === '') {
+        const offers = Array.isArray(performer?.offers) ? performer.offers : [];
+        let selected = offers.find((offer) => offer?.selected);
+        if (!selected && offers.length === 1) {
+            selected = offers[0];
+        }
+        if (!selected || selected.amount === null || selected.amount === undefined || selected.amount === '') {
             return;
         }
 
-        const numeric = Number(amount);
-        if (!Number.isFinite(numeric)) {
+        const amount = Number(selected.amount);
+        if (!Number.isFinite(amount)) {
             return;
         }
 
-        const currency = String(performer?.currency ?? 'RUB').trim().toUpperCase() || 'RUB';
-        byCurrency[currency] = (byCurrency[currency] ?? 0) + numeric;
+        const currency = String(selected.currency ?? 'RUB').trim().toUpperCase() || 'RUB';
+        const rate = currency === 'RUB' ? 1 : Number(selected.exchange_rate);
+        if (!Number.isFinite(rate)) {
+            return;
+        }
+
+        has = true;
+        byCurrency[currency] = (byCurrency[currency] ?? 0) + amount;
+        if (currency !== 'RUB') {
+            rates[currency] = rate;
+        }
+        amountRub += amount * rate;
     });
 
-    const currencies = Object.keys(byCurrency);
+    return {
+        amount_rub: has ? Math.round(amountRub * 100) / 100 : null,
+        by_currency: byCurrency,
+        rates,
+    };
+}
+
+/** @deprecated use selectedOfferCostRollup */
+export function leadPerformerCostRollup(performers) {
+    const rollup = selectedOfferCostRollup(performers);
+    const currencies = Object.keys(rollup.by_currency);
     const mixed = currencies.length > 1;
 
     return {
-        amount: mixed || currencies.length === 0 ? null : Math.round(byCurrency[currencies[0]] * 100) / 100,
-        currency: mixed || currencies.length === 0 ? null : currencies[0],
+        amount: rollup.amount_rub,
+        currency: 'RUB',
         mixed,
-        by_currency: byCurrency,
+        by_currency: rollup.by_currency,
     };
+}
+
+export function priceByCurrency(costByCurrency, marginPercent) {
+    const factor = 1 + (Number(marginPercent) || 0) / 100;
+    const priced = {};
+    Object.entries(costByCurrency || {}).forEach(([currency, amount]) => {
+        priced[currency] = Math.round(Number(amount) * factor * 100) / 100;
+    });
+
+    return priced;
+}
+
+/** True margin on sell: customer_rate = cost / (1 − margin%). */
+export function customerRateFromDesiredMargin(costRub, marginPercent) {
+    const cost = Number(costRub);
+    const margin = Number(marginPercent);
+    if (!Number.isFinite(cost) || cost < 0 || !Number.isFinite(margin) || margin >= 100) {
+        return null;
+    }
+
+    return Math.round((cost / (1 - margin / 100)) * 100) / 100;
+}
+
+/** Scale per-currency costs so RUB total matches the chosen customer rate. */
+export function scaleCostByCurrencyToRate(costByCurrency, costRub, customerRate) {
+    const cost = Number(costRub);
+    const rate = Number(customerRate);
+    if (!Number.isFinite(cost) || cost <= 0 || !Number.isFinite(rate) || rate < 0) {
+        return {};
+    }
+
+    const factor = rate / cost;
+    const priced = {};
+    Object.entries(costByCurrency || {}).forEach(([currency, amount]) => {
+        priced[currency] = Math.round(Number(amount) * factor * 100) / 100;
+    });
+
+    return priced;
+}
+
+export function selectLeadOffer(performers, legIndex, offerId) {
+    const next = normalizeLeadPerformers(performers).map((performer, index) => {
+        if (index !== legIndex) {
+            return performer;
+        }
+
+        const offers = performer.offers.map((offer) => ({
+            ...offer,
+            selected: offer.id === offerId,
+        }));
+
+        return projectFromSelected(performer.stage, offers, performer.currency);
+    });
+
+    return next;
+}
+
+export function addLeadOfferToLeg(performers, legIndex, offerOverrides = {}) {
+    const next = normalizeLeadPerformers(performers).map((performer, index) => {
+        if (index !== legIndex) {
+            return performer;
+        }
+
+        const offers = [...performer.offers, blankLeadOffer(offerOverrides)];
+
+        return projectFromSelected(performer.stage, offers, performer.currency);
+    });
+
+    return next;
+}
+
+export function removeLeadOfferFromLeg(performers, legIndex, offerId) {
+    const next = normalizeLeadPerformers(performers).map((performer, index) => {
+        if (index !== legIndex) {
+            return performer;
+        }
+
+        const offers = performer.offers.filter((offer) => offer.id !== offerId);
+
+        return projectFromSelected(performer.stage, offers, performer.currency);
+    });
+
+    return next;
+}
+
+export function updateLeadOffer(performers, legIndex, offerId, patch) {
+    const next = normalizeLeadPerformers(performers).map((performer, index) => {
+        if (index !== legIndex) {
+            return performer;
+        }
+
+        const offers = performer.offers.map((offer) => (
+            offer.id === offerId ? normalizeLeadOffer({ ...offer, ...patch, id: offer.id }) : offer
+        ));
+
+        return projectFromSelected(performer.stage, offers, performer.currency);
+    });
+
+    return next;
 }
 
 export function nextLeadLegStage(performers) {
@@ -158,24 +391,6 @@ export function removeLeadPerformerAt(performers, routePoints, index) {
         performers: nextPerformers,
         routePoints: syncLeadRoutePointsFromPerformers(filteredRoutePoints, nextPerformers),
     };
-}
-
-export function addLeadRoutePointForLeg(routePoints, stage, type) {
-    const normalizedStage = toStageKey(stage) || 'leg_1';
-    const points = Array.isArray(routePoints) ? [...routePoints] : [];
-    const stagePoints = points
-        .map((point, index) => ({ point, index }))
-        .filter(({ point }) => stageMatches(point.stage, normalizedStage));
-
-    let insertAt = points.length;
-
-    if (stagePoints.length > 0) {
-        insertAt = stagePoints[stagePoints.length - 1].index + 1;
-    }
-
-    points.splice(insertAt, 0, blankLeadRoutePoint(type, 0, normalizedStage));
-
-    return normalizeRoutePointSequences(points);
 }
 
 export function routePointsWithIndicesForLeg(routePoints, stage) {
