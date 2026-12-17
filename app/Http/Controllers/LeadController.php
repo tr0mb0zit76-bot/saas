@@ -610,7 +610,13 @@ class LeadController extends Controller
         abort_unless($this->canAccessLead($request, $lead), 403);
         abort_if($lead->counterparty_id === null, 422, 'Для конверсии лида нужен выбранный контрагент.');
 
-        $order = $leadConversionService->convert($lead, $request->user(), $request->input('own_company_id'));
+        try {
+            $order = $leadConversionService->convert($lead, $request->user(), $request->input('own_company_id'));
+        } catch (\InvalidArgumentException $exception) {
+            throw ValidationException::withMessages([
+                'performers' => $exception->getMessage(),
+            ]);
+        }
 
         return to_route('orders.edit', $order);
     }
