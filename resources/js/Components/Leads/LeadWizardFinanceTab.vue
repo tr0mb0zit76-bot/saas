@@ -1,51 +1,128 @@
 <script setup>
-import { computed } from 'vue';
-import { leadPerformerCostRollup, stageLabel } from '@/support/leadWizardPerformers.js';
-import { crmFieldFluid, crmLabel } from '@/support/crmUi.js';
+import { computed, ref, watch } from 'vue';
+import { Plus, Star, Trash2 } from 'lucide-vue-next';
+import {
+    addLeadOfferToLeg,
+    removeLeadOfferFromLeg,
+    selectLeadOffer,
+    selectedOfferCostRollup,
+    stageLabel,
+    updateLeadOffer,
+} from '@/support/leadWizardPerformers.js';
+import { crmBtnSecondary, crmFieldFluid, crmLabel } from '@/support/crmUi.js';
 
+const performers = defineModel('performers', { type: Array, default: () => [] });
+const calculatedCost = defineModel('calculatedCost', { type: [Number, String, null], default: null });
 const targetPrice = defineModel('targetPrice', { type: [Number, String, null], default: null });
 const targetCurrency = defineModel('targetCurrency', { type: String, default: 'RUB' });
-const calculatedCost = defineModel('calculatedCost', { type: [Number, String, null], default: null });
-const customerPaymentForm = defineModel('customerPaymentForm', { type: [String, null], default: null });
-const carrierPaymentForm = defineModel('carrierPaymentForm', { type: [String, null], default: null });
-const performers = defineModel('performers', { type: Array, default: () => [] });
 
 const props = defineProps({
     currencyOptions: { type: Array, default: () => [] },
     paymentFormOptions: { type: Array, default: () => [] },
-    expectedMargin: { type: [Number, String, null], default: null },
     routePriceBenchmark: { type: Object, default: null },
+    routePoints: { type: Array, default: () => [] },
 });
 
-const rollup = computed(() => leadPerformerCostRollup(performers.value));
+const carrierQuery = ref({});
+const carrierResults = ref({});
+const carrierTimers = {};
 
-const previewMargin = computed(() => {
-    if (rollup.value.mixed) {
-        return null;
+const rollup = computed(() => selectedOfferCostRollup(performers.value));
+
+watch(rollup, (value) => {
+    calculatedCost.value = value.amount_rub;
+}, { immediate: true });
+
+function legCorridor(stage) {
+    const points = (props.routePoints ?? [])
+        .filter((point) => String(point.stage) === String(stage))
+        .sort((a, b) => Number(a.sequence ?? 0) - Number(b.sequence ?? 0));
+    const loading = points.find((point) => point.type === 'loading')?.address;
+    const unloading = [...points].reverse().find((point) => point.type === 'unloading')?.address;
+    if (!loading && !unloading) {
+        return '';
     }
 
-    const client = parseAmount(targetPrice.value);
-    const carrier = parseAmount(calculatedCost.value);
+    return `${loading || '—'} → ${unloading || '—'}`;
+}
 
-    if (client === null || carrier === null) {
-        return props.expectedMargin ?? null;
+function addOffer(legIndex) {
+    performers.value = addLeadOfferToLeg(performers.value, legIndex, {
+        currency: 'RUB',
+        selected: (performers.value[legIndex]?.offers?.length ?? 0) === 0,
+    });
+}
+
+function removeOffer(legIndex, offerId) {
+    performers.value = removeLeadOfferFromLeg(performers.value, legIndex, offerId);
+}
+
+function chooseOffer(legIndex, offerId) {
+    performers.value = selectLeadOffer(performers.value, legIndex, offerId);
+}
+
+function patchOffer(legIndex, offerId, patch) {
+    performers.value = updateLeadOffer(performers.value, legIndex, offerId, patch);
+}
+
+function onCurrencyChange(legIndex, offerId, currency) {
+    patchOffer(legIndex, offerId, {
+        currency,
+        exchange_rate: currency === 'RUB' ? 1 : null,
+    });
+}
+
+function queueCarrierSearch(legIndex, offerId, query) {
+    const key = `${legIndex}:${offerId}`;
+    carrierQuery.value = { ...carrierQuery.value, [key]: query };
+    clearTimeout(carrierTimers[key]);
+    if (String(query ?? '').trim().length < 2) {
+        carrierResults.value = { ...carrierResults.value, [key]: [] };
+        return;
+    }
+    carrierTimers[key] = window.setTimeout(() => fetchCarriers(legIndex, offerId, query), 300);
+}
+
+async function fetchCarriers(legIndex, offerId, query) {
+    const key = `${legIndex}:${offerId}`;
+    try {
+        const response = await fetch(`${route('contractors.search')}?q=${encodeURICode(query)}&type=carrier&limit=100`, {
+            headers: {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+        });
+        const data = await response.json();
+        carrierResults.value = {
+            ...carrierResults.value,
+            [key]: Array.isArray(data.contractors) ? data.contractors : [],
+        };
+    } catch {
+        carrierResults.value = { ...carrierResults.value, [key]: [] };
+    }
+}
+
+function encodeURICode(query) {
+    return encodeURIComponent(query);
+}
+
+function selectCarrier(legIndex, offerId, contractor) {
+    patchOffer(legIndex, offerId, {
+        contractor_id: contractor.id,
+        contractor_name: contractor.name ?? '',
+    });
+    const key = `${legIndex}:${offerId}`;
+    carrierQuery.value = { ...carrierQuery.value, [key]: contractor.name ?? '' };
+    carrierResults.value = { ...carrierResults.value, [key]: [] };
+}
+
+function carrierInputValue(legIndex, offer) {
+    const key = `${legIndex}:${offer.id}`;
+    if (carrierQuery.value[key] !== undefined && carrierQuery.value[key] !== null) {
+        return carrierQuery.value[key];
     }
 
-    if (rollup.value.currency && targetCurrency.value && rollup.value.currency !== targetCurrency.value) {
-        return null;
-    }
-
-    return Math.round((client - carrier) * 100) / 100;
-});
-
-function parseAmount(value) {
-    if (value === null || value === undefined || value === '') {
-        return null;
-    }
-
-    const parsed = Number(value);
-
-    return Number.isFinite(parsed) ? parsed : null;
+    return offer.contractor_name || '';
 }
 
 function formatMoney(value) {
@@ -65,100 +142,162 @@ function formatMoney(value) {
         <div>
             <h3 class="text-base font-semibold">Финансы</h3>
             <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-                Оферта клиенту в шапке; ставки перевозчиков — по плечам (валюты могут отличаться). Сводную оферту удобнее собрать на вкладке «Предрасчёт».
+                Соберите оферты перевозчиков по плечам и отметьте победителя (★). Цену клиенту считайте на вкладке «Коммерческое».
             </p>
         </div>
 
-        <section class="space-y-4 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
-            <h4 class="text-sm font-semibold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">Заказчик (оферта)</h4>
-            <div class="grid gap-4 md:grid-cols-3">
-                <div class="space-y-2">
-                    <label :class="crmLabel">Цена клиента</label>
-                    <input v-model="targetPrice" type="number" min="0" step="0.01" :class="crmFieldFluid">
-                </div>
-                <div class="space-y-2">
-                    <label :class="crmLabel">Валюта оферты</label>
-                    <select v-model="targetCurrency" :class="crmFieldFluid">
-                        <option v-for="option in currencyOptions" :key="option.value" :value="option.value">
-                            {{ option.label }}
-                        </option>
-                    </select>
-                </div>
-                <div class="space-y-2">
-                    <label :class="crmLabel">Форма оплаты</label>
-                    <select v-model="customerPaymentForm" :class="crmFieldFluid">
-                        <option value="">Не указано</option>
-                        <option v-for="option in paymentFormOptions" :key="`customer-${option.value}`" :value="option.value">
-                            {{ option.label }}
-                        </option>
-                    </select>
-                </div>
+        <section class="space-y-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+            <h4 class="text-sm font-semibold uppercase tracking-[0.12em] text-zinc-500">Себестоимость (★)</h4>
+            <div class="flex flex-wrap gap-3 text-sm">
+                <span
+                    v-for="(amount, code) in rollup.by_currency"
+                    :key="code"
+                    class="rounded-lg border border-zinc-200 px-3 py-1.5 tabular-nums dark:border-zinc-700"
+                >
+                    {{ formatMoney(amount) }} {{ code }}
+                </span>
+                <span v-if="Object.keys(rollup.by_currency).length === 0" class="text-zinc-500">Нет выбранных ставок</span>
             </div>
+            <div class="text-sm">
+                <span class="text-zinc-500">Итого в ₽:</span>
+                <span class="ml-2 font-medium tabular-nums">{{ formatMoney(rollup.amount_rub) }}</span>
+            </div>
+            <p v-if="targetPrice" class="text-xs text-zinc-500">
+                Цена клиенту сейчас: {{ formatMoney(targetPrice) }} {{ targetCurrency }} (правка на «Коммерческом»).
+            </p>
         </section>
 
-        <section class="space-y-4 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
-            <div class="flex flex-wrap items-end justify-between gap-3">
+        <section
+            v-for="(performer, legIndex) in performers"
+            :key="`finance-leg-${performer.stage}-${legIndex}`"
+            class="space-y-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800"
+        >
+            <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <h4 class="text-sm font-semibold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">Перевозчики по плечам</h4>
-                    <p class="mt-1 text-xs text-zinc-500">Редактируются и на вкладке «Маршрут».</p>
+                    <h4 class="text-sm font-semibold">{{ stageLabel(performer.stage) }}</h4>
+                    <p v-if="legCorridor(performer.stage)" class="text-xs text-zinc-500">{{ legCorridor(performer.stage) }}</p>
                 </div>
-                <div class="space-y-2">
-                    <label :class="crmLabel">Форма оплаты по умолчанию</label>
-                    <select v-model="carrierPaymentForm" :class="crmFieldFluid">
-                        <option value="">Не указано</option>
-                        <option v-for="option in paymentFormOptions" :key="`carrier-${option.value}`" :value="option.value">
-                            {{ option.label }}
-                        </option>
-                    </select>
-                </div>
+                <button type="button" :class="crmBtnSecondary" @click="addOffer(legIndex)">
+                    <Plus class="h-4 w-4" />
+                    Добавить вариант
+                </button>
+            </div>
+
+            <div v-if="(performer.offers ?? []).length === 0" class="text-sm text-zinc-500">
+                Нет оферт — добавьте вариант перевозчика.
             </div>
 
             <div
-                v-for="(performer, index) in performers"
-                :key="`finance-leg-${performer.stage}-${index}`"
-                class="grid gap-3 rounded-xl border border-zinc-100 p-3 md:grid-cols-4 dark:border-zinc-800"
+                v-for="offer in performer.offers"
+                :key="offer.id"
+                class="space-y-3 rounded-xl border p-3"
+                :class="offer.selected
+                    ? 'border-amber-300 bg-amber-50/40 dark:border-amber-800 dark:bg-amber-950/20'
+                    : 'border-zinc-100 dark:border-zinc-800'"
             >
-                <div class="text-sm font-medium md:col-span-4">{{ stageLabel(performer.stage) }}</div>
-                <div class="space-y-2">
-                    <label :class="crmLabel">Ставка</label>
-                    <input v-model.number="performer.estimated_cost" type="number" min="0" step="0.01" :class="crmFieldFluid">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        class="inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs"
+                        :class="offer.selected
+                            ? 'border-amber-400 text-amber-800 dark:text-amber-200'
+                            : 'border-zinc-200 text-zinc-500'"
+                        @click="chooseOffer(legIndex, offer.id)"
+                    >
+                        <Star class="h-3.5 w-3.5" :fill="offer.selected ? 'currentColor' : 'none'" />
+                        {{ offer.selected ? 'Выбрано' : 'Выбрать' }}
+                    </button>
+                    <button
+                        type="button"
+                        class="ml-auto inline-flex rounded-lg border border-rose-200 p-1.5 text-rose-600"
+                        @click="removeOffer(legIndex, offer.id)"
+                    >
+                        <Trash2 class="h-3.5 w-3.5" />
+                    </button>
                 </div>
-                <div class="space-y-2">
-                    <label :class="crmLabel">Валюта</label>
-                    <select v-model="performer.currency" :class="crmFieldFluid">
-                        <option v-for="option in currencyOptions" :key="`fin-cur-${option.value}`" :value="option.value">
-                            {{ option.label }}
-                        </option>
-                    </select>
-                </div>
-                <div class="space-y-2 md:col-span-2">
-                    <label :class="crmLabel">Форма оплаты плеча</label>
-                    <select v-model="performer.payment_form" :class="crmFieldFluid">
-                        <option :value="null">Как по умолчанию</option>
-                        <option v-for="option in paymentFormOptions" :key="`fin-pay-${option.value}`" :value="option.value">
-                            {{ option.label }}
-                        </option>
-                    </select>
-                </div>
-            </div>
 
-            <div v-if="rollup.mixed" class="rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-sm text-amber-950 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-100">
-                Разные валюты на плечах:
-                <span v-for="(amount, code) in rollup.by_currency" :key="code" class="ml-2 tabular-nums">
-                    {{ formatMoney(amount) }} {{ code }}
-                </span>
-                . Итоговую оферту соберите на «Предрасчёте» (режим с курсами или расшифровка).
-            </div>
-
-            <div v-else class="grid gap-4 md:grid-cols-2">
-                <div class="space-y-2">
-                    <label :class="crmLabel">Сводная себестоимость (одна валюта)</label>
-                    <input v-model="calculatedCost" type="number" min="0" step="0.01" :class="crmFieldFluid">
-                </div>
-                <div class="flex items-end text-sm text-zinc-500">
-                    <span v-if="rollup.amount !== null">
-                        С плеч: {{ formatMoney(rollup.amount) }} {{ rollup.currency }}
-                    </span>
+                <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                    <div class="relative space-y-2 md:col-span-2">
+                        <label :class="crmLabel">Перевозчик</label>
+                        <input
+                            :value="carrierInputValue(legIndex, offer)"
+                            type="text"
+                            :class="crmFieldFluid"
+                            placeholder="Поиск перевозчика"
+                            @input="queueCarrierSearch(legIndex, offer.id, $event.target.value)"
+                        >
+                        <div
+                            v-if="carrierResults[`${legIndex}:${offer.id}`]?.length"
+                            class="absolute z-20 mt-1 max-h-48 w-full overflow-auto rounded-xl border border-zinc-200 bg-white shadow-lg dark:border-zinc-700 dark:bg-zinc-900"
+                        >
+                            <button
+                                v-for="contractor in carrierResults[`${legIndex}:${offer.id}`]"
+                                :key="contractor.id"
+                                type="button"
+                                class="flex w-full flex-col px-3 py-2 text-left hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                                @click="selectCarrier(legIndex, offer.id, contractor)"
+                            >
+                                <span class="text-sm font-medium">{{ contractor.name }}</span>
+                                <span class="text-xs text-zinc-500">{{ contractor.inn || 'Без ИНН' }}</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="space-y-2">
+                        <label :class="crmLabel">Ставка</label>
+                        <input
+                            :value="offer.amount"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            :class="crmFieldFluid"
+                            @input="patchOffer(legIndex, offer.id, { amount: $event.target.value === '' ? null : Number($event.target.value) })"
+                        >
+                    </div>
+                    <div class="space-y-2">
+                        <label :class="crmLabel">Валюта</label>
+                        <select
+                            :value="offer.currency"
+                            :class="crmFieldFluid"
+                            @change="onCurrencyChange(legIndex, offer.id, $event.target.value)"
+                        >
+                            <option v-for="option in currencyOptions" :key="option.value" :value="option.value">
+                                {{ option.label }}
+                            </option>
+                        </select>
+                    </div>
+                    <div v-if="offer.currency !== 'RUB'" class="space-y-2">
+                        <label :class="crmLabel">Курс к ₽</label>
+                        <input
+                            :value="offer.exchange_rate"
+                            type="number"
+                            min="0"
+                            step="0.0001"
+                            :class="crmFieldFluid"
+                            @input="patchOffer(legIndex, offer.id, { exchange_rate: $event.target.value === '' ? null : Number($event.target.value) })"
+                        >
+                    </div>
+                    <div class="space-y-2">
+                        <label :class="crmLabel">Форма оплаты</label>
+                        <select
+                            :value="offer.payment_form ?? ''"
+                            :class="crmFieldFluid"
+                            @change="patchOffer(legIndex, offer.id, { payment_form: $event.target.value || null })"
+                        >
+                            <option value="">Не указано</option>
+                            <option v-for="option in paymentFormOptions" :key="option.value" :value="option.value">
+                                {{ option.label }}
+                            </option>
+                        </select>
+                    </div>
+                    <div class="space-y-2 md:col-span-2">
+                        <label :class="crmLabel">Заметка</label>
+                        <input
+                            :value="offer.note ?? ''"
+                            type="text"
+                            :class="crmFieldFluid"
+                            @input="patchOffer(legIndex, offer.id, { note: $event.target.value || null })"
+                        >
+                    </div>
                 </div>
             </div>
         </section>
@@ -170,7 +309,7 @@ function formatMoney(value) {
             <div>
                 <h4 class="text-sm font-semibold text-sky-950 dark:text-sky-100">Похожие перевозки</h4>
                 <p class="mt-1 text-xs text-sky-900/80 dark:text-sky-100/80">
-                    По маршруту «{{ routePriceBenchmark.loading_location || '—' }} → {{ routePriceBenchmark.unloading_location || '—' }}»
+                    «{{ routePriceBenchmark.loading_location || '—' }} → {{ routePriceBenchmark.unloading_location || '—' }}»
                     · выборка {{ routePriceBenchmark.sample_size }}
                 </p>
             </div>
@@ -195,19 +334,5 @@ function formatMoney(value) {
                 </article>
             </div>
         </section>
-
-        <div class="rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm dark:border-zinc-800 dark:bg-zinc-900/40">
-            <span class="text-zinc-500 dark:text-zinc-400">Ожидаемая маржа:</span>
-            <span class="ml-2 font-medium tabular-nums text-zinc-900 dark:text-zinc-50">
-                <template v-if="previewMargin !== null">
-                    {{ formatMoney(previewMargin) }}
-                    <span class="text-zinc-500 dark:text-zinc-400">{{ targetCurrency }}</span>
-                </template>
-                <template v-else>
-                    —
-                    <span class="text-zinc-500">нужна одна валюта оферты и себестоимости</span>
-                </template>
-            </span>
-        </div>
     </div>
 </template>

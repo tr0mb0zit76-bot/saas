@@ -3,10 +3,9 @@ export const LEAD_WIZARD_TAB_KEYS = {
     route: 'route',
     cargo: 'cargo',
     finance: 'finance',
-    precalculation: 'precalculation',
+    commercial: 'commercial',
     documents: 'documents',
     activities: 'activities',
-    commercial: 'commercial',
 };
 
 /** @type {Record<string, string[]>} */
@@ -15,11 +14,10 @@ export const LEAD_WIZARD_TAB_KEYS_BY_PROFILE = {
         LEAD_WIZARD_TAB_KEYS.main,
         LEAD_WIZARD_TAB_KEYS.route,
         LEAD_WIZARD_TAB_KEYS.cargo,
-        LEAD_WIZARD_TAB_KEYS.precalculation,
         LEAD_WIZARD_TAB_KEYS.finance,
+        LEAD_WIZARD_TAB_KEYS.commercial,
         LEAD_WIZARD_TAB_KEYS.documents,
         LEAD_WIZARD_TAB_KEYS.activities,
-        LEAD_WIZARD_TAB_KEYS.commercial,
     ],
     'contract-signing': [
         LEAD_WIZARD_TAB_KEYS.main,

@@ -572,220 +572,6 @@ class LeadManagementTest extends TestCase
         $this->assertSame(45000.0, (float) ($contractorsCosts[1]['amount'] ?? 0));
     }
 
-    public function test_manager_can_save_lead_with_precalculation_lines(): void
-    {
-        $manager = $this->createUserWithRole('manager');
-
-        $response = $this->actingAs($manager)->post(route('leads.store'), [
-            ...$this->leadStoreDefaults($manager),
-            'status' => 'new',
-            'source' => 'inbound',
-            'title' => 'Лид с предрасчётом',
-            'precalculation' => [
-                'status' => 'draft',
-                'goods_lines' => [
-                    [
-                        'id' => 'goods_1',
-                        'description' => 'Запчасти',
-                        'tn_ved_code' => '',
-                        'invoice_amount' => null,
-                    ],
-                ],
-                'service_lines' => [
-                    [
-                        'id' => 'service_1',
-                        'kind' => 'logistics',
-                        'title' => 'Доставка',
-                        'amount' => 120000,
-                        'currency' => 'RUB',
-                    ],
-                ],
-            ],
-            'route_points' => [],
-            'cargo_items' => [],
-            'activities' => [],
-        ]);
-
-        $leadId = DB::table('leads')->value('id');
-
-        $response->assertRedirect(route('leads.show', $leadId));
-
-        $lead = Lead::query()->findOrFail($leadId);
-        $precalculation = is_array($lead->precalculation) ? $lead->precalculation : [];
-
-        $this->assertCount(1, $precalculation['service_lines'] ?? []);
-        $this->assertSame(120000.0, (float) ($precalculation['computed']['services_total'] ?? 0));
-        $this->assertSame(120000.0, (float) ($precalculation['computed']['grand_total'] ?? 0));
-    }
-
-    public function test_manager_can_calculate_lead_precalculation_via_api(): void
-    {
-        $manager = $this->createUserWithRole('manager');
-
-        $response = $this->actingAs($manager)->postJson(route('leads.precalculation.calculate'), [
-            'service_lines' => [
-                [
-                    'kind' => 'logistics',
-                    'title' => 'Логистика',
-                    'amount' => 90000,
-                    'currency' => 'RUB',
-                ],
-            ],
-        ]);
-
-        $response->assertOk();
-        $response->assertJsonPath('computed.services_total', 90000);
-        $response->assertJsonPath('computed.grand_total', 90000);
-    }
-
-    public function test_manager_can_convert_lead_with_precalculation_snapshot_on_order(): void
-    {
-        $manager = $this->createUserWithRole('manager');
-        $contractorId = $this->createContractor();
-
-        $lead = Lead::factory()->create([
-            'counterparty_id' => $contractorId,
-            'responsible_id' => $manager->id,
-            'title' => 'Конвертация со снимком предрасчёта',
-            'precalculation' => [
-                'status' => 'ready',
-                'freight' => [
-                    'to_border_total' => 0,
-                    'after_border_total' => 0,
-                    'distribution_basis' => 'invoice_rub',
-                ],
-                'goods_lines' => [],
-                'service_lines' => [
-                    [
-                        'id' => 'service_1',
-                        'kind' => 'other',
-                        'title' => 'Брокер',
-                        'amount' => 25000,
-                        'currency' => 'RUB',
-                    ],
-                ],
-            ],
-        ]);
-
-        $response = $this->actingAs($manager)->post(route('leads.convert', $lead));
-
-        $response->assertRedirect();
-
-        $orderId = DB::table('orders')->where('lead_id', $lead->id)->value('id');
-        $this->assertNotNull($orderId);
-
-        $metadata = DB::table('orders')->where('id', $orderId)->value('metadata');
-        if ($metadata !== null) {
-            $decoded = json_decode((string) $metadata, true, 512, JSON_THROW_ON_ERROR);
-            $this->assertArrayHasKey('lead_precalculation_snapshot', $decoded);
-            $this->assertSame('ready', $decoded['lead_precalculation_snapshot']['status'] ?? null);
-
-            return;
-        }
-
-        $wizardState = DB::table('orders')->where('id', $orderId)->value('wizard_state');
-        $this->assertNotNull($wizardState);
-        $decodedWizard = json_decode((string) $wizardState, true, 512, JSON_THROW_ON_ERROR);
-        $this->assertArrayHasKey('lead_precalculation_snapshot', $decodedWizard);
-    }
-
-    public function test_manager_can_open_precalculation_document_html(): void
-    {
-        $manager = $this->createUserWithRole('manager');
-
-        $lead = Lead::factory()->create([
-            'responsible_id' => $manager->id,
-            'title' => 'HTML предрасчёт',
-            'precalculation' => [
-                'status' => 'ready',
-                'freight' => [
-                    'to_border_total' => 0,
-                    'after_border_total' => 0,
-                    'distribution_basis' => 'invoice_rub',
-                ],
-                'service_lines' => [
-                    [
-                        'kind' => 'other',
-                        'title' => 'Доставка',
-                        'amount' => 50000,
-                        'currency' => 'RUB',
-                    ],
-                ],
-                'goods_lines' => [],
-            ],
-        ]);
-
-        $response = $this->actingAs($manager)->get(route('leads.precalculation.document', [
-            'lead' => $lead,
-            'format' => 'html',
-            'preview' => 1,
-        ]));
-
-        $response->assertOk();
-        $this->assertStringContainsString('Коммерческий предрасчёт', (string) $response->getContent());
-        $this->assertStringContainsString('50 000', (string) $response->getContent());
-    }
-
-    public function test_manager_can_open_precalculation_document_html_when_db_payload_empty(): void
-    {
-        $manager = $this->createUserWithRole('manager');
-
-        $lead = Lead::factory()->create([
-            'responsible_id' => $manager->id,
-            'title' => 'Пустой предрасчёт',
-            'precalculation' => null,
-        ]);
-
-        $response = $this->actingAs($manager)->get(route('leads.precalculation.document', [
-            'lead' => $lead,
-            'format' => 'html',
-            'preview' => 1,
-        ]));
-
-        $response->assertOk();
-        $this->assertStringContainsString('Коммерческий предрасчёт', (string) $response->getContent());
-    }
-
-    public function test_manager_can_post_live_precalculation_document_html(): void
-    {
-        $manager = $this->createUserWithRole('manager');
-
-        $lead = Lead::factory()->create([
-            'responsible_id' => $manager->id,
-            'title' => 'Live предрасчёт',
-            'precalculation' => null,
-        ]);
-
-        $response = $this->actingAs($manager)->post(route('leads.precalculation.document', [
-            'lead' => $lead,
-            'format' => 'html',
-            'preview' => 1,
-        ]), [
-            'precalculation' => [
-                'status' => 'ready',
-                'freight' => [
-                    'to_border_total' => 0,
-                    'after_border_total' => 0,
-                    'distribution_basis' => 'invoice_rub',
-                ],
-                'service_lines' => [
-                    [
-                        'kind' => 'other',
-                        'title' => 'Экспедирование',
-                        'amount' => 12500,
-                        'currency' => 'RUB',
-                    ],
-                ],
-                'goods_lines' => [],
-            ],
-        ]);
-
-        $response->assertOk();
-        $this->assertStringContainsString('Коммерческий предрасчёт', (string) $response->getContent());
-        $this->assertStringContainsString('12 500', (string) $response->getContent());
-        $this->assertNull($lead->fresh()->precalculation);
-    }
-
     public function test_manager_can_save_lead_finance_fields_with_expected_margin(): void
     {
         $manager = $this->createUserWithRole('manager');
@@ -801,7 +587,21 @@ class LeadManagementTest extends TestCase
             'target_price' => 200000,
             'calculated_cost' => 150000,
             'customer_payment_form' => $clientVatCode,
-            'carrier_payment_form' => 'no_vat',
+            'performers' => [
+                [
+                    'stage' => 'leg_1',
+                    'offers' => [
+                        [
+                            'id' => 'lo_test_finance',
+                            'amount' => 150000,
+                            'currency' => 'RUB',
+                            'exchange_rate' => 1,
+                            'payment_form' => 'no_vat',
+                            'selected' => true,
+                        ],
+                    ],
+                ],
+            ],
             'qualification' => [],
             'route_points' => [],
             'cargo_items' => [],
@@ -816,9 +616,12 @@ class LeadManagementTest extends TestCase
             'target_price' => 200000,
             'calculated_cost' => 150000,
             'customer_payment_form' => $clientVatCode,
-            'carrier_payment_form' => 'no_vat',
             'expected_margin' => 50000,
         ]);
+
+        $lead = Lead::query()->findOrFail($leadId);
+        $performers = is_array($lead->performers) ? $lead->performers : [];
+        $this->assertSame('no_vat', $performers[0]['payment_form'] ?? null);
     }
 
     public function test_lead_status_auto_advances_when_route_and_cargo_are_filled(): void
@@ -1104,25 +907,6 @@ class LeadManagementTest extends TestCase
                     'payment_form' => null,
                 ],
             ],
-            'precalculation' => [
-                'status' => 'ready',
-                'freight' => [
-                    'to_border_total' => 0,
-                    'after_border_total' => 0,
-                    'distribution_basis' => 'invoice_rub',
-                ],
-                'goods_lines' => [],
-                'service_lines' => [
-                    [
-                        'id' => 'service_1',
-                        'kind' => 'logistics',
-                        'title' => 'Доставка',
-                        'amount' => 140000,
-                        'currency' => 'RUB',
-                    ],
-                ],
-                'computed' => null,
-            ],
         ]);
 
         $lead->routePoints()->create([
@@ -1166,11 +950,6 @@ class LeadManagementTest extends TestCase
                     'contractor_name' => null,
                     'estimated_cost' => null,
                 ],
-            ],
-            'precalculation' => [
-                'status' => 'draft',
-                'goods_lines' => [],
-                'service_lines' => [],
             ],
             'route_points' => [
                 [
@@ -1228,8 +1007,6 @@ class LeadManagementTest extends TestCase
         ]);
 
         $fresh = $lead->fresh();
-        $this->assertIsArray($fresh->precalculation);
-        $this->assertNotEmpty($fresh->precalculation['service_lines'] ?? []);
         $this->assertIsArray($fresh->performers);
         $this->assertSame(140000.0, (float) ($fresh->performers[0]['estimated_cost'] ?? 0));
     }
