@@ -18,6 +18,7 @@ class SalaryCoefficient extends Model
         'manager_id',
         'base_salary',
         'bonus_percent',
+        'kpi_deduction_disabled',
         'effective_from',
         'effective_to',
         'is_active',
@@ -31,6 +32,7 @@ class SalaryCoefficient extends Model
         return [
             'base_salary' => 'integer',
             'bonus_percent' => 'integer',
+            'kpi_deduction_disabled' => 'boolean',
             'effective_from' => 'date',
             'effective_to' => 'date',
             'is_active' => 'boolean',

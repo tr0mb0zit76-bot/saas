@@ -821,6 +821,7 @@ class LeadController extends Controller
             'marginCounterDeductionRules' => $this->salesMarginCounterService->deductionRuleOptionsForDate(
                 now()->toDateString(),
             ),
+            'marginCounterPersonal' => $this->marginCounterPersonalPayload(request()->user()?->id),
             'cargoTitleSuggestions' => Schema::hasTable('cargos')
                 ? Cargo::query()
                     ->whereNotNull('title')
@@ -832,6 +833,22 @@ class LeadController extends Controller
                     ->values()
                     ->all()
                 : [],
+        ];
+    }
+
+    /**
+     * @return array{kpi_deduction_disabled: bool}
+     */
+    private function marginCounterPersonalPayload(?int $userId): array
+    {
+        if ($userId === null || $userId <= 0) {
+            return ['kpi_deduction_disabled' => false];
+        }
+
+        $personal = \App\Models\SalaryCoefficient::getForManagerOnDate($userId, now()->toDateString());
+
+        return [
+            'kpi_deduction_disabled' => (bool) ($personal?->kpi_deduction_disabled ?? false),
         ];
     }
 

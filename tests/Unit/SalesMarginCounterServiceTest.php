@@ -38,4 +38,23 @@ class SalesMarginCounterServiceTest extends TestCase
         $this->assertSame(19_360.0, $result['summary']['kpi_deduction_amount']);
         $this->assertSame(640.0, $result['summary']['margin']);
     }
+
+    #[Test]
+    public function it_skips_kpi_deduction_when_requested(): void
+    {
+        $service = app(SalesMarginCounterService::class);
+
+        $result = $service->calculate([
+            'skip_kpi_deduction' => true,
+            'customer_rate' => 100_000,
+            'carrier_rate' => 80_000,
+            'bonus' => 0,
+            'additional_expenses' => 0,
+        ]);
+
+        $this->assertSame('вычет не применяется', $result['summary']['kpi_deduction_rates_label']);
+        $this->assertSame(0.0, $result['summary']['kpi_deduction_amount']);
+        $this->assertSame(20_000.0, $result['summary']['margin']);
+        $this->assertNull($result['rule']['id']);
+    }
 }

@@ -333,6 +333,7 @@
                 :orders="form.orders"
                 :payment-form-options="paymentFormOptions"
                 :deduction-rules="marginCounterDeductionRules"
+                :personal-deduction="marginCounterPersonal"
                 :print-form-template-options="printFormTemplateOptions"
                 :proposal-html-template-options="proposalHtmlTemplateOptions"
                 @send-offer="openSendOfferModal"
@@ -563,6 +564,10 @@ const props = defineProps({
     marginCounterDeductionRules: {
         type: Array,
         default: () => [],
+    },
+    marginCounterPersonal: {
+        type: Object,
+        default: () => ({ kpi_deduction_disabled: false }),
     },
 });
 

@@ -372,6 +372,7 @@ class SettingsKpiController extends Controller
                 'manager_name' => $coefficient->manager?->name,
                 'base_salary' => $coefficient->base_salary,
                 'bonus_percent' => $coefficient->bonus_percent,
+                'kpi_deduction_disabled' => (bool) ($coefficient->kpi_deduction_disabled ?? false),
                 'effective_from' => optional($coefficient->effective_from)?->toDateString(),
                 'effective_to' => optional($coefficient->effective_to)?->toDateString(),
                 'is_active' => $coefficient->is_active,
