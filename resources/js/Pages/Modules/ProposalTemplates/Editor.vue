@@ -98,12 +98,20 @@
                             type="button"
                             draggable="true"
                             class="group flex w-full cursor-grab items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-left transition hover:border-emerald-300 hover:bg-emerald-50/40 active:cursor-grabbing dark:border-zinc-700 dark:bg-zinc-950 dark:hover:border-emerald-800 dark:hover:bg-emerald-950/30"
-                            :title="`${variable.label} — клик или перетащите на холст`"
+                            :title="variableTokenTitle(variable.path)"
+                            @pointerdown="onVariablePointerDown"
                             @click="insertVariable(variable.path)"
-                            @dragstart="onVariableDragStart($event, variable.path)"
-                            @dragend="clearCrmVariableDrag"
+                            @dragstart="onVariableDragStart($event, variable)"
+                            @dragend="onVariableDragEnd"
                         >
-                            <span class="truncate font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">{ {{ variable.path }} }</span>
+                            <span class="min-w-0 flex-1">
+                                <span class="block truncate text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+                                    {{ variable.label || variable.path }}
+                                </span>
+                                <span class="mt-0.5 block truncate font-mono text-[9px] text-zinc-400 dark:text-zinc-500">
+                                    {{ formatCrmVariableToken(variable.path) }}
+                                </span>
+                            </span>
                             <span
                                 v-if="variable.group_name"
                                 class="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400"
@@ -118,6 +126,7 @@
                     ref="grapesEditorRef"
                     :html-body="initialHtmlBody"
                     :css-inline="initialCssInline"
+                    :variables="variables"
                 />
             </div>
         </form>
@@ -132,7 +141,11 @@ import CrmPageHeader from '@/Components/Crm/CrmPageHeader.vue';
 import ProposalGrapesEditor from '@/Components/ProposalTemplates/ProposalGrapesEditor.vue';
 import CrmLayout from '@/Layouts/CrmLayout.vue';
 import { crmBtnPrimary, crmBtnSecondary, crmFieldFluid } from '@/support/crmUi.js';
-import { clearCrmVariableDrag, writeCrmVariableDrag } from '@/support/crmVariableDrag.js';
+import {
+    clearCrmVariableDrag,
+    formatCrmVariableToken,
+    writeCrmVariableDrag,
+} from '@/support/crmVariableDrag.js';
 
 defineOptions({
     layout: (h, page) => h(CrmLayout, { activeKey: 'modules' }, () => page),
@@ -217,12 +230,32 @@ onMounted(() => {
         : 'Импортирован HTML из .eml. Можно править в редакторе.';
 });
 
+function variableTokenTitle(path) {
+    const token = formatCrmVariableToken(path);
+    return token ? `${token} — клик или перетащите на холст` : 'Клик или перетащите на холст';
+}
+
 function insertVariable(path) {
     grapesEditorRef.value?.insertVariable(path);
 }
 
-function onVariableDragStart(event, path) {
-    writeCrmVariableDrag(event.dataTransfer, path);
+function onVariablePointerDown() {
+    // Snapshot caret/selection before the sidebar steals focus from the canvas iframe.
+    grapesEditorRef.value?.snapshotCanvasCaret?.();
+}
+
+function onVariableDragStart(event, variable) {
+    // Snapshot canvas selection before HTML5 drag clears it.
+    grapesEditorRef.value?.prepareCrmVariableDrag?.();
+    writeCrmVariableDrag(event.dataTransfer, variable?.path, {
+        label: variable?.label,
+    });
+}
+
+function onVariableDragEnd() {
+    // Iframe drop is unreliable; finish insert from last canvas dragover point.
+    grapesEditorRef.value?.completeCrmVariableDrag?.();
+    clearCrmVariableDrag();
 }
 
 function openLeadPreview() {

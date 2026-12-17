@@ -7,8 +7,10 @@ import {
     CRM_VARIABLE_MIME,
     clearCrmVariableDrag,
     formatCrmVariableToken,
+    getActiveCrmVariableDrag,
     isCrmVariableDragActive,
     readCrmVariableDragToken,
+    resolveCrmVariableDropMode,
     resolveCrmVariableInsertMode,
     writeCrmVariableDrag,
 } from './crmVariableDrag.js';
@@ -29,14 +31,37 @@ const dt = {
 };
 
 assert.equal(isCrmVariableDragActive(), false);
-writeCrmVariableDrag(dt, 'counterparty.name');
+writeCrmVariableDrag(dt, 'counterparty.name', { label: 'Контрагент: Наименование' });
 assert.equal(isCrmVariableDragActive(), true);
+assert.deepEqual(getActiveCrmVariableDrag(), {
+    path: 'counterparty.name',
+    label: 'Контрагент: Наименование',
+});
 assert.equal(dt.effectAllowed, 'copy');
 assert.equal(store.get(CRM_VARIABLE_MIME), 'counterparty.name');
-assert.equal(store.get('text/plain'), '{counterparty.name}');
+assert.equal(store.get('text/plain'), 'Контрагент: Наименование');
+assert.notEqual(store.get('text/plain'), '{counterparty.name}');
 assert.equal(readCrmVariableDragToken(dt), '{counterparty.name}');
+
+// Iframe drop often has empty DataTransfer — memory fallback must still resolve.
+const emptyDt = {
+    getData() {
+        return '';
+    },
+};
+assert.equal(readCrmVariableDragToken(emptyDt), '{counterparty.name}');
+assert.equal(readCrmVariableDragToken(null), '{counterparty.name}');
+
 clearCrmVariableDrag();
 assert.equal(isCrmVariableDragActive(), false);
+assert.equal(getActiveCrmVariableDrag(), null);
+assert.equal(readCrmVariableDragToken(emptyDt), '');
+
+store.clear();
+writeCrmVariableDrag(dt, 'offer.price');
+assert.equal(store.get('text/plain'), 'offer.price');
+assert.equal(readCrmVariableDragToken(dt), '{offer.price}');
+clearCrmVariableDrag();
 
 assert.equal(
     resolveCrmVariableInsertMode({
@@ -70,13 +95,42 @@ assert.equal(
     }),
     'insert-new',
 );
+
 assert.equal(
-    resolveCrmVariableInsertMode({
+    resolveCrmVariableDropMode({
+        hasTextHost: true,
+        hasDropPointCaret: true,
         hasRangeSelection: true,
-        hasCollapsedCaret: false,
-        dropOnOrNearSelectedText: false,
+        rangeInSameHost: true,
     }),
     'replace-selection',
+);
+assert.equal(
+    resolveCrmVariableDropMode({
+        hasTextHost: true,
+        hasDropPointCaret: true,
+        hasRangeSelection: false,
+        rangeInSameHost: false,
+    }),
+    'insert-at-caret',
+);
+assert.equal(
+    resolveCrmVariableDropMode({
+        hasTextHost: true,
+        hasDropPointCaret: false,
+        hasRangeSelection: false,
+        rangeInSameHost: false,
+    }),
+    'append-host',
+);
+assert.equal(
+    resolveCrmVariableDropMode({
+        hasTextHost: false,
+        hasDropPointCaret: false,
+        hasRangeSelection: false,
+        rangeInSameHost: false,
+    }),
+    'insert-new',
 );
 
 console.log('crmVariableDrag.selfcheck: ok');

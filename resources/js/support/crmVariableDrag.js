@@ -5,10 +5,22 @@
 
 export const CRM_VARIABLE_MIME = 'application/x-traklo-crm-variable';
 
-/** Set while a CRM variable chip is being dragged (dragover cannot read DataTransfer). */
-let activeCrmVariableDrag = false;
+/**
+ * In-memory drag payload. Required because custom MIME / getData often fails
+ * when dropping from the parent page into the GrapesJS canvas iframe — and
+ * text/plain is intentionally NOT `{path}` (avoids raw tails).
+ * @type {{ path: string, label: string } | null}
+ */
+let activeCrmVariableDrag = null;
 
 export function isCrmVariableDragActive() {
+    return activeCrmVariableDrag !== null;
+}
+
+/**
+ * @returns {{ path: string, label: string } | null}
+ */
+export function getActiveCrmVariableDrag() {
     return activeCrmVariableDrag;
 }
 
@@ -24,25 +36,39 @@ export function formatCrmVariableToken(path) {
 /**
  * @param {DataTransfer|null|undefined} dataTransfer
  * @param {string} path
+ * @param {{ label?: string }} [options]
+ *   Prefer human label for text/plain so a native/browser drop never leaves a raw `{path}` tail.
+ *   Path always travels in CRM_VARIABLE_MIME + in-memory active drag.
  */
-export function writeCrmVariableDrag(dataTransfer, path) {
+export function writeCrmVariableDrag(dataTransfer, path, options = {}) {
+    const cleanPath = String(path ?? '').trim();
+    if (cleanPath === '') {
+        return;
+    }
+
+    const label = String(options?.label ?? '').trim();
+    activeCrmVariableDrag = { path: cleanPath, label };
+
     if (!dataTransfer) {
         return;
     }
 
-    const token = formatCrmVariableToken(path);
-    if (token === '') {
-        return;
-    }
-
-    activeCrmVariableDrag = true;
     dataTransfer.effectAllowed = 'copy';
-    dataTransfer.setData(CRM_VARIABLE_MIME, path);
-    dataTransfer.setData('text/plain', token);
+    try {
+        dataTransfer.setData(CRM_VARIABLE_MIME, cleanPath);
+    } catch {
+        // some browsers reject custom MIME
+    }
+    // Never put `{path}` in text/plain — GrapesJS/browser default drop leaves raw tails.
+    try {
+        dataTransfer.setData('text/plain', label || cleanPath);
+    } catch {
+        // ignore
+    }
 }
 
 export function clearCrmVariableDrag() {
-    activeCrmVariableDrag = false;
+    activeCrmVariableDrag = null;
 }
 
 /**
@@ -50,25 +76,36 @@ export function clearCrmVariableDrag() {
  * @returns {string} token like `{path}` or ''
  */
 export function readCrmVariableDragToken(dataTransfer) {
-    if (!dataTransfer) {
-        return '';
+    if (dataTransfer) {
+        try {
+            const path = dataTransfer.getData(CRM_VARIABLE_MIME)?.trim();
+            if (path) {
+                return formatCrmVariableToken(path);
+            }
+        } catch {
+            // getData can throw for restricted types
+        }
+
+        try {
+            // Legacy / fallback only — new drags put alias (or bare path) in text/plain.
+            const plain = dataTransfer.getData('text/plain')?.trim() ?? '';
+            if (/^\{[^{}]+\}$/.test(plain)) {
+                return plain;
+            }
+        } catch {
+            // ignore
+        }
     }
 
-    const path = dataTransfer.getData(CRM_VARIABLE_MIME)?.trim();
-    if (path) {
-        return formatCrmVariableToken(path);
-    }
-
-    const plain = dataTransfer.getData('text/plain')?.trim() ?? '';
-    if (/^\{[^{}]+\}$/.test(plain)) {
-        return plain;
+    if (activeCrmVariableDrag?.path) {
+        return formatCrmVariableToken(activeCrmVariableDrag.path);
     }
 
     return '';
 }
 
 /**
- * Decide how to place a CRM variable token into the canvas.
+ * Decide how to place a CRM variable token into the canvas (selection-centric).
  *
  * @param {{
  *   hasRangeSelection: boolean,
@@ -100,6 +137,39 @@ export function resolveCrmVariableInsertMode(ctx) {
 
     if (nearSelected) {
         return 'append-selected';
+    }
+
+    return 'insert-new';
+}
+
+/**
+ * Prefer true inline drop: replace selection in the same text host, else caret-at-point,
+ * else append into that host. New block only when no text host exists.
+ *
+ * @param {{
+ *   hasTextHost: boolean,
+ *   hasDropPointCaret: boolean,
+ *   hasRangeSelection: boolean,
+ *   rangeInSameHost: boolean,
+ * }} ctx
+ * @returns {'replace-selection'|'insert-at-caret'|'append-host'|'insert-new'}
+ */
+export function resolveCrmVariableDropMode(ctx) {
+    const hasHost = Boolean(ctx?.hasTextHost);
+    const hasPointCaret = Boolean(ctx?.hasDropPointCaret);
+    const hasRange = Boolean(ctx?.hasRangeSelection);
+    const rangeInHost = Boolean(ctx?.rangeInSameHost);
+
+    if (hasHost && hasRange && rangeInHost) {
+        return 'replace-selection';
+    }
+
+    if (hasHost && hasPointCaret) {
+        return 'insert-at-caret';
+    }
+
+    if (hasHost) {
+        return 'append-host';
     }
 
     return 'insert-new';

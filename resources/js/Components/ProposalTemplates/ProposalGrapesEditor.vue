@@ -7,17 +7,27 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import grapesjs from 'grapesjs';
 import grapesjsPresetNewsletter from 'grapesjs-preset-newsletter';
 import ru from 'grapesjs/locale/ru';
 import 'grapesjs/dist/css/grapes.min.css';
 import {
+    CRM_VAR_CHIP_ATTR,
+    CRM_VAR_CHIP_CLASS,
+    aliasChipsToTokens,
+    buildCrmVariableChipHtml,
+    buildCrmVariableLabelIndex,
+    crmVariableChipCanvasCss,
+    insertChipIntoHtml,
+    parseCrmVariablePath,
+    tokensToAliasChips,
+} from '@/support/crmVariableAlias.js';
+import {
     clearCrmVariableDrag,
     formatCrmVariableToken,
     isCrmVariableDragActive,
     readCrmVariableDragToken,
-    resolveCrmVariableInsertMode,
 } from '@/support/crmVariableDrag.js';
 
 const props = defineProps({
@@ -29,14 +39,45 @@ const props = defineProps({
         type: String,
         default: '',
     },
+    variables: {
+        type: Array,
+        default: () => [],
+    },
 });
 
 const containerRef = ref(null);
 /** @type {import('grapesjs').Editor | null} */
 let editor = null;
 let canvasLoaded = false;
-/** @type {Array<{ doc: Document, type: string, handler: EventListener }>} */
+/** @type {Array<{ doc: Document, type: string, handler: EventListener, capture: boolean }>} */
 const canvasDragBindings = [];
+/** Selection snapshot — drag clears the live selection before drop. */
+/** @type {{ range: Range, textCmp: object, selectedText: string } | null} */
+let pendingSelectionSnapshot = null;
+/** Last dragover point inside the canvas iframe (viewport coords). */
+/** @type {{ x: number, y: number, at: number } | null} */
+let lastCanvasDragPoint = null;
+/** True after a canvas drop handler already inserted for this drag. */
+let canvasDropHandled = false;
+
+const labelIndex = computed(() => buildCrmVariableLabelIndex(props.variables));
+
+function labelForPath(path) {
+    const clean = parseCrmVariablePath(path);
+    if (clean === '') {
+        return '';
+    }
+
+    return labelIndex.value.get(clean) ?? clean;
+}
+
+function decorateHtmlForEditor(html) {
+    return tokensToAliasChips(html ?? '', labelIndex.value);
+}
+
+function serializeHtmlForSave(html) {
+    return aliasChipsToTokens(html ?? '');
+}
 
 onMounted(() => {
     if (!containerRef.value) {
@@ -79,6 +120,8 @@ onMounted(() => {
         },
     });
 
+    registerCrmVarComponentType(editor);
+
     editor.on('load', () => {
         if (canvasLoaded) {
             return;
@@ -90,20 +133,89 @@ onMounted(() => {
         const css = props.cssInline?.trim() ?? '';
 
         if (html !== '') {
-            editor.setComponents(html);
+            editor.setComponents(decorateHtmlForEditor(html));
         }
 
         if (css !== '') {
             editor.setStyle(css);
         }
 
+        injectCrmVariableChipStyles();
         bindCanvasVariableDrop();
     });
 
     editor.on('canvas:frame:load', () => {
+        injectCrmVariableChipStyles();
         bindCanvasVariableDrop();
     });
 });
+
+function registerCrmVarComponentType(ed) {
+    if (!ed?.DomComponents || ed.DomComponents.getType('crm-var')) {
+        return;
+    }
+
+    ed.DomComponents.addType('crm-var', {
+        isComponent: (el) => {
+            if (el?.nodeType === 1 && el.getAttribute?.(CRM_VAR_CHIP_ATTR)) {
+                return { type: 'crm-var' };
+            }
+            return false;
+        },
+        model: {
+            defaults: {
+                tagName: 'span',
+                type: 'crm-var',
+                droppable: false,
+                draggable: false,
+                editable: false,
+                highlightable: true,
+                selectable: true,
+                hoverable: true,
+                layerable: false,
+                stylable: false,
+                attributes: {
+                    class: CRM_VAR_CHIP_CLASS,
+                    contenteditable: 'false',
+                },
+            },
+        },
+    });
+}
+
+function injectCrmVariableChipStyles() {
+    if (!editor) {
+        return;
+    }
+
+    const doc = editor.Canvas.getDocument?.();
+    if (!doc?.head) {
+        return;
+    }
+
+    const styleId = 'traklo-crm-var-chip-style';
+    let styleEl = doc.getElementById(styleId);
+    if (!styleEl) {
+        styleEl = doc.createElement('style');
+        styleEl.id = styleId;
+        doc.head.appendChild(styleEl);
+    }
+
+    styleEl.textContent = crmVariableChipCanvasCss();
+}
+
+function setCrmVarDragging(active) {
+    const on = Boolean(active);
+    document.body?.classList?.toggle('traklo-crm-var-dragging', on);
+    containerRef.value?.classList?.toggle('traklo-crm-var-dragging', on);
+
+    const frameDoc = editor?.Canvas?.getDocument?.();
+    frameDoc?.body?.classList?.toggle('traklo-crm-var-dragging', on);
+    // Re-inject so sorter-hide rules are present even if frame reloaded mid-drag.
+    if (on) {
+        injectCrmVariableChipStyles();
+    }
+}
 
 onBeforeUnmount(() => {
     unbindCanvasVariableDrop();
@@ -111,19 +223,19 @@ onBeforeUnmount(() => {
     editor = null;
 });
 
-function bindCanvasListener(doc, type, handler) {
+function bindCanvasListener(doc, type, handler, capture = false) {
     if (!doc) {
         return;
     }
 
-    doc.addEventListener(type, handler);
-    canvasDragBindings.push({ doc, type, handler });
+    doc.addEventListener(type, handler, capture);
+    canvasDragBindings.push({ doc, type, handler, capture });
 }
 
 function unbindCanvasVariableDrop() {
     while (canvasDragBindings.length > 0) {
         const binding = canvasDragBindings.pop();
-        binding.doc.removeEventListener(binding.type, binding.handler);
+        binding.doc.removeEventListener(binding.type, binding.handler, binding.capture);
     }
 }
 
@@ -142,31 +254,200 @@ function bindCanvasVariableDrop() {
             return;
         }
 
+        // Capture live selection before the browser clears it on drop.
+        refreshSelectionSnapshot();
+        rememberCanvasDragPoint(event);
         event.preventDefault();
+        event.stopPropagation();
         if (event.dataTransfer) {
             event.dataTransfer.dropEffect = 'copy';
         }
     };
 
     const onDrop = (event) => {
+        if (!isCrmVariableDragActive() && !hasCrmVariableDragTypes(event.dataTransfer)) {
+            return;
+        }
+
+        // Kill native/Grapes text/plain + block-sorter insertion for CRM drags.
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation?.();
+
+        rememberCanvasDragPoint(event);
         const token = readCrmVariableDragToken(event.dataTransfer);
         if (!token) {
             return;
         }
 
-        event.preventDefault();
-        event.stopPropagation();
-        clearCrmVariableDrag();
-        placeVariableToken(token, { dropEvent: event });
+        const point = mapEventToFramePoint(event) ?? lastCanvasDragPoint;
+        const ok = placeVariableAtFramePoint(token, point?.x, point?.y);
+        if (ok) {
+            canvasDropHandled = true;
+        }
+        pendingSelectionSnapshot = null;
     };
 
-    bindCanvasListener(frameDoc, 'dragover', onDragOver);
-    bindCanvasListener(frameDoc, 'drop', onDrop);
+    const onSelectionChange = () => {
+        refreshSelectionSnapshot();
+    };
+
+    // Capture phase so we beat GrapesJS / browser default text drops.
+    bindCanvasListener(frameDoc, 'dragover', onDragOver, true);
+    bindCanvasListener(frameDoc, 'drop', onDrop, true);
+    bindCanvasListener(frameDoc, 'selectionchange', onSelectionChange, false);
+    bindCanvasListener(frameDoc, 'mouseup', onSelectionChange, false);
+    bindCanvasListener(frameDoc, 'keyup', onSelectionChange, false);
 
     if (canvasEl) {
-        bindCanvasListener(canvasEl, 'dragover', onDragOver);
-        bindCanvasListener(canvasEl, 'drop', onDrop);
+        bindCanvasListener(canvasEl, 'dragover', onDragOver, true);
+        bindCanvasListener(canvasEl, 'drop', onDrop, true);
     }
+}
+
+/** Call at sidebar dragstart — snapshot canvas selection before it clears. */
+function prepareCrmVariableDrag() {
+    canvasDropHandled = false;
+    lastCanvasDragPoint = null;
+    refreshSelectionSnapshot();
+    setCrmVarDragging(true);
+}
+
+/**
+ * Finish a CRM variable drag from the sidebar button's dragend.
+ * Iframe `drop` often never delivers custom MIME / never fires — dragend on the
+ * source is the reliable completion signal.
+ * @returns {boolean}
+ */
+function completeCrmVariableDrag() {
+    try {
+        if (canvasDropHandled) {
+            canvasDropHandled = false;
+            lastCanvasDragPoint = null;
+            pendingSelectionSnapshot = null;
+            clearCrmVariableDrag();
+            return true;
+        }
+
+        const token = readCrmVariableDragToken(null);
+        const point = lastCanvasDragPoint;
+        lastCanvasDragPoint = null;
+        canvasDropHandled = false;
+
+        if (!token || !point || (Date.now() - point.at) > 1500) {
+            pendingSelectionSnapshot = null;
+            clearCrmVariableDrag();
+            return false;
+        }
+
+        const ok = placeVariableAtFramePoint(token, point.x, point.y);
+        pendingSelectionSnapshot = null;
+        clearCrmVariableDrag();
+        return ok;
+    } finally {
+        setCrmVarDragging(false);
+    }
+}
+
+function rememberCanvasDragPoint(event) {
+    const point = mapEventToFramePoint(event);
+    if (!point) {
+        return;
+    }
+
+    lastCanvasDragPoint = { ...point, at: Date.now() };
+}
+
+/**
+ * @param {DragEvent|MouseEvent} event
+ * @returns {{ x: number, y: number } | null}
+ */
+function mapEventToFramePoint(event) {
+    if (!editor || !event) {
+        return null;
+    }
+
+    const frameDoc = editor.Canvas.getDocument?.();
+    if (!frameDoc) {
+        return null;
+    }
+
+    let x = event.clientX;
+    let y = event.clientY;
+    const eventView = event.view ?? event.target?.ownerDocument?.defaultView;
+    const frameWin = frameDoc.defaultView;
+
+    if (frameWin && eventView && eventView !== frameWin) {
+        const frameEl = editor.Canvas.getFrameEl?.() ?? frameWin.frameElement ?? null;
+        if (frameEl?.getBoundingClientRect) {
+            const rect = frameEl.getBoundingClientRect();
+            x = event.clientX - rect.left;
+            y = event.clientY - rect.top;
+        }
+    }
+
+    return { x, y };
+}
+
+/**
+ * Snapshot canvas caret or selection (including collapsed caret).
+ * Needed because clicking/dragging from the sidebar steals focus from the iframe.
+ */
+function refreshSelectionSnapshot() {
+    if (!editor) {
+        return;
+    }
+
+    const win = editor.Canvas.getWindow?.();
+    const sel = win?.getSelection?.();
+    if (!sel || sel.rangeCount === 0) {
+        return;
+    }
+
+    const range = sel.getRangeAt(0);
+    const hostEl = range.commonAncestorContainer?.nodeType === 1
+        ? range.commonAncestorContainer
+        : range.commonAncestorContainer?.parentElement;
+    const textCmp = findTextComponentFromElement(hostEl) ?? (
+        isTextComponent(editor.getSelected()) ? editor.getSelected() : null
+    );
+
+    if (!textCmp || !rangeBelongsToTextComponent(range, textCmp)) {
+        return;
+    }
+
+    try {
+        pendingSelectionSnapshot = {
+            range: range.cloneRange(),
+            textCmp,
+            selectedText: sel.isCollapsed ? '' : String(range.toString() ?? ''),
+            collapsed: Boolean(sel.isCollapsed),
+        };
+    } catch {
+        // ignore detached ranges
+    }
+}
+
+/** Public: call on sidebar pointerdown before focus leaves the canvas. */
+function snapshotCanvasCaret() {
+    refreshSelectionSnapshot();
+}
+
+function findTextComponentFromElement(el) {
+    const dropCmp = componentFromElement(el);
+    if (isTextComponent(dropCmp)) {
+        return dropCmp;
+    }
+
+    let walk = dropCmp;
+    while (walk) {
+        if (isTextComponent(walk)) {
+            return walk;
+        }
+        walk = walk.parent?.();
+    }
+
+    return null;
 }
 
 function hasCrmVariableDragTypes(dataTransfer) {
@@ -214,74 +495,287 @@ function componentFromElement(el) {
     return null;
 }
 
-function readCanvasSelectionState(dropTargetEl = null) {
-    const empty = {
-        hasRangeSelection: false,
-        hasCollapsedCaret: false,
-        dropOnOrNearSelectedText: false,
-        range: null,
-        selectedText: null,
-        dropText: null,
-    };
-
-    if (!editor) {
-        return empty;
+/**
+ * @param {number} x iframe viewport X
+ * @param {number} y iframe viewport Y
+ * @returns {Range|null}
+ */
+function rangeFromFramePoint(x, y) {
+    if (!editor || !Number.isFinite(x) || !Number.isFinite(y)) {
+        return null;
     }
 
-    const selected = editor.getSelected();
-    const selectedText = isTextComponent(selected) ? selected : null;
-    const dropCmp = componentFromElement(dropTargetEl);
-    let dropText = null;
+    const frameDoc = editor.Canvas.getDocument?.();
+    if (!frameDoc) {
+        return null;
+    }
 
-    if (isTextComponent(dropCmp)) {
-        dropText = dropCmp;
-    } else if (dropCmp) {
-        let walk = dropCmp;
-        while (walk) {
-            if (isTextComponent(walk)) {
-                dropText = walk;
-                break;
+    try {
+        if (typeof frameDoc.caretRangeFromPoint === 'function') {
+            return frameDoc.caretRangeFromPoint(x, y);
+        }
+
+        if (typeof frameDoc.caretPositionFromPoint === 'function') {
+            const pos = frameDoc.caretPositionFromPoint(x, y);
+            if (!pos?.offsetNode) {
+                return null;
             }
-            walk = walk.parent?.();
+            const range = frameDoc.createRange();
+            range.setStart(pos.offsetNode, pos.offset);
+            range.collapse(true);
+            return range;
         }
+    } catch {
+        return null;
     }
 
-    const win = editor.Canvas.getWindow?.();
-    const sel = win?.getSelection?.();
-    let range = null;
-    let hasRangeSelection = false;
-    let hasCollapsedCaret = false;
+    return null;
+}
 
-    if (sel && sel.rangeCount > 0) {
-        range = sel.getRangeAt(0);
-        const anchorInCanvas = Boolean(range.commonAncestorContainer);
-        if (anchorInCanvas) {
-            hasRangeSelection = !sel.isCollapsed;
-            hasCollapsedCaret = sel.isCollapsed;
-        }
+function rangeBelongsToTextComponent(range, textCmp) {
+    if (!range || !textCmp) {
+        return false;
     }
 
-    const dropOnOrNearSelectedText = Boolean(
-        (selectedText && dropText && selectedText === dropText)
-        || (selectedText && !dropText)
-        || (selectedText && dropTargetEl && selectedText.getEl?.()?.contains?.(dropTargetEl)),
-    );
+    const hostEl = textCmp.getEl?.() ?? textCmp.view?.el;
+    if (!hostEl) {
+        return false;
+    }
 
-    return {
-        hasRangeSelection,
-        hasCollapsedCaret,
-        dropOnOrNearSelectedText,
-        range,
-        selectedText,
-        dropText: dropText ?? selectedText,
-    };
+    const node = range.commonAncestorContainer;
+    if (!node) {
+        return false;
+    }
+
+    return node === hostEl || hostEl.contains(node);
 }
 
 /**
- * Apply token into an active canvas Range (replace or caret insert), then sync model.
+ * Find a text component under iframe point, skipping Grapes sorter overlays.
+ * @param {number} x
+ * @param {number} y
+ */
+function textComponentAtFramePoint(x, y) {
+    if (!editor || !Number.isFinite(x) || !Number.isFinite(y)) {
+        return null;
+    }
+
+    const frameDoc = editor.Canvas.getDocument?.();
+    if (!frameDoc) {
+        return null;
+    }
+
+    const stack = typeof frameDoc.elementsFromPoint === 'function'
+        ? frameDoc.elementsFromPoint(x, y)
+        : [frameDoc.elementFromPoint(x, y)].filter(Boolean);
+
+    for (const el of stack) {
+        if (!(el instanceof Element)) {
+            continue;
+        }
+        // Skip GrapesUI chrome that sometimes paints into the frame
+        if (el.classList?.contains('gjs-sorter') || el.closest?.('.gjs-sorter')) {
+            continue;
+        }
+        const host = findTextComponentFromElement(el);
+        if (host) {
+            return host;
+        }
+    }
+
+    return nearestTextComponent(x, y);
+}
+
+function nearestTextComponent(x, y) {
+    if (!editor) {
+        return null;
+    }
+
+    const wrapper = editor.getWrapper?.();
+    if (!wrapper) {
+        return null;
+    }
+
+    const candidates = [wrapper, ...(wrapper.find?.('*') ?? [])].filter(isTextComponent);
+    let best = null;
+    let bestDist = Infinity;
+
+    for (const cmp of candidates) {
+        const el = cmp.getEl?.() ?? cmp.view?.el;
+        if (!el?.getBoundingClientRect) {
+            continue;
+        }
+        const rect = el.getBoundingClientRect();
+        const cx = Math.max(rect.left, Math.min(x, rect.right));
+        const cy = Math.max(rect.top, Math.min(y, rect.bottom));
+        const dist = Math.hypot(x - cx, y - cy);
+        if (dist < bestDist) {
+            bestDist = dist;
+            best = cmp;
+        }
+    }
+
+    // Accept near-misses (sorter gap between lines) within ~48px.
+    return bestDist <= 48 ? best : null;
+}
+
+/**
+ * Build a chip element (preferred) or text node with `{path}` for the canvas Range API.
+ * @returns {Node|null}
+ */
+function createVariableInsertNode(doc, tokenOrPath) {
+    if (!doc) {
+        return null;
+    }
+
+    const path = parseCrmVariablePath(tokenOrPath);
+    const token = formatCrmVariableToken(path);
+    if (token === '') {
+        return null;
+    }
+
+    const label = labelForPath(path);
+    const chipHtml = buildCrmVariableChipHtml(path, label);
+    if (chipHtml) {
+        const wrap = doc.createElement('span');
+        wrap.innerHTML = chipHtml;
+        const chip = wrap.firstChild;
+        if (chip) {
+            return chip;
+        }
+    }
+
+    return doc.createTextNode(token);
+}
+
+/**
+ * Grapes newsletter text often keeps real markup on the DOM while model `content`
+ * is empty / stale. Always read/write via the element, then sync the model.
+ */
+function getTextComponentHtml(component) {
+    if (!component) {
+        return '';
+    }
+
+    const el = component.getEl?.() ?? component.view?.el;
+    if (el && typeof el.innerHTML === 'string') {
+        return el.innerHTML;
+    }
+
+    return String(component.get?.('content') ?? '');
+}
+
+function setTextComponentHtml(component, html) {
+    if (!isTextComponent(component)) {
+        return false;
+    }
+
+    const next = String(html ?? '');
+    const el = component.getEl?.() ?? component.view?.el;
+
+    // Drop child component models that would fight a content HTML rewrite.
+    try {
+        const kids = typeof component.components === 'function' ? component.components() : null;
+        if (kids && typeof kids.length === 'number' && kids.length > 0 && typeof kids.reset === 'function') {
+            kids.reset();
+        }
+    } catch {
+        // ignore
+    }
+
+    if (el) {
+        el.innerHTML = next;
+    }
+
+    component.set('content', next);
+    editor?.select(component);
+    return true;
+}
+
+function markupForVariableInsert(tokenOrPath) {
+    const path = parseCrmVariablePath(tokenOrPath);
+    const token = formatCrmVariableToken(path);
+    if (token === '') {
+        return '';
+    }
+
+    const chip = buildCrmVariableChipHtml(path, labelForPath(path));
+    return chip || token;
+}
+
+/**
+ * HTML-string fallback when a live Range is unavailable (focus left the iframe).
+ * Word rules only: replace `selectedText`, or insert at `atPlainOffset`.
  * @returns {boolean}
  */
-function applyTokenToCanvasRange(token, range) {
+function insertChipIntoTextComponent(component, token, options = {}) {
+    if (!isTextComponent(component) || !token) {
+        return false;
+    }
+
+    const chip = markupForVariableInsert(token);
+    if (chip === '') {
+        return false;
+    }
+
+    const before = getTextComponentHtml(component);
+    if (before === '' && !component.getEl?.()) {
+        return false;
+    }
+
+    const selectedText = String(options.selectedText ?? '');
+    const atPlainOffset = options.atPlainOffset;
+    if (selectedText === '' && !Number.isFinite(atPlainOffset)) {
+        return false;
+    }
+
+    const { html, changed } = insertChipIntoHtml(before, chip, {
+        selectedText: selectedText || undefined,
+        atPlainOffset,
+    });
+
+    if (!changed || html === before) {
+        return false;
+    }
+
+    // Guard: never replace a non-empty paragraph with chip-only markup.
+    if (before.trim() !== '' && html.trim() === chip.trim()) {
+        return false;
+    }
+
+    return setTextComponentHtml(component, html);
+}
+
+/**
+ * Visible-text offset of a collapsed caret inside a text component (for HTML fallback).
+ * @returns {number} plain offset or -1
+ */
+function plainOffsetFromRangeInComponent(component, range) {
+    if (!component || !range || !range.collapsed) {
+        return -1;
+    }
+
+    const hostEl = component.getEl?.() ?? component.view?.el;
+    if (!hostEl || !hostEl.contains(range.startContainer)) {
+        return -1;
+    }
+
+    try {
+        const pre = range.cloneRange();
+        pre.selectNodeContents(hostEl);
+        pre.setEnd(range.startContainer, range.startOffset);
+        return String(pre.toString() ?? '').length;
+    } catch {
+        return -1;
+    }
+}
+
+/**
+ * Range/DOM insert of the chip span, then sync model from the host element.
+ * Rolls back the host HTML if insert/sync fails after a destructive replace.
+ * @returns {boolean}
+ */
+function applyTokenToCanvasRange(token, range, options = {}) {
     if (!editor || !range || !token) {
         return false;
     }
@@ -292,131 +786,174 @@ function applyTokenToCanvasRange(token, range) {
         return false;
     }
 
+    const hostHint = options.textHost ?? null;
+    const hostCmp = hostHint
+        ?? findTextComponentFromElement(
+            range.commonAncestorContainer?.nodeType === 1
+                ? range.commonAncestorContainer
+                : range.commonAncestorContainer?.parentElement,
+        );
+    const hostEl = hostCmp?.getEl?.() ?? hostCmp?.view?.el ?? null;
+    const beforeHtml = hostEl ? hostEl.innerHTML : null;
+    const replace = Boolean(options.replace) && !range.collapsed;
+
     try {
-        range.deleteContents();
-        const textNode = doc.createTextNode(token);
-        range.insertNode(textNode);
-        range.setStartAfter(textNode);
-        range.collapse(true);
+        const node = createVariableInsertNode(doc, token);
+        if (!node) {
+            return false;
+        }
 
-        const sel = win.getSelection?.();
-        sel?.removeAllRanges?.();
-        sel?.addRange?.(range);
+        if (replace) {
+            range.deleteContents();
+        } else if (!range.collapsed) {
+            range.collapse(true);
+        }
 
-        const hostEl = textNode.parentElement;
-        const hostCmp = componentFromElement(hostEl) ?? editor.getSelected();
-        syncTextComponentFromDom(hostCmp);
-        if (hostCmp) {
-            editor.select(hostCmp);
+        range.insertNode(node);
+
+        if (!hostCmp || !hostEl) {
+            // Cannot sync — undo DOM mutation if we still have the node.
+            node.parentNode?.removeChild(node);
+            return false;
+        }
+
+        // Sync from live DOM (source of truth), not stale model content.
+        setTextComponentHtml(hostCmp, hostEl.innerHTML);
+
+        try {
+            const after = doc.createRange();
+            after.setStartAfter(node);
+            after.collapse(true);
+            const sel = win.getSelection?.();
+            sel?.removeAllRanges?.();
+            sel?.addRange?.(after);
+        } catch {
+            // selection restore is best-effort
         }
 
         return true;
     } catch {
+        if (hostCmp && beforeHtml !== null) {
+            setTextComponentHtml(hostCmp, beforeHtml);
+        }
         return false;
-    }
-}
-
-function syncTextComponentFromDom(component) {
-    if (!isTextComponent(component)) {
-        return;
-    }
-
-    const el = component.getEl?.() ?? component.view?.el;
-    if (!el) {
-        return;
-    }
-
-    // Newsletter text cells often keep HTML in content
-    component.set('content', el.innerHTML);
-}
-
-function appendTokenToTextComponent(component, token) {
-    if (!isTextComponent(component) || !token) {
-        return false;
-    }
-
-    const current = component.get('content') ?? '';
-    component.set('content', `${current}${token}`);
-    editor?.select(component);
-    return true;
-}
-
-function appendNewTextComponent(token, preferredParent = null) {
-    if (!editor || !token) {
-        return;
-    }
-
-    const selected = preferredParent ?? editor.getSelected();
-    const parent = selected && selected.get('droppable') ? selected : editor.getWrapper();
-    const added = parent.append({
-        type: 'text',
-        content: token,
-        style: {
-            padding: '10px',
-            'font-family': 'Arial, sans-serif',
-        },
-    });
-
-    const component = Array.isArray(added) ? added[0] : added;
-    if (component) {
-        editor.select(component);
     }
 }
 
 /**
- * @param {string} tokenOrPath token `{path}` or bare path
- * @param {{ dropEvent?: DragEvent|null }} [options]
+ * Word-like insert at drop point / caret / selection.
+ * Never creates a new Grapes text block; never wipes a whole paragraph.
+ * @param {string} tokenOrPath
+ * @param {number} [x]
+ * @param {number} [y]
+ * @returns {boolean}
  */
-function placeVariableToken(tokenOrPath, options = {}) {
+function placeVariableAtFramePoint(tokenOrPath, x, y) {
     if (!editor) {
-        return;
+        return false;
     }
 
     const raw = String(tokenOrPath ?? '').trim();
     if (raw === '') {
-        return;
+        return false;
     }
 
     const token = raw.startsWith('{') ? raw : formatCrmVariableToken(raw);
     if (token === '') {
-        return;
+        return false;
     }
 
-    const dropEvent = options.dropEvent ?? null;
-    const dropTargetEl = dropEvent?.target instanceof Element ? dropEvent.target : null;
-    const state = readCanvasSelectionState(dropTargetEl);
-    const mode = resolveCrmVariableInsertMode(state);
+    const selected = editor.getSelected();
+    const selectedHost = isTextComponent(selected) ? selected : null;
+    const snap = pendingSelectionSnapshot;
 
-    if (mode === 'replace-selection' || mode === 'insert-at-caret') {
-        if (state.range && applyTokenToCanvasRange(token, state.range.cloneRange())) {
-            return;
+    const pointHost = Number.isFinite(x) && Number.isFinite(y)
+        ? textComponentAtFramePoint(x, y)
+        : null;
+    const textHost = pointHost ?? snap?.textCmp ?? selectedHost ?? null;
+    if (!textHost) {
+        return false;
+    }
+
+    const pointRange = Number.isFinite(x) && Number.isFinite(y)
+        ? rangeFromFramePoint(x, y)
+        : null;
+
+    const snapRange = (snap?.range && rangeBelongsToTextComponent(snap.range, textHost))
+        ? snap.range
+        : null;
+    const snapHasSelection = Boolean(snapRange && !snapRange.collapsed && String(snap.selectedText ?? '') !== '');
+
+    // 1) Selection replace (Word): drop on / near a prior selection in this host.
+    if (snapHasSelection) {
+        try {
+            if (applyTokenToCanvasRange(token, snapRange.cloneRange(), {
+                replace: true,
+                textHost,
+            })) {
+                return true;
+            }
+        } catch {
+            // fall through to HTML fallback
+        }
+        if (insertChipIntoTextComponent(textHost, token, {
+            selectedText: String(snap.selectedText ?? ''),
+        })) {
+            return true;
         }
     }
 
-    if ((mode === 'append-selected' || mode === 'replace-selection' || mode === 'insert-at-caret')
-        && state.dropText
-        && appendTokenToTextComponent(state.dropText, token)) {
-        return;
+    // 2) Caret insert at drop point (Word).
+    if (pointRange && rangeBelongsToTextComponent(pointRange, textHost)) {
+        try {
+            const caret = pointRange.cloneRange();
+            caret.collapse(true);
+            if (applyTokenToCanvasRange(token, caret, {
+                replace: false,
+                textHost,
+            })) {
+                return true;
+            }
+        } catch {
+            // fall through
+        }
+        const offset = plainOffsetFromRangeInComponent(textHost, pointRange);
+        if (offset >= 0 && insertChipIntoTextComponent(textHost, token, { atPlainOffset: offset })) {
+            return true;
+        }
     }
 
-    if (state.selectedText && appendTokenToTextComponent(state.selectedText, token)) {
-        return;
+    // 3) Prior collapsed caret snapshot (drag started after selecting a caret).
+    if (snapRange?.collapsed) {
+        try {
+            if (applyTokenToCanvasRange(token, snapRange.cloneRange(), {
+                replace: false,
+                textHost,
+            })) {
+                return true;
+            }
+        } catch {
+            // fall through
+        }
+        const offset = plainOffsetFromRangeInComponent(textHost, snapRange);
+        if (offset >= 0 && insertChipIntoTextComponent(textHost, token, { atPlainOffset: offset })) {
+            return true;
+        }
     }
 
-    const dropCmp = componentFromElement(dropTargetEl);
-    appendNewTextComponent(token, dropCmp);
+    return false;
 }
 
 function syncFromEditor() {
     if (!editor) {
         return {
-            html_body: props.htmlBody,
+            html_body: serializeHtmlForSave(props.htmlBody),
             css_inline: props.cssInline,
         };
     }
 
     return {
-        html_body: editor.getHtml(),
+        html_body: serializeHtmlForSave(editor.getHtml()),
         css_inline: editor.getCss({ avoidProtected: true }),
     };
 }
@@ -431,13 +968,65 @@ function insertVariable(path) {
         return;
     }
 
-    // Click: keep append-to-selected-text (or new text block). Selection replace is drop-only.
+    // Prefer caret/selection snapshotted on sidebar pointerdown (before focus steal).
+    refreshSelectionSnapshot();
+    const snap = pendingSelectionSnapshot;
     const selected = editor.getSelected();
-    if (isTextComponent(selected) && appendTokenToTextComponent(selected, token)) {
+    const textHost = snap?.textCmp
+        ?? (isTextComponent(selected) ? selected : null);
+    if (!textHost) {
         return;
     }
 
-    appendNewTextComponent(token, selected);
+    const win = editor.Canvas.getWindow?.();
+    const sel = win?.getSelection?.();
+    let liveRange = null;
+    if (sel && sel.rangeCount > 0) {
+        try {
+            const range = sel.getRangeAt(0);
+            if (rangeBelongsToTextComponent(range, textHost)) {
+                liveRange = range;
+            }
+        } catch {
+            liveRange = null;
+        }
+    }
+
+    const range = liveRange ?? snap?.range ?? null;
+    if (range && rangeBelongsToTextComponent(range, textHost)) {
+        const replace = !range.collapsed;
+        try {
+            if (applyTokenToCanvasRange(token, range.cloneRange(), {
+                replace,
+                textHost,
+            })) {
+                pendingSelectionSnapshot = null;
+                return;
+            }
+        } catch {
+            // fall through to HTML fallback
+        }
+
+        if (replace) {
+            const selectedText = String(range.toString() ?? snap?.selectedText ?? '');
+            if (selectedText !== '' && insertChipIntoTextComponent(textHost, token, { selectedText })) {
+                pendingSelectionSnapshot = null;
+                return;
+            }
+        } else {
+            const offset = plainOffsetFromRangeInComponent(textHost, range);
+            if (offset >= 0 && insertChipIntoTextComponent(textHost, token, { atPlainOffset: offset })) {
+                pendingSelectionSnapshot = null;
+                return;
+            }
+        }
+    }
+
+    // Last HTML fallback from snapshot only (never wipe / never new block).
+    if (snap?.selectedText) {
+        insertChipIntoTextComponent(textHost, token, { selectedText: snap.selectedText });
+    }
+    pendingSelectionSnapshot = null;
 }
 
 /**
@@ -452,8 +1041,9 @@ function loadContent(payload = {}) {
         return false;
     }
 
-    editor.setComponents(html);
+    editor.setComponents(decorateHtmlForEditor(html));
     editor.setStyle(css);
+    injectCrmVariableChipStyles();
 
     return true;
 }
@@ -462,6 +1052,9 @@ defineExpose({
     syncFromEditor,
     insertVariable,
     loadContent,
+    prepareCrmVariableDrag,
+    completeCrmVariableDrag,
+    snapshotCanvasCaret,
 });
 </script>
 
