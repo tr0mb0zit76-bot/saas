@@ -726,6 +726,66 @@ class LeadManagementTest extends TestCase
         $this->assertStringContainsString('50 000', (string) $response->getContent());
     }
 
+    public function test_manager_can_open_precalculation_document_html_when_db_payload_empty(): void
+    {
+        $manager = $this->createUserWithRole('manager');
+
+        $lead = Lead::factory()->create([
+            'responsible_id' => $manager->id,
+            'title' => 'Пустой предрасчёт',
+            'precalculation' => null,
+        ]);
+
+        $response = $this->actingAs($manager)->get(route('leads.precalculation.document', [
+            'lead' => $lead,
+            'format' => 'html',
+            'preview' => 1,
+        ]));
+
+        $response->assertOk();
+        $this->assertStringContainsString('Коммерческий предрасчёт', (string) $response->getContent());
+    }
+
+    public function test_manager_can_post_live_precalculation_document_html(): void
+    {
+        $manager = $this->createUserWithRole('manager');
+
+        $lead = Lead::factory()->create([
+            'responsible_id' => $manager->id,
+            'title' => 'Live предрасчёт',
+            'precalculation' => null,
+        ]);
+
+        $response = $this->actingAs($manager)->post(route('leads.precalculation.document', [
+            'lead' => $lead,
+            'format' => 'html',
+            'preview' => 1,
+        ]), [
+            'precalculation' => [
+                'status' => 'ready',
+                'freight' => [
+                    'to_border_total' => 0,
+                    'after_border_total' => 0,
+                    'distribution_basis' => 'invoice_rub',
+                ],
+                'service_lines' => [
+                    [
+                        'kind' => 'other',
+                        'title' => 'Экспедирование',
+                        'amount' => 12500,
+                        'currency' => 'RUB',
+                    ],
+                ],
+                'goods_lines' => [],
+            ],
+        ]);
+
+        $response->assertOk();
+        $this->assertStringContainsString('Коммерческий предрасчёт', (string) $response->getContent());
+        $this->assertStringContainsString('12 500', (string) $response->getContent());
+        $this->assertNull($lead->fresh()->precalculation);
+    }
+
     public function test_manager_can_save_lead_finance_fields_with_expected_margin(): void
     {
         $manager = $this->createUserWithRole('manager');

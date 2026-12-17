@@ -14,6 +14,8 @@ class EnsureTenantWritable
     /** @var list<string> */
     private const ALLOWED_ROUTE_NAMES = [
         'logout',
+        // Preview posts live wizard payload but does not persist.
+        'leads.precalculation.document',
     ];
 
     public function handle(Request $request, Closure $next): Response
