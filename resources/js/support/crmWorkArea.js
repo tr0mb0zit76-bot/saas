@@ -24,7 +24,7 @@ const LIVE_GRID_COMPONENT_BY_MENU = {
 };
 
 const LIVE_REFRESH_ONLY = {
-    leads: ['leads', 'leadAttentionQueue', 'salesCoachingInsights'],
+    leads: ['leads', 'leadAttentionQueue'],
     tasks: ['tasks', 'quickFilters'],
     orders: ['rows'],
     'load-board': ['posts', 'activePostsCount'],

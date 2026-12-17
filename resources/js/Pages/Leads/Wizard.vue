@@ -62,12 +62,6 @@
             </div>
         </div>
 
-        <LeadSalesCoachingPanel
-            v-if="salesCoachingInsights?.available"
-            class="shrink-0 border-b border-zinc-200 px-5 py-3 dark:border-zinc-800"
-            :insights="salesCoachingInsights"
-        />
-
         <div :class="crmWizardBody">
             <div
                 v-if="hasFormValidationErrors"
@@ -461,7 +455,6 @@ import CardSmartLinksBar from '@/Components/Crm/CardSmartLinksBar.vue';
 import CrmLayout from '@/Layouts/CrmLayout.vue';
 import LeadProcessPanel from '@/Components/Leads/LeadProcessPanel.vue';
 import LeadFocusNowPanel from '@/Components/Leads/LeadFocusNowPanel.vue';
-import LeadSalesCoachingPanel from '@/Components/Leads/LeadSalesCoachingPanel.vue';
 import LeadWizardCargoTab from '@/Components/Leads/LeadWizardCargoTab.vue';
 import LeadWizardNextStepPanel from '@/Components/Leads/LeadWizardNextStepPanel.vue';
 import LeadStatusPipeline from '@/Components/Leads/LeadStatusPipeline.vue';
@@ -578,10 +571,6 @@ const props = defineProps({
     importCostPrecalculationMeta: {
         type: Object,
         default: () => ({}),
-    },
-    salesCoachingInsights: {
-        type: Object,
-        default: null,
     },
 });
 

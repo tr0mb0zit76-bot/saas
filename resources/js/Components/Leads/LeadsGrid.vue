@@ -1448,7 +1448,7 @@ async function submitBulkModal() {
     activeBulkModal.value = null;
 
     router.reload({
-      only: ['leads', 'leadAttentionQueue', 'salesCoachingInsights'],
+      only: ['leads', 'leadAttentionQueue'],
       preserveScroll: true,
     });
   } catch (error) {

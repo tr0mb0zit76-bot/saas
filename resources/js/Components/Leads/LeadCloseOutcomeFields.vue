@@ -117,7 +117,7 @@ const headingShort = computed(() => (props.terminalOutcome === 'won' ? 'Выиг
 
 const hint = computed(() =>
     props.terminalOutcome === 'won'
-        ? 'Опционально — поможет аналитике Outcome Intelligence.'
+        ? 'Опционально — поможет аналитике.'
         : 'Обязательно при закрытии лида как проигранного.',
 );
 

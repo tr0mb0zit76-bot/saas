@@ -32,7 +32,6 @@ use App\Services\Commercial\LeadCloseOutcomeService;
 use App\Services\Commercial\LeadPrecalculationDocumentService;
 use App\Services\Commercial\LeadProposalHtmlRenderer;
 use App\Services\Commercial\LeadProposalPdfService;
-use App\Services\Commercial\ManagerSalesCoachingInsightsService;
 use App\Services\Contractor\ContractorPortraitService;
 use App\Services\DaDataService;
 use App\Services\ImportCostCalculatorService;
@@ -91,7 +90,6 @@ class LeadController extends Controller
         private readonly LeadBusinessProcessService $leadBusinessProcessService,
         private readonly ActivityLedgerService $activityLedger,
         private readonly LeadCloseOutcomeService $leadCloseOutcome,
-        private readonly ManagerSalesCoachingInsightsService $salesCoachingInsights,
         private readonly LeadAttentionQueueService $leadAttentionQueue,
         private readonly LeadLinkedTaskService $leadLinkedTaskService,
         private readonly ContractorPortraitService $contractorPortraitService,
@@ -899,12 +897,6 @@ class LeadController extends Controller
                     ->values()
                     ->all()
                 : [],
-            'salesCoachingInsights' => RoleAccess::canViewSalesCoachingInsights(request()->user())
-                ? $this->salesCoachingInsights->insights(
-                    request()->user(),
-                    (int) config('outcome_intelligence.coaching_default_days', 90),
-                )
-                : null,
         ];
     }
 
