@@ -3,7 +3,8 @@
         <section :class="`${crmPanel} space-y-4 p-5`">
             <h2 :class="crmSectionTitle">Загрузка выписки</h2>
             <p class="text-sm text-zinc-500 dark:text-zinc-400">
-                Реестр банковских документов (XLSX). Повторная загрузка того же файла не создаст дубликат — откроется существующая выписка.
+                ВТБ (XLSX), АТБ/faktura (.xls или ZIP) и реестр Сбера. Формат определяется автоматически; при сбое выберите вручную.
+                Повторная загрузка того же файла не создаст дубликат — откроется существующая выписка.
             </p>
             <form class="space-y-3" @submit.prevent="submitImport">
                 <label class="block space-y-1 text-sm">
@@ -16,10 +17,19 @@
                     </select>
                 </label>
                 <label class="block space-y-1 text-sm">
-                    <span :class="crmLabel">Файл XLSX</span>
+                    <span :class="crmLabel">Формат файла</span>
+                    <select v-model="importForm.statement_format" :class="crmFieldFluid">
+                        <option value="auto">Автоопределение</option>
+                        <option value="vtb_statement_v1">ВТБ выписка (XLSX)</option>
+                        <option value="atb_faktura_v1">АТБ / faktura (.xls)</option>
+                        <option value="bank_registry_v1">Сбер — реестр банковских документов</option>
+                    </select>
+                </label>
+                <label class="block space-y-1 text-sm">
+                    <span :class="crmLabel">Файл выписки</span>
                     <input
                         type="file"
-                        accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                        accept=".xlsx,.xls,.zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/zip"
                         class="w-full text-sm"
                         @change="onFileChange"
                     >
@@ -128,6 +138,7 @@ const props = defineProps({
 
 const importForm = useForm({
     bank_account_id: props.default_bank_account_id ? Number(props.default_bank_account_id) : null,
+    statement_format: 'auto',
     statement_file: null,
 });
 
@@ -144,6 +155,7 @@ function submitImport() {
         .transform((data) => ({
             ...data,
             bank_account_id: data.bank_account_id || null,
+            statement_format: data.statement_format || 'auto',
         }))
         .post('/finance/management-accounting/imports', {
             forceFormData: true,

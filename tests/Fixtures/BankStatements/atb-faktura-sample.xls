@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+    xmlns:o="urn:schemas-microsoft-com:office:office"
+    xmlns:x="urn:schemas-microsoft-com:office:excel"
+    xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"
+    xmlns:html="http://www.w3.org/TR/REC-html40">
+    <DocumentProperties xmlns="urn:schemas-microsoft-com:office:office">
+        <Title>Выписки</Title>
+        <Author>faktura.ru</Author>
+        <Company>Test</Company>
+    </DocumentProperties>
+    <Worksheet ss:Name="(1) 40702810719000027114">
+        <Table>
+            <Row><Cell><Data ss:Type="String">ООО &quot;ОРИЕНТУМ&quot;, ИНН 6320097480</Data></Cell></Row>
+            <Row><Cell><Data ss:Type="String">За период с 14.12.2026 по 17.12.2026</Data></Cell></Row>
+            <Row>
+                <Cell ss:StyleID="header"><Data ss:Type="String">Документ</Data></Cell>
+                <Cell ss:StyleID="header"><Data ss:Type="String">Дата операции</Data></Cell>
+                <Cell ss:MergeAcross="4" ss:StyleID="header"><Data ss:Type="String">Корреспондент</Data></Cell>
+                <Cell ss:StyleID="header"><Data ss:Type="String">Вх.остаток</Data></Cell>
+                <Cell ss:StyleID="header"><Data ss:Type="String">Оборот Дт</Data></Cell>
+                <Cell ss:StyleID="header"><Data ss:Type="String">Оборот Кт</Data></Cell>
+                <Cell ss:StyleID="header"><Data ss:Type="String">Назначение платежа</Data></Cell>
+            </Row>
+            <Row>
+                <Cell ss:Index="3"><Data ss:Type="String">Наименование</Data></Cell>
+                <Cell ss:Index="4"><Data ss:Type="String">ИНН</Data></Cell>
+                <Cell ss:Index="5"><Data ss:Type="String">КПП</Data></Cell>
+                <Cell ss:Index="6"><Data ss:Type="String">Счет</Data></Cell>
+                <Cell ss:Index="7"><Data ss:Type="String">БИК</Data></Cell>
+            </Row>
+            <Row>
+                <Cell><Data ss:Type="String">Плат.пор. № 8 от 16.12.2026</Data></Cell>
+                <Cell><Data ss:Type="String">16.12.2026</Data></Cell>
+                <Cell><Data ss:Type="String">ООО &quot;ОРИЕНТУМ&quot;</Data></Cell>
+                <Cell><Data ss:Type="String">6320097480</Data></Cell>
+                <Cell><Data ss:Type="String">632001001</Data></Cell>
+                <Cell><Data ss:Type="String">40702810390810063626</Data></Cell>
+                <Cell><Data ss:Type="String">044525411</Data></Cell>
+                <Cell><Data ss:Type="Number">0.00</Data></Cell>
+                <Cell/>
+                <Cell><Data ss:Type="Number">10000.00</Data></Cell>
+                <Cell><Data ss:Type="String">Перевод между своими счетами НДС не облагается</Data></Cell>
+            </Row>
+            <Row>
+                <Cell><Data ss:Type="String">Банк.ор. № 407489 от 16.12.2026</Data></Cell>
+                <Cell><Data ss:Type="String">16.12.2026</Data></Cell>
+                <Cell><Data ss:Type="String">Ф-л Азиатско-Тихоокеанский Банк АО в г.Москва</Data></Cell>
+                <Cell><Data ss:Type="String">2801023444</Data></Cell>
+                <Cell><Data ss:Type="String">770343001</Data></Cell>
+                <Cell><Data ss:Type="String">70601810119002720258</Data></Cell>
+                <Cell><Data ss:Type="String">044525754</Data></Cell>
+                <Cell><Data ss:Type="Number">10000.00</Data></Cell>
+                <Cell><Data ss:Type="Number">825.00</Data></Cell>
+                <Cell/>
+                <Cell><Data ss:Type="String">Комиссия за пакет услуг Освежающий ЮЛ</Data></Cell>
+            </Row>
+            <Row>
+                <Cell ss:MergeAcross="7"><Data ss:Type="String">ИТОГО:</Data></Cell>
+                <Cell><Data ss:Type="Number">825.00</Data></Cell>
+                <Cell><Data ss:Type="Number">10000.00</Data></Cell>
+                <Cell/>
+            </Row>
+        </Table>
+    </Worksheet>
+</Workbook>

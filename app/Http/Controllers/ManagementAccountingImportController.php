@@ -42,11 +42,17 @@ class ManagementAccountingImportController extends Controller
             ? ManagementBankAccount::query()->findOrFail((int) $bankAccountId)
             : null;
 
+        $forcedFormat = $request->validated('statement_format');
+        if ($forcedFormat === 'auto') {
+            $forcedFormat = null;
+        }
+
         try {
             $import = $this->importService->importFromUpload(
                 $request->file('statement_file'),
                 $bankAccount,
                 $request->user(),
+                $forcedFormat,
             );
         } catch (DuplicateStatementImportException $exception) {
             return to_route('finance.management-accounting.imports.show', [
@@ -56,10 +62,24 @@ class ManagementAccountingImportController extends Controller
                 'type' => 'warning',
                 'message' => 'Эта выписка уже загружена — открыта существующая для правки.',
             ]);
+        } catch (\InvalidArgumentException|\RuntimeException $exception) {
+            return back()->withErrors([
+                'statement_file' => $exception->getMessage(),
+            ])->withInput();
         }
 
+        $formatLabel = match ((string) $import->getAttribute('_import_format')) {
+            'vtb_statement_v1' => 'ВТБ',
+            'atb_faktura_v1' => 'АТБ/faktura',
+            'bank_registry_v1' => 'Сбер-реестр',
+            default => null,
+        };
+        $message = $formatLabel !== null
+            ? "Выписка загружена ({$formatLabel}). Разнесите операции."
+            : 'Выписка загружена. Разнесите операции.';
+
         return to_route('finance.management-accounting.imports.show', $import)
-            ->with('flash', ['type' => 'success', 'message' => 'Выписка загружена. Разнесите операции.']);
+            ->with('flash', ['type' => 'success', 'message' => $message]);
     }
 
     public function show(Request $request, ManagementStatementImport $import): Response
