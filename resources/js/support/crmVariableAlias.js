@@ -140,6 +140,92 @@ export function aliasChipsToTokens(html) {
 }
 
 /**
+ * Insert a chip into existing HTML without wiping neighbors.
+ * Prefer replace of `selectedText`, else first `[…]` placeholder, else append before
+ * a trailing `!` / `.` when present, else append.
+ *
+ * @param {string} html
+ * @param {string} chipHtml
+ * @param {{ selectedText?: string }} [options]
+ * @returns {{ html: string, changed: boolean }}
+ */
+export function insertChipIntoHtml(html, chipHtml, options = {}) {
+    const source = String(html ?? '');
+    const chip = String(chipHtml ?? '');
+    if (chip === '') {
+        return { html: source, changed: false };
+    }
+
+    const selected = String(options.selectedText ?? '').trim();
+    if (selected !== '') {
+        // Prefer a text-node occurrence (not inside tags).
+        const plainIdx = indexOfPlainText(source, selected);
+        if (plainIdx >= 0) {
+            return {
+                html: source.slice(0, plainIdx) + chip + source.slice(plainIdx + selected.length),
+                changed: true,
+            };
+        }
+    }
+
+    if (/\[[^\]]+\]/.test(source)) {
+        return {
+            html: source.replace(/\[[^\]]+\]/, chip),
+            changed: true,
+        };
+    }
+
+    // «Добрый день,!» → insert chip before trailing punctuation when possible.
+    const beforePunct = source.replace(/([!.?…]+)(\s*<\/[^>]+>)?\s*$/u, `${chip}$1$2`);
+    if (beforePunct !== source) {
+        return { html: beforePunct, changed: true };
+    }
+
+    return { html: `${source}${chip}`, changed: true };
+}
+
+/**
+ * Find `needle` as visible text, skipping HTML tags.
+ * @param {string} html
+ * @param {string} needle
+ * @returns {number} start index in html or -1
+ */
+function indexOfPlainText(html, needle) {
+    if (!needle) {
+        return -1;
+    }
+
+    let plain = '';
+    /** @type {number[]} */
+    const map = [];
+    let inTag = false;
+
+    for (let i = 0; i < html.length; i += 1) {
+        const ch = html[i];
+        if (ch === '<') {
+            inTag = true;
+            continue;
+        }
+        if (ch === '>') {
+            inTag = false;
+            continue;
+        }
+        if (inTag) {
+            continue;
+        }
+        map.push(i);
+        plain += ch;
+    }
+
+    const at = plain.indexOf(needle);
+    if (at < 0) {
+        return -1;
+    }
+
+    return map[at] ?? -1;
+}
+
+/**
  * Canvas CSS for alias chips (injected into GrapesJS frame).
  * @returns {string}
  */
@@ -162,6 +248,16 @@ span[${CRM_VAR_CHIP_ATTR}]{
   vertical-align:baseline;
   cursor:default;
   user-select:all;
+}
+body.traklo-crm-var-dragging .gjs-placeholder,
+body.traklo-crm-var-dragging .gjs-placeholder.horizontal,
+body.traklo-crm-var-dragging .gjs-sorter,
+.traklo-crm-var-dragging .gjs-placeholder,
+.traklo-crm-var-dragging .gjs-placeholder.horizontal,
+.traklo-crm-var-dragging .gjs-sorter{
+  display:none !important;
+  visibility:hidden !important;
+  pointer-events:none !important;
 }
 `.trim();
 }

@@ -9,6 +9,7 @@ import {
     buildCrmVariableChipHtml,
     buildCrmVariableLabelIndex,
     formatCrmVariableToken,
+    insertChipIntoHtml,
     parseCrmVariablePath,
     tokensToAliasChips,
 } from './crmVariableAlias.js';
@@ -54,5 +55,25 @@ const nested = tokensToAliasChips(
 );
 assert.match(nested, new RegExp(CRM_VAR_CHIP_ATTR));
 assert.equal(aliasChipsToTokens(nested), '<td style="color:red">{counterparty.contact_person}</td>');
+
+// Inline insert must keep surrounding greeting text
+const greet = '<div>Добрый день, <strong>[Имя Отчество]</strong>!</div>';
+const greetChip = insertChipIntoHtml(greet, chip);
+assert.equal(greetChip.changed, true);
+assert.match(greetChip.html, /Добрый день,/);
+assert.match(greetChip.html, new RegExp(CRM_VAR_CHIP_ATTR));
+assert.doesNotMatch(greetChip.html, /\[Имя Отчество\]/);
+assert.match(greetChip.html, /!/);
+
+const selectedReplace = insertChipIntoHtml(
+    'Добрый день, [Имя Отчество]!',
+    chip,
+    { selectedText: '[Имя Отчество]' },
+);
+assert.equal(selectedReplace.html, `Добрый день, ${chip}!`);
+
+// Must not wipe neighbors when content is only greeting + punct
+const punctOnly = insertChipIntoHtml('Добрый день,!', chip);
+assert.equal(punctOnly.html, `Добрый день,${chip}!`);
 
 console.log('crmVariableAlias.selfcheck: ok');
