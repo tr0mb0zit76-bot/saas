@@ -454,6 +454,7 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
+import axios from 'axios';
 import { ArrowRightLeft, Banknote, Calculator, ClipboardList, FileText, History, MapPinned, Package, Paperclip, Plus, Save, Trash2, Truck, X } from 'lucide-vue-next';
 import ActivityTimeline from '@/Components/CommercialIntelligence/ActivityTimeline.vue';
 import CardSmartLinksBar from '@/Components/Crm/CardSmartLinksBar.vue';
@@ -1291,8 +1292,27 @@ function submitProcessStage() {
     });
 }
 
-function markStatusTouchedByUser() {
+async function markStatusTouchedByUser() {
     statusTouchedByUser.value = true;
+
+    // Persist «Отложен» via status-only endpoint so a later full Save cannot wipe
+    // route/cargo/prices when the main-tab form posts empty nested skeletons.
+    if (!selectedLeadId.value || form.status !== 'on_hold') {
+        return;
+    }
+
+    try {
+        await axios.patch(route('leads.status.update', selectedLeadId.value), {
+            status: 'on_hold',
+        }, {
+            headers: {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+        });
+    } catch (error) {
+        console.error('Lead on_hold status update failed', error);
+    }
 }
 
 function applyPrecalculationFinance(payload) {

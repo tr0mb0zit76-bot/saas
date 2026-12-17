@@ -1018,6 +1018,162 @@ class LeadManagementTest extends TestCase
         ]);
     }
 
+    public function test_update_lead_to_on_hold_preserves_proposal_route_cargo_and_prices(): void
+    {
+        $manager = $this->createUserWithRole('manager');
+        $processId = $this->defaultBusinessProcessId();
+
+        $lead = Lead::factory()->create([
+            'responsible_id' => $manager->id,
+            'business_process_id' => $processId,
+            'status' => 'proposal_sent',
+            'title' => 'Лид с КП перед отложением',
+            'loading_location' => 'Самара, Заводская 1',
+            'unloading_location' => 'Казань, Терминал',
+            'target_price' => 185000,
+            'target_currency' => 'RUB',
+            'calculated_cost' => 140000,
+            'expected_margin' => 45000,
+            'performers' => [
+                [
+                    'stage' => 'leg_1',
+                    'contractor_id' => null,
+                    'contractor_name' => 'Перевозчик А',
+                    'estimated_cost' => 140000,
+                    'currency' => 'RUB',
+                    'payment_form' => null,
+                ],
+            ],
+            'precalculation' => [
+                'status' => 'ready',
+                'freight' => [
+                    'to_border_total' => 0,
+                    'after_border_total' => 0,
+                    'distribution_basis' => 'invoice_rub',
+                ],
+                'goods_lines' => [],
+                'service_lines' => [
+                    [
+                        'id' => 'service_1',
+                        'kind' => 'logistics',
+                        'title' => 'Доставка',
+                        'amount' => 140000,
+                        'currency' => 'RUB',
+                    ],
+                ],
+                'computed' => null,
+            ],
+        ]);
+
+        $lead->routePoints()->create([
+            'type' => 'loading',
+            'sequence' => 1,
+            'address' => 'Самара, Заводская 1',
+            'normalized_data' => [],
+        ]);
+        $lead->routePoints()->create([
+            'type' => 'unloading',
+            'sequence' => 2,
+            'address' => 'Казань, Терминал',
+            'normalized_data' => [],
+        ]);
+        $lead->cargoItems()->create([
+            'name' => 'Оборудование',
+            'description' => 'Станки',
+            'weight_kg' => 1200,
+            'volume_m3' => 9.5,
+            'package_type' => 'pallet',
+            'package_count' => 4,
+            'dangerous_goods' => false,
+            'cargo_type' => 'general',
+        ]);
+
+        // Simulate wizard Save after choosing «Отложен» on the main tab:
+        // status change + empty nested skeletons (no meaningful route/cargo/finance payload).
+        $response = $this->actingAs($manager)->patch(route('leads.update', $lead), [
+            ...$this->leadUpdatePayload($lead),
+            'status' => 'on_hold',
+            'preserve_status' => true,
+            'loading_location' => '',
+            'unloading_location' => '',
+            'target_price' => null,
+            'calculated_cost' => null,
+            'expected_margin' => null,
+            'performers' => [
+                [
+                    'stage' => 'leg_1',
+                    'contractor_id' => null,
+                    'contractor_name' => null,
+                    'estimated_cost' => null,
+                ],
+            ],
+            'precalculation' => [
+                'status' => 'draft',
+                'goods_lines' => [],
+                'service_lines' => [],
+            ],
+            'route_points' => [
+                [
+                    'type' => 'loading',
+                    'sequence' => 1,
+                    'address' => '',
+                    'normalized_data' => [],
+                ],
+                [
+                    'type' => 'unloading',
+                    'sequence' => 2,
+                    'address' => '',
+                    'normalized_data' => [],
+                ],
+            ],
+            'cargo_items' => [
+                [
+                    'name' => '',
+                    'description' => null,
+                    'weight_kg' => null,
+                    'volume_m3' => null,
+                    'package_type' => null,
+                    'package_count' => null,
+                    'dangerous_goods' => false,
+                    'cargo_type' => 'general',
+                ],
+            ],
+        ]);
+
+        $response->assertRedirect(route('leads.show', $lead));
+
+        $this->assertDatabaseHas('leads', [
+            'id' => $lead->id,
+            'status' => 'on_hold',
+            'loading_location' => 'Самара, Заводская 1',
+            'unloading_location' => 'Казань, Терминал',
+            'target_price' => 185000,
+            'calculated_cost' => 140000,
+        ]);
+
+        $this->assertDatabaseHas('lead_route_points', [
+            'lead_id' => $lead->id,
+            'type' => 'loading',
+            'address' => 'Самара, Заводская 1',
+        ]);
+        $this->assertDatabaseHas('lead_route_points', [
+            'lead_id' => $lead->id,
+            'type' => 'unloading',
+            'address' => 'Казань, Терминал',
+        ]);
+        $this->assertDatabaseHas('lead_cargo_items', [
+            'lead_id' => $lead->id,
+            'name' => 'Оборудование',
+            'weight_kg' => 1200,
+        ]);
+
+        $fresh = $lead->fresh();
+        $this->assertIsArray($fresh->precalculation);
+        $this->assertNotEmpty($fresh->precalculation['service_lines'] ?? []);
+        $this->assertIsArray($fresh->performers);
+        $this->assertSame(140000.0, (float) ($fresh->performers[0]['estimated_cost'] ?? 0));
+    }
+
     public function test_cannot_create_lead_without_title(): void
     {
         $manager = $this->createUserWithRole('manager');
