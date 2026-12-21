@@ -403,6 +403,10 @@
                     />
                     <input v-model="counterpartyForm.inn" type="text" placeholder="ИНН" :class="crmFieldFluid" />
                     <input v-model="counterpartyForm.kpp" type="text" placeholder="КПП" :class="crmFieldFluid" />
+                    <label class="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300 md:col-span-2">
+                        <input v-model="counterpartyForm.is_non_resident" type="checkbox" class="rounded border-zinc-300" />
+                        Нерезидент
+                    </label>
                     <input v-model="counterpartyForm.address" type="text" placeholder="Адрес" :class="`${crmFieldFluid} md:col-span-2`" />
                     <input v-model="counterpartyForm.phone" type="text" placeholder="Телефон" :class="crmFieldFluid" />
                     <input v-model="counterpartyForm.email" type="email" placeholder="Email" :class="crmFieldFluid" />
@@ -843,6 +847,7 @@ const counterpartyForm = useForm({
     email: '',
     contact_person: '',
     type: 'customer',
+    is_non_resident: false,
 });
 
 const filteredCounterparties = computed(() => {
@@ -1037,8 +1042,8 @@ function hideCounterpartyResultsWithDelay() {
 }
 
 async function lookupLeadCounterpartyByInn() {
-    const normalizedInn = normalizedContractorInn(counterpartyForm.inn);
-    if (!isCompleteContractorInn(normalizedInn)) {
+    const normalizedInn = normalizedContractorInn(counterpartyForm.inn, counterpartyForm.is_non_resident);
+    if (!isCompleteContractorInn(normalizedInn, counterpartyForm.is_non_resident)) {
         return;
     }
 
@@ -1047,7 +1052,10 @@ async function lookupLeadCounterpartyByInn() {
     }
 
     counterpartyForm.inn = normalizedInn;
-    const filled = await ensureContractorPartyAutofill(counterpartyForm, { force: normalizedInn !== leadCounterpartyLastAutofilledInn.value });
+    const filled = await ensureContractorPartyAutofill(counterpartyForm, {
+        force: normalizedInn !== leadCounterpartyLastAutofilledInn.value,
+        nonResident: counterpartyForm.is_non_resident,
+    });
     if (filled) {
         leadCounterpartyLastAutofilledInn.value = normalizedInn;
     }
@@ -1056,12 +1064,12 @@ async function lookupLeadCounterpartyByInn() {
 watch(() => counterpartyForm.inn, (inn) => {
     clearTimeout(leadCounterpartyInnLookupTimer.value);
 
-    const normalizedInn = normalizedContractorInn(inn);
-    if (isCompleteContractorInn(normalizedInn) && counterpartyForm.inn !== normalizedInn) {
+    const normalizedInn = normalizedContractorInn(inn, counterpartyForm.is_non_resident);
+    if (isCompleteContractorInn(normalizedInn, counterpartyForm.is_non_resident) && counterpartyForm.inn !== normalizedInn) {
         counterpartyForm.inn = normalizedInn;
     }
 
-    if (!isCompleteContractorInn(normalizedInn)) {
+    if (!isCompleteContractorInn(normalizedInn, counterpartyForm.is_non_resident)) {
         leadCounterpartyLastAutofilledInn.value = '';
 
         return;
@@ -1085,6 +1093,10 @@ async function openLeadCounterpartyModal() {
     if (isCompleteContractorInn(searchTrimmed)) {
         counterpartyForm.inn = normalizedContractorInn(searchTrimmed);
         counterpartyForm.name = '';
+    } else if (/[A-Za-z]/.test(searchTrimmed)) {
+        counterpartyForm.inn = normalizedContractorInn(searchTrimmed, true);
+        counterpartyForm.is_non_resident = true;
+        counterpartyForm.name = '';
     } else {
         counterpartyForm.name = searchTrimmed;
     }
@@ -1092,7 +1104,7 @@ async function openLeadCounterpartyModal() {
     showCounterpartyModal.value = true;
     showCounterpartyResults.value = false;
     await nextTick();
-    if (isCompleteContractorInn(counterpartyForm.inn)) {
+    if (isCompleteContractorInn(counterpartyForm.inn, counterpartyForm.is_non_resident)) {
         await lookupLeadCounterpartyByInn();
     } else {
         counterpartyNameInput.value?.focus?.();
@@ -1111,8 +1123,8 @@ async function createInlineLeadCounterparty() {
     inlineContractorSaving.value = true;
 
     try {
-        if (isCompleteContractorInn(counterpartyForm.inn) && !String(counterpartyForm.name ?? '').trim()) {
-            const filled = await ensureContractorPartyAutofill(counterpartyForm);
+        if (isCompleteContractorInn(counterpartyForm.inn, counterpartyForm.is_non_resident) && !String(counterpartyForm.name ?? '').trim()) {
+            const filled = await ensureContractorPartyAutofill(counterpartyForm, { nonResident: counterpartyForm.is_non_resident });
             if (!filled) {
                 inlineContractorError.value = 'Не удалось получить данные по ИНН. Укажите название вручную.';
                 return;
@@ -1123,6 +1135,8 @@ async function createInlineLeadCounterparty() {
             inlineContractorError.value = 'Укажите название контрагента или корректный ИНН.';
             return;
         }
+
+        counterpartyForm.inn = normalizedContractorInn(counterpartyForm.inn, counterpartyForm.is_non_resident);
 
         const response = await fetch(route('leads.contractors.store'), {
             method: 'POST',

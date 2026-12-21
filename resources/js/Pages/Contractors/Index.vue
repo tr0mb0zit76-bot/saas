@@ -760,7 +760,7 @@ function applyFormState(contractor, options = {}) {
     const payload = contractorToForm(contractor);
     form.defaults(payload);
     form.reset();
-    const normalizedInn = normalizedContractorInn(payload.inn ?? '');
+    const normalizedInn = normalizedContractorInn(payload.inn ?? '', Boolean(payload.is_non_resident));
     lastAutoFilledInn.value = String(payload.full_name ?? '').trim() !== '' ? normalizedInn : '';
 
     for (const [key, value] of Object.entries(payload)) {
@@ -803,13 +803,21 @@ watch(() => props.selectedContractor, (contractor, previousContractor) => {
 });
 
 watch(() => form.is_non_resident, (isNonResident) => {
-    if (!isNonResident) {
-        form.non_resident_corr_bank_name = '';
-        form.non_resident_corr_bank_swift = '';
-        form.non_resident_corr_settlement_account = '';
-        form.non_resident_corr_bank_account = '';
-        form.cnaps_code = '';
+    if (isNonResident) {
+        clearTimeout(innLookupTimer);
+        lastAutoFilledInn.value = '';
+        if (form.inn) {
+            form.inn = normalizedContractorInn(form.inn, true);
+        }
+
+        return;
     }
+
+    form.non_resident_corr_bank_name = '';
+    form.non_resident_corr_bank_swift = '';
+    form.non_resident_corr_settlement_account = '';
+    form.non_resident_corr_bank_account = '';
+    form.cnaps_code = '';
 });
 
 watch(() => form.is_own_company, (isOwnCompany) => {
@@ -1422,8 +1430,8 @@ async function submit() {
         clearTimeout(innLookupTimer);
         await waitForActiveInnLookup();
 
-        if (isCompleteContractorInn(form.inn) && contractorNameForSubmit() === '') {
-            const filled = await ensureContractorPartyAutofill(form);
+        if (isCompleteContractorInn(form.inn, form.is_non_resident) && contractorNameForSubmit() === '') {
+            const filled = await ensureContractorPartyAutofill(form, { nonResident: form.is_non_resident });
             if (!filled) {
                 submitError.value = 'Не удалось получить данные по ИНН. Укажите краткое название вручную.';
                 focusContractorSubmitIssue('name');
@@ -1492,7 +1500,7 @@ async function submit() {
     }
 
     if (form.inn != null && form.inn !== '') {
-        form.inn = String(form.inn).replace(/\D/g, '');
+        form.inn = normalizedContractorInn(form.inn, form.is_non_resident);
     }
 
     const hasNewDocumentFiles = (form.documents ?? []).some((document) => document.file instanceof File);
@@ -1939,7 +1947,7 @@ function toggleActivityType(activityType) {
 }
 
 function shouldLookupPartyByInn(normalizedInn) {
-    if (!isCompleteContractorInn(normalizedInn)) {
+    if (form.is_non_resident || !isCompleteContractorInn(normalizedInn, form.is_non_resident)) {
         return false;
     }
 
@@ -1951,6 +1959,10 @@ function shouldLookupPartyByInn(normalizedInn) {
 }
 
 async function fetchPartySuggestions() {
+    if (form.is_non_resident) {
+        return;
+    }
+
     const query = form.inn.trim() || form.name.trim();
 
     if (query.length < 2) {
@@ -1965,7 +1977,7 @@ async function fetchPartySuggestions() {
 
             if (suggestion) {
                 applyPartySuggestion(suggestion);
-                lastAutoFilledInn.value = normalizedContractorInn(form.inn) || query;
+                lastAutoFilledInn.value = normalizedContractorInn(form.inn, form.is_non_resident) || query;
             }
 
             await refreshDuplicateWarning();
@@ -2046,7 +2058,7 @@ async function refreshDuplicateWarning() {
         return false;
     }
 
-    if (!isCompleteContractorInn(form.inn) && contractorNameForSubmit() === '') {
+    if (!isCompleteContractorInn(form.inn, form.is_non_resident) && contractorNameForSubmit() === '') {
         clearDuplicateWarning();
 
         return false;
@@ -2193,13 +2205,17 @@ watch(() => form.inn, (inn) => {
     clearTimeout(innLookupTimer);
     clearDuplicateWarning();
 
-    const normalizedInn = normalizedContractorInn(inn);
+    const normalizedInn = normalizedContractorInn(inn, form.is_non_resident);
 
-    if (isCompleteContractorInn(normalizedInn) && form.inn !== normalizedInn) {
+    if (isCompleteContractorInn(normalizedInn, form.is_non_resident) && form.inn !== normalizedInn) {
         form.inn = normalizedInn;
     }
 
-    if (!isCompleteContractorInn(normalizedInn)) {
+    if (form.is_non_resident && String(form.inn ?? '').replace(/\s+/g, '') !== String(form.inn ?? '')) {
+        form.inn = normalizedInn;
+    }
+
+    if (!isCompleteContractorInn(normalizedInn, form.is_non_resident)) {
         lastAutoFilledInn.value = '';
 
         return;
@@ -2598,11 +2614,20 @@ function goToPage(pageNumber) {
                                                 :class="crmFieldFluid"
                                             />
                                             <div class="flex items-center gap-2">
-                                                <span class="text-xs text-zinc-500 dark:text-zinc-400">Автозаполнение по ИНН</span>
+                                                <span class="text-xs text-zinc-500 dark:text-zinc-400">
+                                                    {{ form.is_non_resident
+                                                        ? 'Полный иностранный налоговый номер'
+                                                        : 'Автозаполнение по ИНН' }}
+                                                </span>
                                                 <ServiceHint>
-                                                    <p>После ввода корректного ИНН DaData подставит реквизиты автоматически.</p>
+                                                    <p v-if="form.is_non_resident">Для нерезидента сохраняется полный иностранный налоговый номер, без DaData.</p>
+                                                    <p v-else>После ввода корректного ИНН DaData подставит реквизиты автоматически.</p>
                                                 </ServiceHint>
                                             </div>
+                                            <label class="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
+                                                <input v-model="form.is_non_resident" type="checkbox" :class="crmCheckbox" />
+                                                Нерезидент
+                                            </label>
                                         </div>
 
                                         <div class="space-y-2">
@@ -2761,11 +2786,20 @@ function goToPage(pageNumber) {
                                                 :class="crmFieldFluid"
                                             />
                                             <div class="flex items-center gap-2">
-                                                <span class="text-xs text-zinc-500 dark:text-zinc-400">Автозаполнение по ИНН</span>
+                                                <span class="text-xs text-zinc-500 dark:text-zinc-400">
+                                                    {{ form.is_non_resident
+                                                        ? 'Полный иностранный налоговый номер'
+                                                        : 'Автозаполнение по ИНН' }}
+                                                </span>
                                                 <ServiceHint>
-                                                    <p>После ввода корректного ИНН DaData попробует заполнить реквизиты автоматически.</p>
+                                                    <p v-if="form.is_non_resident">Для нерезидента сохраняется полный иностранный налоговый номер, без DaData.</p>
+                                                    <p v-else>После ввода корректного ИНН DaData попробует заполнить реквизиты автоматически.</p>
                                                 </ServiceHint>
                                             </div>
+                                            <label class="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
+                                                <input v-model="form.is_non_resident" type="checkbox" :class="crmCheckbox" />
+                                                Нерезидент
+                                            </label>
                                             <div v-if="form.errors.inn" class="text-sm text-rose-600">{{ form.errors.inn }}</div>
                                             <div
                                                 v-else-if="duplicateWarning.message"
@@ -3425,10 +3459,6 @@ function goToPage(pageNumber) {
                             <div class="border border-zinc-200 p-4 dark:border-zinc-800">
                                 <div class="mb-3 text-sm font-medium text-zinc-900 dark:text-zinc-100">Банковские реквизиты</div>
                                 <div class="mb-3 flex flex-wrap items-center gap-3">
-                                    <label class="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
-                                        <input v-model="form.is_non_resident" type="checkbox" :class="crmCheckbox" />
-                                        Нерезидент
-                                    </label>
                                     <button type="button" class="inline-flex items-center gap-1 border border-zinc-300 px-2 py-1 text-xs text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800" @click="addBankAccount">
                                         <Plus class="h-3.5 w-3.5" />
                                         Добавить счёт

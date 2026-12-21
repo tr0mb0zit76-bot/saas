@@ -1,6 +1,7 @@
 import { nextTick, ref } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import { isVirtualOwnFleetContractor } from '@/support/ownFleetCatalog.js';
+import { normalizedContractorInn } from '@/support/contractorPartyAutofill.js';
 
 export function useOrderWizardCounterpartyModal(deps) {
     const { contractors, ownCompanyOptions, applyContractor } = deps;
@@ -18,6 +19,7 @@ export function useOrderWizardCounterpartyModal(deps) {
         email: '',
         contact_person: '',
         type: 'customer',
+        is_non_resident: false,
     });
 
     async function openCounterpartyModal(options = {}) {
@@ -43,6 +45,7 @@ export function useOrderWizardCounterpartyModal(deps) {
 
     async function createInlineCounterparty() {
         inlineContractorSaving.value = true;
+        counterpartyForm.inn = normalizedContractorInn(counterpartyForm.inn, counterpartyForm.is_non_resident);
 
         try {
             const response = await fetch(route('orders.contractors.store'), {

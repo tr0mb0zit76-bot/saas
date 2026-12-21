@@ -91,8 +91,10 @@ class ContractorMcpService
 
         $type = (string) ($payload['type'] ?? 'customer');
         $name = ContractorIdentity::normalizeName($payload['name'] ?? '');
-        $inn = ContractorIdentity::normalizeInn($payload['inn'] ?? null);
-        $autofillFromInn = ($payload['autofill_from_inn'] ?? true) !== false;
+        $nonResident = (bool) ($payload['is_non_resident'] ?? false);
+        $inn = ContractorIdentity::normalizeInn($payload['inn'] ?? null, $nonResident);
+        $autofillFromInn = ($payload['autofill_from_inn'] ?? true) !== false
+            && ! ContractorIdentity::shouldSkipRussianPartyLookup($inn, $nonResident);
         $autofillApplied = false;
 
         $attributes = [
@@ -109,6 +111,7 @@ class ContractorMcpService
             'phone' => $this->nullableString($payload['phone'] ?? null),
             'email' => $this->nullableString($payload['email'] ?? null),
             'contact_person' => $this->nullableString($payload['contact_person'] ?? null),
+            'is_non_resident' => $nonResident,
         ];
 
         if ($attributes['name'] === '' && $inn !== null && $autofillFromInn) {
@@ -155,6 +158,10 @@ class ContractorMcpService
 
         if (Schema::hasColumn('contractors', 'work_status')) {
             $createAttributes['work_status'] = 'active';
+        }
+
+        if (! Schema::hasColumn('contractors', 'is_non_resident')) {
+            unset($createAttributes['is_non_resident']);
         }
 
         $contractor = Contractor::query()->create($createAttributes);

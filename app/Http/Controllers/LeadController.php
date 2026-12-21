@@ -236,7 +236,10 @@ class LeadController extends Controller
         $attributes = [
             'type' => $request->input('type', 'customer'),
             'name' => ContractorIdentity::normalizeName($request->input('name')),
-            'inn' => ContractorIdentity::normalizeInn($request->input('inn')),
+            'inn' => ContractorIdentity::normalizeInn(
+                $request->input('inn'),
+                $request->boolean('is_non_resident'),
+            ),
             'kpp' => $request->string('kpp')->toString() ?: null,
             'legal_address' => $request->string('address')->toString() ?: null,
             'actual_address' => $request->string('address')->toString() ?: null,
@@ -249,7 +252,13 @@ class LeadController extends Controller
             'updated_by' => $request->user()?->id,
         ];
 
-        $this->mergeInlineContractorPartyFromDaData($attributes, $daDataService);
+        if (Schema::hasColumn('contractors', 'is_non_resident')) {
+            $attributes['is_non_resident'] = $request->boolean('is_non_resident');
+        }
+
+        if (! $request->boolean('is_non_resident')) {
+            $this->mergeInlineContractorPartyFromDaData($attributes, $daDataService);
+        }
 
         if (Schema::hasColumn('contractors', 'is_own_company')) {
             $attributes['is_own_company'] = false;
@@ -1923,6 +1932,10 @@ class LeadController extends Controller
      */
     private function mergeInlineContractorPartyFromDaData(array &$attributes, DaDataService $daDataService): void
     {
+        if (ContractorIdentity::shouldSkipRussianPartyLookup($attributes['inn'] ?? null, (bool) ($attributes['is_non_resident'] ?? false))) {
+            return;
+        }
+
         $inn = is_string($attributes['inn'] ?? null) ? preg_replace('/\D+/', '', $attributes['inn']) : '';
         if ($inn === null || ! in_array(strlen($inn), [10, 12], true)) {
             return;

@@ -168,7 +168,12 @@ class StoreContractorRequest extends FormRequest
         }
 
         if ($this->has('inn')) {
-            $this->merge(['inn' => ContractorIdentity::normalizeInn($this->input('inn'))]);
+            $this->merge([
+                'inn' => ContractorIdentity::normalizeInn(
+                    $this->input('inn'),
+                    $this->boolean('is_non_resident'),
+                ),
+            ]);
         }
 
         if ($this->has('has_english_requisites') && ! $this->boolean('has_english_requisites')) {

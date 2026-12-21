@@ -19,6 +19,30 @@ class ContractorIdentityTest extends TestCase
     }
 
     #[Test]
+    public function it_keeps_foreign_tax_id_for_non_resident(): void
+    {
+        $this->assertSame(
+            '91150781MACFYMMY6A',
+            ContractorIdentity::normalizeInn('91150781MACFYMMY6A', true),
+        );
+        $this->assertSame(
+            '91150781MACFYMMY6A',
+            ContractorIdentity::normalizeInn(' 91150781MACFYMMY6A ', true),
+        );
+        $this->assertTrue(ContractorIdentity::shouldSkipRussianPartyLookup('91150781MACFYMMY6A', true));
+    }
+
+    #[Test]
+    public function it_does_not_strip_letters_from_foreign_tax_id_even_without_flag(): void
+    {
+        $this->assertSame(
+            '91150781MACFYMMY6A',
+            ContractorIdentity::normalizeInn('91150781MACFYMMY6A'),
+        );
+        $this->assertSame('911507816', preg_replace('/\D+/', '', '91150781MACFYMMY6A'));
+    }
+
+    #[Test]
     public function it_trims_company_name(): void
     {
         $this->assertSame('ООО Ромашка', ContractorIdentity::normalizeName('  ООО Ромашка  '));

@@ -21,7 +21,12 @@ class StoreInlineOrderContractorRequest extends FormRequest
         }
 
         if ($this->has('inn')) {
-            $this->merge(['inn' => ContractorIdentity::normalizeInn($this->input('inn'))]);
+            $this->merge([
+                'inn' => ContractorIdentity::normalizeInn(
+                    $this->input('inn'),
+                    $this->boolean('is_non_resident'),
+                ),
+            ]);
         }
     }
 
@@ -39,6 +44,7 @@ class StoreInlineOrderContractorRequest extends FormRequest
             'email' => ['nullable', 'email', 'max:255'],
             'contact_person' => ['nullable', 'string', 'max:255'],
             'type' => ['nullable', Rule::in(['customer', 'carrier', 'contractor', 'both'])],
+            'is_non_resident' => ['nullable', 'boolean'],
         ];
     }
 }

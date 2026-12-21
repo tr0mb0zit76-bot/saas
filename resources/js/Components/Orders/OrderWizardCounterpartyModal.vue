@@ -47,6 +47,12 @@ const emit = defineEmits(['close', 'create']);
                             <label :class="crmModalFieldLabel">ИНН</label>
                             <input v-model="counterpartyForm.inn" type="text" :class="crmFieldFluid" />
                         </div>
+                        <div :class="`${crmModalFieldRow} crm-modal-field-row--full`">
+                            <label class="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
+                                <input v-model="counterpartyForm.is_non_resident" type="checkbox" class="rounded border-zinc-300" />
+                                Нерезидент
+                            </label>
+                        </div>
                         <div :class="crmModalFieldRow">
                             <label :class="crmModalFieldLabel">КПП</label>
                             <input v-model="counterpartyForm.kpp" type="text" :class="crmFieldFluid" />

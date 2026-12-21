@@ -1,6 +1,16 @@
 # Cursor handoff — Traklo Pro SaaS
 
-**Обновлено:** 2026-12-09 (Europe/Samara) · **Фаза:** Phase 4 + finance redesign · **Checkout branch:** `cursor/uu-widget-gear-layout-6656` (PR #25 tip; handoff docs on tip) · **Code / prod OPEX expand tip:** `d0090ef` (`DEPLOY_OK`) · **Prod domain:** traklo.pro
+**Обновлено:** 2026-12-21 · **Ветка:** `cursor/nonresident-inn-flag-614d` (rebased onto prod `d3ff8ea`)
+
+## Нерезидент и иностранный ИНН
+
+- Флаг `is_non_resident` остаётся на карточке контрагента; чекбокс перенесён с блока банковских счетов на вкладку «Основное» рядом с ИНН.
+- Для нерезидента налоговый номер не режется до цифр и не уходит в DaData. Пример: `91150781MACFYMMY6A` больше не превращается в `911507816`.
+- Миграция `2026_12_21_150000_promote_non_resident_flag_to_contractors`: если в JSON счёта был `is_non_resident`, контрагент становится нерезидентом; ключ со счёта снимается.
+
+---
+
+**Ранее:** 2026-12-09 (Europe/Samara) · **Фаза:** Phase 4 + finance redesign · **Checkout branch:** `cursor/uu-widget-gear-layout-6656` (PR #25 tip; handoff docs on tip) · **Code / prod OPEX expand tip:** `d0090ef` (`DEPLOY_OK`) · **Prod domain:** traklo.pro
 
 **Prod Orientum seed check (2026-12-06):** scripts=15, bp=2, book=9, packs class A + demo scripts + AA BP, verification=true.
 

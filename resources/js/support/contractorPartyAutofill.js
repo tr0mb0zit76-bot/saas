@@ -1,9 +1,27 @@
-export function normalizedContractorInn(value) {
-    return String(value ?? '').replace(/\D/g, '');
+export function looksLikeForeignTaxId(value) {
+    return /[A-Za-z]/.test(String(value ?? ''));
 }
 
-export function isCompleteContractorInn(value) {
-    const normalized = normalizedContractorInn(value);
+export function preservesForeignTaxId(value, nonResident = false) {
+    return Boolean(nonResident) || looksLikeForeignTaxId(value);
+}
+
+export function normalizedContractorInn(value, nonResident = false) {
+    const raw = String(value ?? '');
+
+    if (preservesForeignTaxId(raw, nonResident)) {
+        return raw.replace(/\s+/g, '');
+    }
+
+    return raw.replace(/\D/g, '');
+}
+
+export function isCompleteContractorInn(value, nonResident = false) {
+    if (preservesForeignTaxId(value, nonResident)) {
+        return false;
+    }
+
+    const normalized = normalizedContractorInn(value, nonResident);
 
     return normalized.length === 10 || normalized.length === 12;
 }
@@ -172,10 +190,11 @@ export function contractorPartyProfileIncomplete(target) {
 }
 
 export async function ensureContractorPartyAutofill(target, options = {}) {
-    const normalizedInn = normalizedContractorInn(target.inn);
+    const nonResident = Boolean(options.nonResident ?? target.is_non_resident);
+    const normalizedInn = normalizedContractorInn(target.inn, nonResident);
     const hasName = String(target.name ?? '').trim() !== '';
 
-    if (!isCompleteContractorInn(normalizedInn)) {
+    if (!isCompleteContractorInn(normalizedInn, nonResident)) {
         return hasName;
     }
 
