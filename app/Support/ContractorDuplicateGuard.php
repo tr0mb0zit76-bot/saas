@@ -8,9 +8,9 @@ use Closure;
 
 final class ContractorDuplicateGuard
 {
-    public static function findByInn(?string $inn, ?int $ignoreId = null): ?Contractor
+    public static function findByInn(?string $inn, ?int $ignoreId = null, bool $nonResident = false): ?Contractor
     {
-        $normalized = ContractorIdentity::normalizeInn($inn);
+        $normalized = ContractorIdentity::normalizeInn($inn, $nonResident);
 
         if ($normalized === null) {
             return null;
@@ -58,28 +58,32 @@ final class ContractorDuplicateGuard
     {
         $visible = self::isVisibleTo($user, $existing);
         $innLabel = $existing->inn !== null && $existing->inn !== '' ? $existing->inn : '—';
-        $matchedLabel = $matchedBy === 'name' ? 'названием' : 'ИНН';
+        $taxIdName = ContractorIdentity::taxIdLabel($existing->registration_country, (bool) $existing->is_non_resident);
+        $matchedLabel = $matchedBy === 'name' ? 'названием' : $taxIdName;
 
         if ($visible) {
             return sprintf(
-                'Контрагент с таким %s уже есть в вашем реестре: «%s» (ИНН %s). Откройте существующую карточку вместо создания новой.',
+                'Контрагент с таким %s уже есть в вашем реестре: «%s» (%s %s). Откройте существующую карточку вместо создания новой.',
                 $matchedLabel,
                 $existing->name,
+                $taxIdName,
                 $innLabel,
             );
         }
 
         if ($existing->owner_id === null) {
             return sprintf(
-                'Контрагент «%s» (ИНН %s) уже есть в базе, но без назначенного владельца — поэтому не отображается в вашем реестре. Обратитесь к администратору, чтобы назначить владельца или открыть карточку.',
+                'Контрагент «%s» (%s %s) уже есть в базе, но без назначенного владельца — поэтому не отображается в вашем реестре. Обратитесь к администратору, чтобы назначить владельца или открыть карточку.',
                 $existing->name,
+                $taxIdName,
                 $innLabel,
             );
         }
 
         return sprintf(
-            'Контрагент «%s» (ИНН %s) уже есть в базе и закреплён за другим пользователем — поэтому не отображается в вашем реестре.',
+            'Контрагент «%s» (%s %s) уже есть в базе и закреплён за другим пользователем — поэтому не отображается в вашем реестре.',
             $existing->name,
+            $taxIdName,
             $innLabel,
         );
     }
@@ -95,9 +99,9 @@ final class ContractorDuplicateGuard
      *     open_url: string|null
      * }
      */
-    public static function checkPayload(?string $inn, ?string $name, ?User $user, ?int $ignoreId = null): array
+    public static function checkPayload(?string $inn, ?string $name, ?User $user, ?int $ignoreId = null, bool $nonResident = false): array
     {
-        $existing = self::findByInn($inn, $ignoreId);
+        $existing = self::findByInn($inn, $ignoreId, $nonResident);
 
         if ($existing === null) {
             $existing = self::findByName($name, $ignoreId);
@@ -131,9 +135,9 @@ final class ContractorDuplicateGuard
         ];
     }
 
-    public static function failIfInnTaken(mixed $inn, ?User $user, ?int $ignoreId, Closure $fail): void
+    public static function failIfInnTaken(mixed $inn, ?User $user, ?int $ignoreId, Closure $fail, bool $nonResident = false): void
     {
-        $existing = self::findByInn(is_string($inn) || is_numeric($inn) ? (string) $inn : null, $ignoreId);
+        $existing = self::findByInn(is_string($inn) || is_numeric($inn) ? (string) $inn : null, $ignoreId, $nonResident);
 
         if ($existing !== null) {
             $fail(self::message($existing, $user, 'inn'));

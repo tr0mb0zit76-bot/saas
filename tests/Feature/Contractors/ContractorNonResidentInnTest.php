@@ -1,0 +1,447 @@
+<?php
+
+namespace Tests\Feature\Contractors;
+
+use App\Models\Contractor;
+use App\Models\Tenant;
+use App\Models\User;
+use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class ContractorNonResidentInnTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $tenant = Tenant::query()->where('slug', 'demo')->first();
+        if ($tenant !== null) {
+            $settings = is_array($tenant->settings) ? $tenant->settings : [];
+            data_set($settings, 'onboarding.completed_at', now()->toIso8601String());
+            $tenant->forceFill(['settings' => $settings])->save();
+        }
+    }
+
+    public function test_non_resident_store_keeps_chinese_tax_id(): void
+    {
+        $admin = $this->createAdminUser();
+
+        Http::fake();
+        Config::set('services.dadata.token', 'test-token');
+        Config::set('services.dadata.secret', 'test-secret');
+
+        $response = $this->actingAs($admin)->post(route('contractors.store'), [
+            'type' => 'customer',
+            'name' => 'China Logistics Co',
+            'inn' => '91150781MACFYMMY6A',
+            'registration_country' => 'CN',
+            'is_non_resident' => false,
+            'is_active' => true,
+            'is_own_company' => false,
+            'stop_on_limit' => false,
+        ]);
+
+        $response->assertSessionDoesntHaveErrors();
+        $response->assertRedirect();
+
+        $this->assertDatabaseHas('contractors', [
+            'name' => 'China Logistics Co',
+            'inn' => '91150781MACFYMMY6A',
+            'is_non_resident' => true,
+            'registration_country' => 'CN',
+        ]);
+
+        Http::assertNothingSent();
+    }
+
+    public function test_resident_store_still_strips_inn_to_digits(): void
+    {
+        $admin = $this->createAdminUser();
+
+        $response = $this->actingAs($admin)->post(route('contractors.store'), [
+            'type' => 'customer',
+            'name' => 'ООО Резидент',
+            'inn' => '77 07 083893',
+            'is_non_resident' => false,
+            'is_active' => true,
+            'is_own_company' => false,
+            'stop_on_limit' => false,
+        ]);
+
+        $response->assertSessionDoesntHaveErrors();
+
+        $this->assertDatabaseHas('contractors', [
+            'name' => 'ООО Резидент',
+            'inn' => '7707083893',
+            'is_non_resident' => false,
+            'registration_country' => 'RU',
+        ]);
+    }
+
+    public function test_lead_inline_create_keeps_non_resident_tax_id_without_dadata(): void
+    {
+        $admin = $this->createAdminUser(['leads']);
+
+        Http::fake();
+        Config::set('services.dadata.token', 'test-token');
+        Config::set('services.dadata.secret', 'test-secret');
+
+        $response = $this->actingAs($admin)->postJson(route('leads.contractors.store'), [
+            'type' => 'customer',
+            'name' => 'China Inline Co',
+            'inn' => '91150781MACFYMMY6A',
+            'registration_country' => 'CN',
+        ]);
+
+        $response->assertCreated();
+        $response->assertJsonPath('contractor.inn', '91150781MACFYMMY6A');
+
+        $this->assertDatabaseHas('contractors', [
+            'name' => 'China Inline Co',
+            'inn' => '91150781MACFYMMY6A',
+            'is_non_resident' => true,
+            'registration_country' => 'CN',
+        ]);
+
+        Http::assertNothingSent();
+    }
+
+    public function test_order_inline_create_keeps_non_resident_tax_id(): void
+    {
+        $admin = $this->createAdminUser(['orders']);
+
+        $response = $this->actingAs($admin)->postJson(route('orders.contractors.store'), [
+            'type' => 'carrier',
+            'name' => 'China Carrier Co',
+            'inn' => '91150781MACFYMMY6A',
+            'registration_country' => 'CN',
+        ]);
+
+        $response->assertCreated();
+        $response->assertJsonPath('contractor.inn', '91150781MACFYMMY6A');
+
+        $this->assertDatabaseHas('contractors', [
+            'name' => 'China Carrier Co',
+            'inn' => '91150781MACFYMMY6A',
+            'is_non_resident' => true,
+            'registration_country' => 'CN',
+        ]);
+    }
+
+    public function test_kazakhstan_store_keeps_bin_and_iban_letters_without_dadata(): void
+    {
+        $admin = $this->createAdminUser();
+
+        Http::fake();
+        Config::set('services.dadata.token', 'test-token');
+        Config::set('services.dadata.secret', 'test-secret');
+
+        $response = $this->actingAs($admin)->post(route('contractors.store'), [
+            'type' => 'customer',
+            'name' => 'ТОО Казахстан',
+            'inn' => '123456789012',
+            'kpp' => '123456789',
+            'registration_country' => 'KZ',
+            'is_active' => true,
+            'is_own_company' => false,
+            'stop_on_limit' => false,
+            'bank_accounts' => [
+                [
+                    'label' => 'Основной',
+                    'country_code' => 'KZ',
+                    'currency' => 'USD',
+                    'bank_name' => 'Halyk Bank',
+                    'swift' => 'HSBKKZKX',
+                    'iban' => 'KZ86 125KZT5004100100',
+                    'account_number' => '',
+                    'non_resident_corr_bank_name' => 'Сбербанк',
+                    'non_resident_corr_bank_swift' => 'SABRRUMM',
+                    'non_resident_corr_settlement_account' => '30101810400000000225',
+                    'non_resident_corr_bank_account' => 'KZ0099887766',
+                    'is_primary' => true,
+                ],
+            ],
+        ]);
+
+        $response->assertSessionDoesntHaveErrors();
+
+        $this->assertDatabaseHas('contractors', [
+            'name' => 'ТОО Казахстан',
+            'inn' => '123456789012',
+            'kpp' => '123456789',
+            'registration_country' => 'KZ',
+            'is_non_resident' => true,
+        ]);
+
+        $accounts = json_decode((string) DB::table('contractors')->where('name', 'ТОО Казахстан')->value('bank_accounts'), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame('KZ86125KZT5004100100', $accounts[0]['iban']);
+        $this->assertNotSame('KZ86125KZT5004100100', $accounts[0]['account_number'] ?? null);
+        $this->assertSame('Сбербанк', $accounts[0]['non_resident_corr_bank_name']);
+        $this->assertSame('SABRRUMM', $accounts[0]['non_resident_corr_bank_swift']);
+        $this->assertSame('30101810400000000225', $accounts[0]['non_resident_corr_settlement_account']);
+        $this->assertSame('KZ0099887766', $accounts[0]['non_resident_corr_bank_account']);
+
+        Http::assertNothingSent();
+
+        $duplicate = $this->actingAs($admin)->getJson(route('contractors.duplicate-check', [
+            'inn' => '123456789012',
+            'registration_country' => 'KZ',
+        ]));
+        $duplicate->assertOk();
+        $duplicate->assertJsonPath('duplicate', true);
+        $this->assertStringContainsString('Налоговый номер 123456789012', (string) $duplicate->json('message'));
+        $this->assertStringNotContainsString('ИНН 123456789012', (string) $duplicate->json('message'));
+
+        $contractor = Contractor::query()->where('name', 'ТОО Казахстан')->firstOrFail();
+        $this->assertSame('Сбербанк', $contractor->nonResidentPrintPayload()['non_resident_corr_bank_name']);
+        $this->assertSame('SABRRUMM', $contractor->non_resident_corr_bank_swift);
+        $this->actingAs($admin);
+        $scoring = $this->actingAs($admin)->getJson(route('contractors.scoring', $contractor));
+        $scoring->assertOk();
+        $scoring->assertJsonPath('ok', false);
+    }
+
+    public function test_non_resident_update_does_not_erase_hidden_russian_codes(): void
+    {
+        $admin = $this->createAdminUser();
+        $tenantId = (int) Tenant::query()->where('slug', 'demo')->value('id');
+
+        $contractorId = DB::table('contractors')->insertGetId([
+            'tenant_id' => $tenantId ?: null,
+            'type' => 'customer',
+            'name' => 'Был резидент',
+            'inn' => '7707083893',
+            'kpp' => '770701001',
+            'ogrn' => '1027700132195',
+            'okpo' => '12345678',
+            'registration_country' => 'RU',
+            'is_non_resident' => false,
+            'is_active' => true,
+            'is_own_company' => false,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $response = $this->actingAs($admin)->patch(route('contractors.update', $contractorId), [
+            'type' => 'customer',
+            'name' => 'Был резидент',
+            'inn' => '123456789012',
+            'kpp' => '770701001',
+            'ogrn' => '1027700132195',
+            'okpo' => '12345678',
+            'registration_country' => 'KZ',
+            'is_active' => true,
+            'is_own_company' => false,
+            'stop_on_limit' => false,
+        ]);
+
+        $response->assertSessionDoesntHaveErrors();
+
+        $this->assertDatabaseHas('contractors', [
+            'id' => $contractorId,
+            'registration_country' => 'KZ',
+            'is_non_resident' => true,
+            'kpp' => '770701001',
+            'ogrn' => '1027700132195',
+            'okpo' => '12345678',
+        ]);
+    }
+
+    public function test_registration_country_migration_leaves_unknown_non_residents_unset(): void
+    {
+        $tenantId = (int) Tenant::query()->where('slug', 'demo')->value('id');
+
+        $residentId = DB::table('contractors')->insertGetId([
+            'tenant_id' => $tenantId ?: null,
+            'type' => 'customer',
+            'name' => 'Резидент без страны',
+            'is_non_resident' => false,
+            'registration_country' => null,
+            'is_active' => true,
+            'is_own_company' => false,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $nonResidentId = DB::table('contractors')->insertGetId([
+            'tenant_id' => $tenantId ?: null,
+            'type' => 'customer',
+            'name' => 'Нерезидент без страны',
+            'inn' => '91150781MACFYMMY6A',
+            'is_non_resident' => true,
+            'registration_country' => null,
+            'is_active' => true,
+            'is_own_company' => false,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $migration = require database_path('migrations/2026_12_21_160000_add_registration_country_to_contractors.php');
+        $migration->up();
+
+        $this->assertDatabaseHas('contractors', [
+            'id' => $residentId,
+            'registration_country' => 'RU',
+            'is_non_resident' => false,
+        ]);
+        $this->assertDatabaseHas('contractors', [
+            'id' => $nonResidentId,
+            'registration_country' => null,
+            'is_non_resident' => true,
+        ]);
+    }
+
+    public function test_migration_promotes_account_non_resident_flag_to_contractor(): void
+    {
+        $tenantId = (int) Tenant::query()->where('slug', 'demo')->value('id');
+
+        $contractorId = DB::table('contractors')->insertGetId([
+            'tenant_id' => $tenantId ?: null,
+            'type' => 'customer',
+            'name' => 'Был нерезидент по счёту',
+            'inn' => '911507816',
+            'is_non_resident' => false,
+            'is_active' => true,
+            'is_own_company' => false,
+            'bank_accounts' => json_encode([
+                [
+                    'id' => 'bank-1',
+                    'label' => 'CNY',
+                    'is_non_resident' => true,
+                    'bank_name' => 'Bank of China',
+                ],
+            ], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $residentId = DB::table('contractors')->insertGetId([
+            'tenant_id' => $tenantId ?: null,
+            'type' => 'customer',
+            'name' => 'Резидент без флага',
+            'inn' => '7707083893',
+            'is_non_resident' => false,
+            'is_active' => true,
+            'is_own_company' => false,
+            'bank_accounts' => json_encode([
+                [
+                    'id' => 'bank-2',
+                    'label' => 'Основной',
+                    'bank_name' => 'Сбербанк',
+                ],
+            ], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $migration = require database_path('migrations/2026_12_21_150000_promote_non_resident_flag_to_contractors.php');
+        $migration->up();
+
+        $this->assertDatabaseHas('contractors', [
+            'id' => $contractorId,
+            'is_non_resident' => true,
+        ]);
+        $this->assertDatabaseHas('contractors', [
+            'id' => $residentId,
+            'is_non_resident' => false,
+        ]);
+
+        $accounts = json_decode((string) DB::table('contractors')->where('id', $contractorId)->value('bank_accounts'), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertArrayNotHasKey('is_non_resident', $accounts[0]);
+    }
+
+    public function test_legacy_correspondent_stays_on_the_primary_account(): void
+    {
+        $admin = $this->createAdminUser();
+        $tenantId = (int) Tenant::query()->where('slug', 'demo')->value('id');
+
+        $contractorId = DB::table('contractors')->insertGetId([
+            'tenant_id' => $tenantId ?: null,
+            'type' => 'customer',
+            'name' => 'ТОО с корреспондентом',
+            'inn' => '123456789099',
+            'registration_country' => 'KZ',
+            'is_non_resident' => true,
+            'is_active' => true,
+            'is_own_company' => false,
+            'non_resident_corr_bank_name' => 'Сбербанк',
+            'non_resident_corr_bank_swift' => 'SABRRUMM',
+            'non_resident_corr_settlement_account' => '30101810400000000225',
+            'non_resident_corr_bank_account' => 'KZ001111',
+            'bank_accounts' => json_encode([
+                [
+                    'label' => 'Основной',
+                    'country_code' => 'KZ',
+                    'currency' => 'USD',
+                    'bank_name' => 'Halyk Bank',
+                    'swift' => 'HSBKKZKX',
+                    'iban' => 'KZ86125KZT5004100100',
+                    'is_primary' => true,
+                ],
+            ], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $response = $this->actingAs($admin)->patch(route('contractors.update', $contractorId), [
+            'type' => 'customer',
+            'name' => 'ТОО с корреспондентом',
+            'inn' => '123456789099',
+            'registration_country' => 'KZ',
+            'is_active' => true,
+            'is_own_company' => false,
+            'stop_on_limit' => false,
+            'bank_accounts' => [
+                [
+                    'label' => 'Основной',
+                    'country_code' => 'KZ',
+                    'currency' => 'USD',
+                    'bank_name' => 'Halyk Bank',
+                    'swift' => 'HSBKKZKX',
+                    'iban' => 'KZ86125KZT5004100100',
+                    'is_primary' => true,
+                ],
+            ],
+        ]);
+
+        $response->assertSessionDoesntHaveErrors();
+
+        $accounts = json_decode((string) DB::table('contractors')->where('id', $contractorId)->value('bank_accounts'), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame('Сбербанк', $accounts[0]['non_resident_corr_bank_name']);
+        $this->assertSame('SABRRUMM', $accounts[0]['non_resident_corr_bank_swift']);
+        $this->assertSame('KZ86125KZT5004100100', $accounts[0]['iban']);
+        $this->assertDatabaseHas('contractors', [
+            'id' => $contractorId,
+            'non_resident_corr_bank_name' => 'Сбербанк',
+            'non_resident_corr_bank_swift' => 'SABRRUMM',
+        ]);
+    }
+
+    /**
+     * @param  list<string>  $areas
+     */
+    private function createAdminUser(array $areas = ['contractors', 'leads', 'orders']): User
+    {
+        $tenantId = (int) Tenant::query()->where('slug', 'demo')->value('id');
+
+        $rolePayload = [
+            'name' => 'admin',
+            'display_name' => 'Администратор',
+            'visibility_areas' => json_encode($areas, JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ];
+        if ($tenantId > 0) {
+            $rolePayload['tenant_id'] = $tenantId;
+        }
+
+        $adminRoleId = (int) DB::table('roles')->insertGetId($rolePayload);
+
+        return User::factory()->create([
+            'role_id' => $adminRoleId,
+            'tenant_id' => $tenantId ?: null,
+        ]);
+    }
+}

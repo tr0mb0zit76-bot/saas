@@ -27,6 +27,7 @@ import ContractorPrintFormSection from '@/Components/Contractors/ContractorPrint
 import ContractorPortraitTab from '@/Components/Contractors/ContractorPortraitTab.vue';
 import ContractorInteractionOutcomeModal from '@/Components/Contractors/ContractorInteractionOutcomeModal.vue';
 import ContractorDefaultNormsPenaltiesFields from '@/Components/Contractors/ContractorDefaultNormsPenaltiesFields.vue';
+import CountrySearchSelect from '@/Components/Contractors/CountrySearchSelect.vue';
 import PaymentTermsWizardBlock from '@/Pages/Orders/Components/PaymentTermsWizardBlock.vue';
 import * as orderPaymentScheduleUi from '@/support/orderPaymentScheduleUi.js';
 import CrmLayout from '@/Layouts/CrmLayout.vue';
@@ -58,6 +59,11 @@ import {
     fetchContractorPartySuggestion,
     isCompleteContractorInn,
     normalizedContractorInn,
+    isNonResidentRegistrationCountry,
+    taxIdLabelForCountry,
+    taxIdLabelForContractor,
+    kazakhstanTaxIdHint,
+    FOREIGN_TAX_ID_HINT,
 } from '@/support/contractorPartyAutofill.js';
 
 defineOptions({
@@ -109,6 +115,10 @@ const props = defineProps({
         }),
     },
     currencyOptions: {
+        type: Array,
+        default: () => [],
+    },
+    countryOptions: {
         type: Array,
         default: () => [],
     },
@@ -398,6 +408,7 @@ function blankForm() {
         work_status: 'active',
         is_own_company: false,
         is_non_resident: false,
+        registration_country: 'RU',
         has_english_requisites: false,
         name_en: '',
         full_name_en: '',
@@ -436,6 +447,10 @@ function blankBankAccount(overrides = {}) {
         correspondent_account: '',
         swift: '',
         iban: '',
+        non_resident_corr_bank_name: '',
+        non_resident_corr_bank_swift: '',
+        non_resident_corr_settlement_account: '',
+        non_resident_corr_bank_account: '',
         is_primary: false,
         ...overrides,
     };
@@ -447,6 +462,17 @@ function blankBankAccount(overrides = {}) {
     return merged;
 }
 
+function normalizeBankAccountNumber(value, countryCode) {
+    const raw = String(value ?? '').trim();
+    const country = String(countryCode ?? 'RU').toUpperCase();
+
+    if (country === '' || country === 'RU' || country === 'CN') {
+        return raw.replace(/\D/g, '');
+    }
+
+    return raw.replace(/\s+/g, '');
+}
+
 function normalizeBankAccount(row, index = 0) {
     const isPrimary = Boolean(row?.is_primary);
     const normalized = blankBankAccount({
@@ -456,16 +482,16 @@ function normalizeBankAccount(row, index = 0) {
         currency: String(row?.currency ?? 'RUB').toUpperCase().slice(0, 3) || 'RUB',
         bank_name: row?.bank_name ?? '',
         bik: String(row?.bik ?? '').replace(/\D/g, ''),
-        account_number: String(row?.account_number ?? '').replace(/\D/g, ''),
+        account_number: normalizeBankAccountNumber(row?.account_number, row?.country_code ?? 'RU'),
         correspondent_account: String(row?.correspondent_account ?? '').replace(/\D/g, ''),
         swift: String(row?.swift ?? '').toUpperCase().trim(),
         iban: String(row?.iban ?? '').toUpperCase().replace(/\s+/g, ''),
+        non_resident_corr_bank_name: String(row?.non_resident_corr_bank_name ?? '').trim(),
+        non_resident_corr_bank_swift: String(row?.non_resident_corr_bank_swift ?? '').toUpperCase().replace(/\s+/g, ''),
+        non_resident_corr_settlement_account: String(row?.non_resident_corr_settlement_account ?? '').replace(/\s+/g, ''),
+        non_resident_corr_bank_account: String(row?.non_resident_corr_bank_account ?? '').trim(),
         is_primary: isPrimary,
     });
-
-    if (normalized.country_code !== 'RU') {
-        normalized.bik = '';
-    }
 
     return normalized;
 }
@@ -478,7 +504,41 @@ function bankAccountHasMeaningfulData(row) {
         || String(row?.correspondent_account ?? '').trim()
         || String(row?.swift ?? '').trim()
         || String(row?.iban ?? '').trim()
+        || String(row?.non_resident_corr_bank_name ?? '').trim()
+        || String(row?.non_resident_corr_bank_swift ?? '').trim()
+        || String(row?.non_resident_corr_settlement_account ?? '').trim()
+        || String(row?.non_resident_corr_bank_account ?? '').trim()
     );
+}
+
+const CORRESPONDENT_FIELDS = [
+    'non_resident_corr_bank_name',
+    'non_resident_corr_bank_swift',
+    'non_resident_corr_settlement_account',
+    'non_resident_corr_bank_account',
+];
+
+function attachLegacyCorrespondent(rows, contractor) {
+    const accounts = Array.isArray(rows) ? rows.map((row) => ({ ...row })) : [];
+    const alreadyOnAccount = accounts.some((row) => CORRESPONDENT_FIELDS.some((field) => Object.prototype.hasOwnProperty.call(row ?? {}, field)));
+    const legacyFilled = CORRESPONDENT_FIELDS.some((field) => String(contractor?.[field] ?? '').trim() !== '');
+
+    if (alreadyOnAccount || !legacyFilled) {
+        return accounts;
+    }
+
+    if (accounts.length === 0) {
+        accounts.push(blankBankAccount({ is_primary: true }));
+    }
+
+    const primaryIndex = Math.max(0, accounts.findIndex((row) => row?.is_primary));
+    for (const field of CORRESPONDENT_FIELDS) {
+        if (!String(accounts[primaryIndex]?.[field] ?? '').trim()) {
+            accounts[primaryIndex][field] = contractor?.[field] ?? '';
+        }
+    }
+
+    return accounts;
 }
 
 function normalizeBankAccounts(rows) {
@@ -518,9 +578,12 @@ function contractorToForm(contractor) {
         currency: 'RUB',
         is_primary: true,
     };
-    const bankAccountsSource = Array.isArray(contractor.bank_accounts) && contractor.bank_accounts.length > 0
-        ? contractor.bank_accounts
-        : (bankAccountHasMeaningfulData(legacyBankAccount) ? [legacyBankAccount] : []);
+    const bankAccountsSource = attachLegacyCorrespondent(
+        Array.isArray(contractor.bank_accounts) && contractor.bank_accounts.length > 0
+            ? contractor.bank_accounts
+            : (bankAccountHasMeaningfulData(legacyBankAccount) ? [legacyBankAccount] : []),
+        contractor,
+    );
 
     return {
         type: contractor.type ?? 'customer',
@@ -573,7 +636,11 @@ function contractorToForm(contractor) {
         is_active: Boolean(contractor.is_active),
         work_status: contractor.work_status ?? 'active',
         is_own_company: Boolean(contractor.is_own_company),
-        is_non_resident: Boolean(contractor.is_non_resident),
+        registration_country: contractor.registration_country || (contractor.is_non_resident ? '' : 'RU'),
+        is_non_resident: isNonResidentRegistrationCountry(
+            contractor.registration_country || (contractor.is_non_resident ? '' : 'RU'),
+            Boolean(contractor.is_non_resident),
+        ),
         has_english_requisites: Boolean(contractor.has_english_requisites),
         name_en: contractor.name_en ?? '',
         full_name_en: contractor.full_name_en ?? '',
@@ -760,7 +827,7 @@ function applyFormState(contractor, options = {}) {
     const payload = contractorToForm(contractor);
     form.defaults(payload);
     form.reset();
-    const normalizedInn = normalizedContractorInn(payload.inn ?? '');
+    const normalizedInn = normalizedContractorInn(payload.inn ?? '', Boolean(payload.is_non_resident));
     lastAutoFilledInn.value = String(payload.full_name ?? '').trim() !== '' ? normalizedInn : '';
 
     for (const [key, value] of Object.entries(payload)) {
@@ -802,14 +869,29 @@ watch(() => props.selectedContractor, (contractor, previousContractor) => {
 
 });
 
-watch(() => form.is_non_resident, (isNonResident) => {
-    if (!isNonResident) {
-        form.non_resident_corr_bank_name = '';
-        form.non_resident_corr_bank_swift = '';
-        form.non_resident_corr_settlement_account = '';
-        form.non_resident_corr_bank_account = '';
-        form.cnaps_code = '';
+const isRussianResident = computed(() => !isNonResidentRegistrationCountry(form.registration_country, form.is_non_resident));
+const taxIdLabel = computed(() => taxIdLabelForCountry(form.registration_country));
+const kazakhstanIdHint = computed(() => (
+    String(form.registration_country ?? '').toUpperCase() === 'KZ' ? kazakhstanTaxIdHint(form.inn) : ''
+));
+const hasChineseBankAccount = computed(() => (form.bank_accounts ?? []).some((account) => String(account.country_code ?? '').toUpperCase() === 'CN'));
+
+watch(() => form.registration_country, (country) => {
+    form.is_non_resident = isNonResidentRegistrationCountry(country, form.is_non_resident);
+
+    if (form.is_non_resident) {
+        clearTimeout(innLookupTimer);
+        lastAutoFilledInn.value = '';
+        if (form.inn) {
+            form.inn = String(country ?? '').toUpperCase() === 'KZ'
+                ? String(form.inn).replace(/\D/g, '')
+                : normalizedContractorInn(form.inn, true);
+        }
+
+        return;
     }
+
+    form.cnaps_code = '';
 });
 
 watch(() => form.is_own_company, (isOwnCompany) => {
@@ -993,6 +1075,13 @@ function formatVerificationDate(value) {
     return date.toLocaleDateString('ru-RU');
 }
 
+function contractorIsRussianResident(contractor) {
+    return !isNonResidentRegistrationCountry(
+        contractor?.registration_country || (contractor?.is_non_resident ? '' : 'RU'),
+        Boolean(contractor?.is_non_resident),
+    );
+}
+
 async function loadContractorScoring(options = { refresh: false }) {
     if (isOwnCompanyProfile.value) {
         contractorScoring.value = null;
@@ -1004,6 +1093,13 @@ async function loadContractorScoring(options = { refresh: false }) {
     if (selectedContractorId.value === null || !props.selectedContractor?.inn) {
         contractorScoring.value = null;
         contractorScoringError.value = '';
+
+        return;
+    }
+
+    if (!contractorIsRussianResident(props.selectedContractor)) {
+        contractorScoring.value = null;
+        contractorScoringError.value = 'Скоринг Checko доступен только для резидентов России.';
 
         return;
     }
@@ -1422,8 +1518,8 @@ async function submit() {
         clearTimeout(innLookupTimer);
         await waitForActiveInnLookup();
 
-        if (isCompleteContractorInn(form.inn) && contractorNameForSubmit() === '') {
-            const filled = await ensureContractorPartyAutofill(form);
+        if (isCompleteContractorInn(form.inn, form.is_non_resident) && contractorNameForSubmit() === '') {
+            const filled = await ensureContractorPartyAutofill(form, { nonResident: form.is_non_resident });
             if (!filled) {
                 submitError.value = 'Не удалось получить данные по ИНН. Укажите краткое название вручную.';
                 focusContractorSubmitIssue('name');
@@ -1463,7 +1559,10 @@ async function submit() {
     form.default_customer_payment_term = paymentScheduleSummary(form.default_customer_payment_schedule) || '';
     form.default_carrier_payment_term = paymentScheduleSummary(form.default_carrier_payment_schedule) || '';
     form.bank_accounts = normalizeBankAccounts(form.bank_accounts);
-    form.is_non_resident = Boolean(form.is_non_resident);
+    form.is_non_resident = isNonResidentRegistrationCountry(form.registration_country, form.is_non_resident);
+    if (form.registration_country === '') {
+        form.registration_country = form.is_non_resident ? '' : 'RU';
+    }
     form.has_english_requisites = Boolean(form.has_english_requisites);
     form.contacts = (form.contacts ?? []).map((contact) => ({
         ...contact,
@@ -1492,7 +1591,7 @@ async function submit() {
     }
 
     if (form.inn != null && form.inn !== '') {
-        form.inn = String(form.inn).replace(/\D/g, '');
+        form.inn = normalizedContractorInn(form.inn, form.is_non_resident);
     }
 
     const hasNewDocumentFiles = (form.documents ?? []).some((document) => document.file instanceof File);
@@ -1939,7 +2038,7 @@ function toggleActivityType(activityType) {
 }
 
 function shouldLookupPartyByInn(normalizedInn) {
-    if (!isCompleteContractorInn(normalizedInn)) {
+    if (form.is_non_resident || !isCompleteContractorInn(normalizedInn, form.is_non_resident)) {
         return false;
     }
 
@@ -1951,6 +2050,10 @@ function shouldLookupPartyByInn(normalizedInn) {
 }
 
 async function fetchPartySuggestions() {
+    if (form.is_non_resident) {
+        return;
+    }
+
     const query = form.inn.trim() || form.name.trim();
 
     if (query.length < 2) {
@@ -1965,7 +2068,7 @@ async function fetchPartySuggestions() {
 
             if (suggestion) {
                 applyPartySuggestion(suggestion);
-                lastAutoFilledInn.value = normalizedContractorInn(form.inn) || query;
+                lastAutoFilledInn.value = normalizedContractorInn(form.inn, form.is_non_resident) || query;
             }
 
             await refreshDuplicateWarning();
@@ -2046,7 +2149,7 @@ async function refreshDuplicateWarning() {
         return false;
     }
 
-    if (!isCompleteContractorInn(form.inn) && contractorNameForSubmit() === '') {
+    if (!isCompleteContractorInn(form.inn, form.is_non_resident) && contractorNameForSubmit() === '') {
         clearDuplicateWarning();
 
         return false;
@@ -2099,7 +2202,7 @@ function applyPartySuggestion(suggestion) {
 }
 
 async function fetchAddressSuggestions(field, value) {
-    if (value.trim().length < 3) {
+    if (!isRussianResident.value || value.trim().length < 3) {
         addressSuggestions.value[field] = [];
         return;
     }
@@ -2193,13 +2296,22 @@ watch(() => form.inn, (inn) => {
     clearTimeout(innLookupTimer);
     clearDuplicateWarning();
 
-    const normalizedInn = normalizedContractorInn(inn);
+    const normalizedInn = normalizedContractorInn(inn, form.is_non_resident);
 
-    if (isCompleteContractorInn(normalizedInn) && form.inn !== normalizedInn) {
+    if (isCompleteContractorInn(normalizedInn, form.is_non_resident) && form.inn !== normalizedInn) {
         form.inn = normalizedInn;
     }
 
-    if (!isCompleteContractorInn(normalizedInn)) {
+    if (String(form.registration_country ?? '').toUpperCase() === 'KZ') {
+        const digits = String(form.inn ?? '').replace(/\D/g, '');
+        if (form.inn !== digits) {
+            form.inn = digits;
+        }
+    } else if (form.is_non_resident && String(form.inn ?? '').replace(/\s+/g, '') !== String(form.inn ?? '')) {
+        form.inn = normalizedInn;
+    }
+
+    if (!isCompleteContractorInn(normalizedInn, form.is_non_resident)) {
         lastAutoFilledInn.value = '';
 
         return;
@@ -2279,7 +2391,7 @@ function goToPage(pageNumber) {
 
             <div class="grid grid-cols-2 gap-3 text-xs text-zinc-600 dark:text-zinc-300">
                 <div>
-                    <div class="text-zinc-400 dark:text-zinc-500">ИНН</div>
+                    <div class="text-zinc-400 dark:text-zinc-500">{{ taxIdLabelForContractor(selectedContractor) }}</div>
                     <div class="mt-1">{{ selectedContractor.inn || '—' }}</div>
                 </div>
                 <div>
@@ -2303,7 +2415,7 @@ function goToPage(pageNumber) {
                 <input
                     v-model="search"
                     type="text"
-                    placeholder="Поиск по названию, ИНН, телефону"
+                    placeholder="Поиск по названию, ИНН или номеру, телефону"
                     class="w-full rounded-2xl border border-zinc-300 bg-white py-3 pl-10 pr-4 text-sm outline-none focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-50"
                 />
             </div>
@@ -2342,7 +2454,7 @@ function goToPage(pageNumber) {
 
                 <div class="mt-4 grid grid-cols-2 gap-3 text-xs text-zinc-600 dark:text-zinc-300">
                     <div>
-                        <div class="text-zinc-400 dark:text-zinc-500">ИНН</div>
+                        <div class="text-zinc-400 dark:text-zinc-500">{{ taxIdLabelForContractor(contractor) }}</div>
                         <div class="mt-1">{{ contractor.inn || '—' }}</div>
                     </div>
                     <div>
@@ -2418,7 +2530,7 @@ function goToPage(pageNumber) {
                                 {{ isCreating ? 'Новый контрагент' : (selectedContractor?.name || 'Карточка контрагента') }}
                             </h1>
                             <div class="mt-1 flex flex-wrap gap-3 text-sm text-zinc-500 dark:text-zinc-400">
-                                <span v-if="selectedContractor?.inn">ИНН {{ selectedContractor.inn }}</span>
+                                <span v-if="selectedContractor?.inn">{{ taxIdLabelForContractor(selectedContractor) }} {{ selectedContractor.inn }}</span>
                                 <span v-if="selectedContractor?.phone">{{ selectedContractor.phone }}</span>
                                 <span v-if="selectedContractor?.email">{{ selectedContractor.email }}</span>
                                 <span v-if="selectedContractorId !== null">Заказы: {{ totalOrdersCount }}</span>
@@ -2598,11 +2710,20 @@ function goToPage(pageNumber) {
                                                 :class="crmFieldFluid"
                                             />
                                             <div class="flex items-center gap-2">
-                                                <span class="text-xs text-zinc-500 dark:text-zinc-400">Автозаполнение по ИНН</span>
+                                                <span class="text-xs text-zinc-500 dark:text-zinc-400">
+                                                    {{ form.is_non_resident
+                                                        ? 'Полный иностранный налоговый номер'
+                                                        : 'Автозаполнение по ИНН' }}
+                                                </span>
                                                 <ServiceHint>
-                                                    <p>После ввода корректного ИНН DaData подставит реквизиты автоматически.</p>
+                                                    <p v-if="form.is_non_resident">Для нерезидента сохраняется полный иностранный налоговый номер, без DaData.</p>
+                                                    <p v-else>После ввода корректного ИНН DaData подставит реквизиты автоматически.</p>
                                                 </ServiceHint>
                                             </div>
+                                            <label class="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
+                                                <input v-model="form.is_non_resident" type="checkbox" :class="crmCheckbox" />
+                                                Нерезидент
+                                            </label>
                                         </div>
 
                                         <div class="space-y-2">
@@ -2754,18 +2875,32 @@ function goToPage(pageNumber) {
 
                                     <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                                         <div class="space-y-2">
-                                            <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">ИНН</label>
+                                            <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Страна регистрации</label>
+                                            <CountrySearchSelect
+                                                v-model="form.registration_country"
+                                                :options="countryOptions"
+                                                :allow-unset="form.is_non_resident && !form.registration_country"
+                                                placeholder="Начните вводить страну"
+                                            />
+                                            <div v-if="form.errors.registration_country" class="text-sm text-rose-600">{{ form.errors.registration_country }}</div>
+                                            <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">{{ taxIdLabel }}</label>
                                             <input
                                                 v-model="form.inn"
                                                 type="text"
                                                 :class="crmFieldFluid"
                                             />
                                             <div class="flex items-center gap-2">
-                                                <span class="text-xs text-zinc-500 dark:text-zinc-400">Автозаполнение по ИНН</span>
+                                                <span class="text-xs text-zinc-500 dark:text-zinc-400">
+                                                    {{ form.is_non_resident
+                                                        ? FOREIGN_TAX_ID_HINT
+                                                        : 'Автозаполнение по ИНН' }}
+                                                </span>
                                                 <ServiceHint>
-                                                    <p>После ввода корректного ИНН DaData попробует заполнить реквизиты автоматически.</p>
+                                                    <p v-if="form.is_non_resident">Для страны кроме России сохраняется полный налоговый номер, без DaData и Checko.</p>
+                                                    <p v-else>После ввода корректного ИНН DaData попробует заполнить реквизиты автоматически.</p>
                                                 </ServiceHint>
                                             </div>
+                                            <p v-if="kazakhstanIdHint" class="text-xs text-amber-700 dark:text-amber-300">{{ kazakhstanIdHint }}</p>
                                             <div v-if="form.errors.inn" class="text-sm text-rose-600">{{ form.errors.inn }}</div>
                                             <div
                                                 v-else-if="duplicateWarning.message"
@@ -3146,7 +3281,7 @@ function goToPage(pageNumber) {
                                         </button>
                                     </div>
 
-                                    <div v-if="!selectedContractor?.inn" class="text-xs text-zinc-500 dark:text-zinc-400">Укажите ИНН в реквизитах — без него скоринг недоступен.</div>
+                                    <div v-if="!selectedContractor?.inn" class="text-xs text-zinc-500 dark:text-zinc-400">Укажите {{ taxIdLabelForContractor(selectedContractor) }} в реквизитах — без него скоринг недоступен.</div>
 
                                     <div v-else-if="contractorScoringLoading" class="text-xs text-zinc-500 dark:text-zinc-400">Загрузка данных...</div>
 
@@ -3231,7 +3366,7 @@ function goToPage(pageNumber) {
                                 <div class="border border-zinc-200 p-4 dark:border-zinc-800">
                                     <div class="mb-3 text-sm font-medium text-zinc-900 dark:text-zinc-100">Регистрация</div>
                                     <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                        <div class="space-y-2">
+                                        <div v-if="isRussianResident" class="space-y-2">
                                             <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">КПП</label>
                                             <input
                                                 v-model="form.kpp"
@@ -3251,7 +3386,7 @@ function goToPage(pageNumber) {
                                                 </option>
                                             </select>
                                         </div>
-                                        <div class="space-y-2">
+                                        <div v-if="isRussianResident" class="space-y-2">
                                             <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">ОГРН</label>
                                             <input
                                                 v-model="form.ogrn"
@@ -3259,7 +3394,7 @@ function goToPage(pageNumber) {
                                                 :class="crmFieldFluid"
                                             />
                                         </div>
-                                        <div class="space-y-2">
+                                        <div v-if="isRussianResident" class="space-y-2">
                                             <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">ОКПО</label>
                                             <input
                                                 v-model="form.okpo"
@@ -3270,7 +3405,7 @@ function goToPage(pageNumber) {
                                     </div>
                                 </div>
 
-                                <div class="border border-zinc-200 p-4 dark:border-zinc-800">
+                                <div v-if="isRussianResident" class="border border-zinc-200 p-4 dark:border-zinc-800">
                                     <div class="mb-3 text-sm font-medium text-zinc-900 dark:text-zinc-100">ЭДО</div>
                                     <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                                         <div class="space-y-2">
@@ -3425,80 +3560,12 @@ function goToPage(pageNumber) {
                             <div class="border border-zinc-200 p-4 dark:border-zinc-800">
                                 <div class="mb-3 text-sm font-medium text-zinc-900 dark:text-zinc-100">Банковские реквизиты</div>
                                 <div class="mb-3 flex flex-wrap items-center gap-3">
-                                    <label class="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
-                                        <input v-model="form.is_non_resident" type="checkbox" :class="crmCheckbox" />
-                                        Нерезидент
-                                    </label>
                                     <button type="button" class="inline-flex items-center gap-1 border border-zinc-300 px-2 py-1 text-xs text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800" @click="addBankAccount">
                                         <Plus class="h-3.5 w-3.5" />
                                         Добавить счёт
                                     </button>
                                 </div>
-                                <div
-                                    v-if="form.is_non_resident"
-                                    class="mb-4 space-y-3 rounded border border-zinc-200 bg-zinc-50/80 p-3 dark:border-zinc-700 dark:bg-zinc-900/50"
-                                >
-                                    <div class="text-xs font-medium text-zinc-800 dark:text-zinc-200">Банк-корреспондент</div>
-                                    <div class="space-y-2">
-                                        <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Наименование банка-корреспондента</label>
-                                        <input
-                                            v-model="form.non_resident_corr_bank_name"
-                                            type="text"
-                                            :class="crmFieldFluid"
-                                        />
-                                    </div>
-                                    <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-                                        <div class="space-y-2">
-                                            <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">SWIFT / BIC</label>
-                                            <input
-                                                v-model="form.non_resident_corr_bank_swift"
-                                                type="text"
-                                                maxlength="11"
-                                                class="w-full uppercase border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-50"
-                                                @input="form.non_resident_corr_bank_swift = String(form.non_resident_corr_bank_swift || '').toUpperCase().replace(/\s+/g, '')"
-                                            />
-                                        </div>
-                                        <div class="space-y-2">
-                                            <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">CNAPS CODE</label>
-                                            <input
-                                                v-model="form.cnaps_code"
-                                                type="text"
-                                                maxlength="20"
-                                                inputmode="numeric"
-                                                autocomplete="off"
-                                                :class="crmFieldFluid"
-                                                @input="form.cnaps_code = String(form.cnaps_code || '').replace(/\D/g, '')"
-                                            />
-                                        </div>
-                                    </div>
-                                    <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-                                        <div class="space-y-2">
-                                            <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Расчётный счёт</label>
-                                            <input
-                                                v-model="form.non_resident_corr_settlement_account"
-                                                type="text"
-                                                maxlength="34"
-                                                inputmode="numeric"
-                                                autocomplete="off"
-                                                :class="crmFieldFluid"
-                                                @input="form.non_resident_corr_settlement_account = String(form.non_resident_corr_settlement_account || '').replace(/\D/g, '')"
-                                            />
-                                        </div>
-                                        <div class="space-y-2">
-                                            <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Счёт в банке-корреспонденте</label>
-                                            <input
-                                                v-model="form.non_resident_corr_bank_account"
-                                                type="text"
-                                                :class="crmFieldFluid"
-                                            />
-                                        </div>
-                                    </div>
-                                    <p v-if="form.errors.non_resident_corr_bank_name" class="text-xs text-rose-600">{{ form.errors.non_resident_corr_bank_name }}</p>
-                                    <p v-if="form.errors.non_resident_corr_bank_swift" class="text-xs text-rose-600">{{ form.errors.non_resident_corr_bank_swift }}</p>
-                                    <p v-if="form.errors.non_resident_corr_settlement_account" class="text-xs text-rose-600">{{ form.errors.non_resident_corr_settlement_account }}</p>
-                                    <p v-if="form.errors.non_resident_corr_bank_account" class="text-xs text-rose-600">{{ form.errors.non_resident_corr_bank_account }}</p>
-                                    <p v-if="form.errors.cnaps_code" class="text-xs text-rose-600">{{ form.errors.cnaps_code }}</p>
-                                </div>
+                                <p v-if="form.errors.cnaps_code" class="mb-3 text-xs text-rose-600">{{ form.errors.cnaps_code }}</p>
                                 <div class="space-y-4">
                                     <div
                                         v-for="(account, bankIndex) in form.bank_accounts"
@@ -3545,7 +3612,12 @@ function goToPage(pageNumber) {
                                             </div>
                                             <div class="space-y-2">
                                                 <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Страна банка</label>
-                                                <input v-model="account.country_code" type="text" maxlength="2" class="w-full uppercase border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-50" @input="account.country_code = String(account.country_code || '').toUpperCase().slice(0, 2)" />
+                                                <CountrySearchSelect
+                                                    v-model="account.country_code"
+                                                    :options="countryOptions"
+                                                    placeholder="Страна банка"
+                                                    input-class="w-full border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-50"
+                                                />
                                             </div>
                                             <div class="space-y-2">
                                                 <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Валюта</label>
@@ -3562,7 +3634,7 @@ function goToPage(pageNumber) {
                                             <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Банк</label>
                                             <input v-model="account.bank_name" type="text" :class="crmFieldFluid" />
                                         </div>
-                                        <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+                                        <div v-if="String(account.country_code || 'RU').toUpperCase() === 'RU'" class="grid grid-cols-1 gap-3 md:grid-cols-2">
                                             <div class="space-y-2">
                                                 <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">БИК</label>
                                                 <input v-model="account.bik" type="text" maxlength="9" :class="crmFieldFluid" @input="account.bik = String(account.bik || '').replace(/\\D/g, ''); scheduleBankLookup(bankIndex)" />
@@ -3570,19 +3642,68 @@ function goToPage(pageNumber) {
                                                 <div v-if="bankLookupErrors[bankIndex]" class="text-xs text-rose-600">{{ bankLookupErrors[bankIndex] }}</div>
                                             </div>
                                             <div class="space-y-2">
-                                                <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">IBAN</label>
-                                                <input v-model="account.iban" type="text" class="w-full uppercase border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-50" @input="account.iban = String(account.iban || '').toUpperCase().replace(/\\s+/g, '')" />
-                                            </div>
-                                        </div>
-                                        <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-                                            <div class="space-y-2">
-                                                <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Расчётный счёт / Account</label>
-                                                <input v-model="account.account_number" type="text" :class="crmFieldFluid" @input="account.account_number = String(account.account_number || '').replace(/\\s+/g, '')" />
-                                            </div>
-                                            <div class="space-y-2">
                                                 <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Корр. счёт</label>
                                                 <input v-model="account.correspondent_account" type="text" :class="crmFieldFluid" @input="account.correspondent_account = String(account.correspondent_account || '').replace(/\\D/g, '')" />
                                             </div>
+                                        </div>
+                                        <div v-if="!['RU', 'CN'].includes(String(account.country_code || 'RU').toUpperCase())" class="space-y-2">
+                                            <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">IBAN</label>
+                                            <input v-model="account.iban" type="text" class="w-full uppercase border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-50" @input="account.iban = String(account.iban || '').toUpperCase().replace(/\\s+/g, '')" />
+                                        </div>
+                                        <div v-if="String(account.country_code || 'RU').toUpperCase() !== 'KZ'" class="space-y-2">
+                                            <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">{{ String(account.country_code || 'RU').toUpperCase() === 'RU' ? 'Расчётный счёт' : 'Номер счёта' }}</label>
+                                            <input
+                                                v-model="account.account_number"
+                                                type="text"
+                                                :class="crmFieldFluid"
+                                                @input="account.account_number = normalizeBankAccountNumber(account.account_number, account.country_code)"
+                                            />
+                                        </div>
+                                        <div v-if="String(account.country_code || 'RU').toUpperCase() === 'CN'" class="space-y-2">
+                                            <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">CNAPS CODE</label>
+                                            <input
+                                                v-model="form.cnaps_code"
+                                                type="text"
+                                                maxlength="20"
+                                                inputmode="numeric"
+                                                autocomplete="off"
+                                                :class="crmFieldFluid"
+                                                @input="form.cnaps_code = String(form.cnaps_code || '').replace(/\D/g, '')"
+                                            />
+                                        </div>
+                                        <div class="space-y-3 rounded border border-zinc-200 bg-zinc-50/80 p-3 dark:border-zinc-700 dark:bg-zinc-900/50">
+                                            <div class="text-xs font-medium text-zinc-800 dark:text-zinc-200">Банк-корреспондент</div>
+                                            <div class="space-y-2">
+                                                <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Наименование банка-корреспондента</label>
+                                                <input v-model="account.non_resident_corr_bank_name" type="text" :class="crmFieldFluid" />
+                                            </div>
+                                            <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+                                                <div class="space-y-2">
+                                                    <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">SWIFT / BIC</label>
+                                                    <input
+                                                        v-model="account.non_resident_corr_bank_swift"
+                                                        type="text"
+                                                        maxlength="11"
+                                                        class="w-full uppercase border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-50"
+                                                        @input="account.non_resident_corr_bank_swift = String(account.non_resident_corr_bank_swift || '').toUpperCase().replace(/\s+/g, '')"
+                                                    />
+                                                </div>
+                                                <div class="space-y-2">
+                                                    <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Расчётный счёт</label>
+                                                    <input
+                                                        v-model="account.non_resident_corr_settlement_account"
+                                                        type="text"
+                                                        maxlength="34"
+                                                        :class="crmFieldFluid"
+                                                        @input="account.non_resident_corr_settlement_account = String(account.non_resident_corr_settlement_account || '').replace(/\s+/g, '')"
+                                                    />
+                                                </div>
+                                            </div>
+                                            <div class="space-y-2">
+                                                <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Счёт в банке-корреспонденте</label>
+                                                <input v-model="account.non_resident_corr_bank_account" type="text" :class="crmFieldFluid" />
+                                            </div>
+                                            <p v-if="form.errors[`bank_accounts.${bankIndex}.non_resident_corr_bank_swift`]" class="text-xs text-rose-600">{{ form.errors[`bank_accounts.${bankIndex}.non_resident_corr_bank_swift`] }}</p>
                                         </div>
                                                                             </div>
 </div>

@@ -2,6 +2,7 @@
 import { inject } from 'vue';
 import PaymentTermsWizardBlock from '@/Pages/Orders/Components/PaymentTermsWizardBlock.vue';
 import { ORDER_WIZARD_FINANCE_TAB_KEY } from '@/support/orderWizardFinanceTabKey.js';
+import { taxIdSearchLine } from '@/support/contractorPartyAutofill.js';
 
 const {
     form,
@@ -154,7 +155,7 @@ const {
                             :value="additionalCostSearchValue(row.id)"
                             type="text"
                             autocomplete="off"
-                            placeholder="Название или ИНН"
+                            placeholder="Название, ИНН или номер"
                             :class="crmFieldFluid"
                             @input="setAdditionalCostSearchValue(row.id, $event.target.value)"
                             @focus="setAdditionalCostResultsVisible(row.id, true)"
@@ -172,7 +173,7 @@ const {
                                 @mousedown.prevent="selectAdditionalCostContractor(index, contractor)"
                             >
                                 <div class="font-medium">{{ contractor.name }}</div>
-                                <div v-if="contractor.inn" class="text-xs text-zinc-500">ИНН {{ contractor.inn }}</div>
+                                <div v-if="contractor.inn" class="text-xs text-zinc-500">{{ taxIdSearchLine(contractor) }}</div>
                             </button>
                         </div>
                     </div>
