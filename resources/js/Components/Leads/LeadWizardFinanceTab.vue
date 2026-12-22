@@ -11,6 +11,7 @@ import {
     updateLeadOffer,
 } from '@/support/leadWizardPerformers.js';
 import { crmBtnSecondary, crmFieldFluid, crmLabel } from '@/support/crmUi.js';
+import { taxIdSearchLine } from '@/support/contractorPartyAutofill.js';
 
 const performers = defineModel('performers', { type: Array, default: () => [] });
 const calculatedCost = defineModel('calculatedCost', { type: [Number, String, null], default: null });
@@ -226,7 +227,7 @@ const costHint = computed(() => {
                                 @click="selectCarrier(legIndex, offer.id, contractor)"
                             >
                                 <span class="text-sm font-medium">{{ contractor.name }}</span>
-                                <span class="text-xs text-zinc-500">{{ contractor.inn || 'Без ИНН' }}</span>
+                                <span class="text-xs text-zinc-500">{{ taxIdSearchLine(contractor) }}</span>
                             </button>
                         </div>
                     </div>

@@ -43,6 +43,8 @@ class ContractorReconciliationService
                 'id' => $contractor->id,
                 'name' => $this->contractorDisplayName($contractor),
                 'inn' => $contractor->inn,
+                'registration_country' => $contractor->registration_country,
+                'is_non_resident' => (bool) $contractor->is_non_resident,
                 'type' => $contractorType !== '' ? $contractorType : 'both',
             ],
             'show_as_customer' => in_array($contractorType, ['customer', 'both'], true),
@@ -519,11 +521,13 @@ class ContractorReconciliationService
         return Contractor::query()
             ->orderByRaw("COALESCE(NULLIF(TRIM(name), ''), full_name)")
             ->limit(500)
-            ->get(['id', 'name', 'full_name', 'inn'])
+            ->get(['id', 'name', 'full_name', 'inn', 'registration_country', 'is_non_resident'])
             ->map(fn (Contractor $contractor): array => [
                 'id' => $contractor->id,
                 'label' => $this->contractorDisplayName($contractor),
                 'inn' => $contractor->inn,
+                'registration_country' => $contractor->registration_country,
+                'is_non_resident' => (bool) $contractor->is_non_resident,
                 'type' => strtolower(trim((string) ($contractor->type ?? 'both'))) ?: 'both',
             ]);
     }

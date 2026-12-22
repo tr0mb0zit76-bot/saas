@@ -26,6 +26,20 @@ export function taxIdLabelForCountry(country) {
     return 'Налоговый номер';
 }
 
+export function taxIdLabelForContractor(contractor) {
+    const country = contractor?.registration_country
+        || (contractor?.is_non_resident ? '' : 'RU');
+
+    return taxIdLabelForCountry(country);
+}
+
+export function taxIdSearchLine(contractor) {
+    const label = taxIdLabelForContractor(contractor);
+    const value = String(contractor?.inn ?? '').trim();
+
+    return value === '' ? `Без ${label}` : `${label} ${value}`;
+}
+
 export function kazakhstanTaxIdHint(value) {
     const digits = String(value ?? '').replace(/\D/g, '');
 

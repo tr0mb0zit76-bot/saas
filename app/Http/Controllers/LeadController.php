@@ -280,6 +280,8 @@ class LeadController extends Controller
                 'id' => $contractor->id,
                 'name' => $contractor->name,
                 'inn' => $contractor->inn,
+                'registration_country' => $contractor->registration_country,
+                'is_non_resident' => (bool) $contractor->is_non_resident,
                 'phone' => $contractor->phone,
                 'email' => $contractor->email,
                 'type' => $contractor->type,
@@ -778,6 +780,12 @@ class LeadController extends Controller
 
         if (Schema::hasColumn('contractors', 'is_own_company')) {
             $contractorColumns[] = 'is_own_company';
+        }
+
+        foreach (['registration_country', 'is_non_resident'] as $column) {
+            if (Schema::hasColumn('contractors', $column)) {
+                $contractorColumns[] = $column;
+            }
         }
 
         $contractors = Contractor::query()

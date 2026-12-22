@@ -311,6 +311,7 @@ import {
     crmGridToolbarBtn,
     crmModalPanel,
 } from '@/support/crmUi.js';
+import { taxIdSearchLine } from '@/support/contractorPartyAutofill.js';
 import {
   CRM_AG_GRID_DENSITY_CHANGED,
   readPersistedAgGridDensity,
@@ -359,7 +360,7 @@ const fallbackColumns = [
   { field: 'status_text', label: 'Статус', width: 130, minWidth: 110, type: null },
   { field: 'activity_types_label', label: 'Вид деятельности', width: 220, minWidth: 180, type: null },
   { field: 'type_label', label: 'Тип контрагента', width: 160, minWidth: 140, type: null },
-  { field: 'inn', label: 'ИНН', width: 140, minWidth: 120, type: null },
+  { field: 'inn', label: 'ИНН / номер', width: 190, minWidth: 150, type: null },
   { field: 'primary_contact', label: 'Основной контакт', width: 220, minWidth: 180, type: null },
   { field: 'owner_name', label: 'Владелец', width: 180, minWidth: 140, type: null },
 ];
@@ -645,7 +646,11 @@ const dynamicColumnDefs = computed(() => {
       resizable: true,
       suppressSizeToFit: true,
       floatingFilter: false,
-      valueFormatter: (params) => formatValue(params.value, column.type),
+      valueFormatter: (params) => (
+        column.field === 'inn'
+          ? (params.data?.inn ? taxIdSearchLine(params.data) : '')
+          : formatValue(params.value, column.type)
+      ),
     };
 
     if (CONTRACTORS_SET_FILTER_FIELDS.has(column.field)) {

@@ -202,7 +202,7 @@
                                 v-model="counterpartySearch"
                                 type="text"
                                 :class="crmFieldFluid"
-                                placeholder="Поиск по названию, ИНН, телефону, email"
+                                placeholder="Поиск по названию, ИНН или номеру, телефону, email"
                                 @focus="showCounterpartyResults = true"
                                 @blur="hideCounterpartyResultsWithDelay"
                             />
@@ -227,7 +227,7 @@
                                     @click="selectCounterparty(contractor)"
                                 >
                                     <span class="text-sm font-medium">{{ contractor.name }}</span>
-                                    <span class="text-xs text-zinc-500">{{ contractor.inn || 'Без ИНН' }}</span>
+                                    <span class="text-xs text-zinc-500">{{ taxIdSearchLine(contractor) }}</span>
                                 </button>
                                 <button
                                     v-if="counterpartySearch.trim().length >= MIN_CONTRACTOR_QUERY_LENGTH && combinedCounterpartyResults.length === 0 && !isSearchingCounterparties"
@@ -481,6 +481,7 @@ import {
     kazakhstanTaxIdHint,
     normalizedContractorInn,
     taxIdLabelForCountry,
+    taxIdSearchLine,
 } from '@/support/contractorPartyAutofill.js';
 import { warnIfDocumentExceedsBudget } from '@/support/documentUploadClientCheck.js';
 import { normalizeLeadCargoItems } from '@/support/leadWizardCargo.js';

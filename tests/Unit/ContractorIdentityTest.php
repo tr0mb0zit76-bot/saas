@@ -51,6 +51,11 @@ class ContractorIdentityTest extends TestCase
         $this->assertSame([null, true], ContractorIdentity::resolveRegistration('', true));
         $this->assertTrue(ContractorIdentity::isRussianResident('RU'));
         $this->assertFalse(ContractorIdentity::isRussianResident(null, true));
+        $this->assertSame('ИНН', ContractorIdentity::taxIdLabel('RU'));
+        $this->assertSame('ИНН', ContractorIdentity::taxIdLabel(null, false));
+        $this->assertSame('БИН / ИИН', ContractorIdentity::taxIdLabel('KZ'));
+        $this->assertSame('Налоговый номер', ContractorIdentity::taxIdLabel('CN'));
+        $this->assertSame('Налоговый номер', ContractorIdentity::taxIdLabel(null, true));
     }
 
     #[Test]

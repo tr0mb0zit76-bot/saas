@@ -78,6 +78,21 @@ final class ContractorIdentity
         return ! $resolvedNonResident;
     }
 
+    public static function taxIdLabel(mixed $country, bool $nonResident = false): string
+    {
+        $code = strtoupper(trim((string) ($country ?? '')));
+
+        if ($code === '' && ! $nonResident) {
+            $code = 'RU';
+        }
+
+        return match ($code) {
+            'RU' => 'ИНН',
+            'KZ' => 'БИН / ИИН',
+            default => 'Налоговый номер',
+        };
+    }
+
     public static function normalizeBankAccountNumber(mixed $value, mixed $countryCode): ?string
     {
         $raw = trim((string) ($value ?? ''));

@@ -408,6 +408,12 @@ class ContractorController extends Controller
                 'full_name' => Schema::hasColumn('contractors', 'full_name') ? $contractor->full_name : null,
                 'type' => $contractor->type,
                 'inn' => $contractor->inn,
+                'registration_country' => Schema::hasColumn('contractors', 'registration_country')
+                    ? $contractor->registration_country
+                    : null,
+                'is_non_resident' => Schema::hasColumn('contractors', 'is_non_resident')
+                    ? (bool) $contractor->is_non_resident
+                    : false,
                 'phone' => $contractor->phone,
                 'email' => $contractor->email,
                 'is_active' => $contractor->is_active,
@@ -528,6 +534,12 @@ class ContractorController extends Controller
                     'type' => $contractor->type,
                     'type_label' => $this->contractorTypeLabel($contractor->type),
                     'inn' => $contractor->inn,
+                    'registration_country' => Schema::hasColumn('contractors', 'registration_country')
+                        ? $contractor->registration_country
+                        : null,
+                    'is_non_resident' => Schema::hasColumn('contractors', 'is_non_resident')
+                        ? (bool) $contractor->is_non_resident
+                        : false,
                     'phone' => $primary['phone'],
                     'email' => $contractor->email,
                     'is_active' => $contractor->is_active,

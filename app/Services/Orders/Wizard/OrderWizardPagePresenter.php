@@ -257,6 +257,8 @@ class OrderWizardPagePresenter
             'account_number',
             'correspondent_account',
             'bank_accounts',
+            'registration_country',
+            'is_non_resident',
             'signer_name_nominative',
             'signer_name_prepositional',
             'signer_authority_basis',

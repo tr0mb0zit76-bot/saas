@@ -242,6 +242,8 @@ class OrderWizardController extends Controller
                 'id' => $contractor->id,
                 'name' => $contractor->name,
                 'inn' => $contractor->inn,
+                'registration_country' => $contractor->registration_country,
+                'is_non_resident' => (bool) $contractor->is_non_resident,
                 'phone' => $contractor->phone,
                 'email' => $contractor->email,
                 'type' => $contractor->type,

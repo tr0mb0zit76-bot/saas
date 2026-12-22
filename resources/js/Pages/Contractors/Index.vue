@@ -61,6 +61,7 @@ import {
     normalizedContractorInn,
     isNonResidentRegistrationCountry,
     taxIdLabelForCountry,
+    taxIdLabelForContractor,
     kazakhstanTaxIdHint,
 } from '@/support/contractorPartyAutofill.js';
 
@@ -2348,7 +2349,7 @@ function goToPage(pageNumber) {
 
             <div class="grid grid-cols-2 gap-3 text-xs text-zinc-600 dark:text-zinc-300">
                 <div>
-                    <div class="text-zinc-400 dark:text-zinc-500">ИНН</div>
+                    <div class="text-zinc-400 dark:text-zinc-500">{{ taxIdLabelForContractor(selectedContractor) }}</div>
                     <div class="mt-1">{{ selectedContractor.inn || '—' }}</div>
                 </div>
                 <div>
@@ -2372,7 +2373,7 @@ function goToPage(pageNumber) {
                 <input
                     v-model="search"
                     type="text"
-                    placeholder="Поиск по названию, ИНН, телефону"
+                    placeholder="Поиск по названию, ИНН или номеру, телефону"
                     class="w-full rounded-2xl border border-zinc-300 bg-white py-3 pl-10 pr-4 text-sm outline-none focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-50"
                 />
             </div>
@@ -2411,7 +2412,7 @@ function goToPage(pageNumber) {
 
                 <div class="mt-4 grid grid-cols-2 gap-3 text-xs text-zinc-600 dark:text-zinc-300">
                     <div>
-                        <div class="text-zinc-400 dark:text-zinc-500">ИНН</div>
+                        <div class="text-zinc-400 dark:text-zinc-500">{{ taxIdLabelForContractor(contractor) }}</div>
                         <div class="mt-1">{{ contractor.inn || '—' }}</div>
                     </div>
                     <div>
@@ -2487,7 +2488,7 @@ function goToPage(pageNumber) {
                                 {{ isCreating ? 'Новый контрагент' : (selectedContractor?.name || 'Карточка контрагента') }}
                             </h1>
                             <div class="mt-1 flex flex-wrap gap-3 text-sm text-zinc-500 dark:text-zinc-400">
-                                <span v-if="selectedContractor?.inn">ИНН {{ selectedContractor.inn }}</span>
+                                <span v-if="selectedContractor?.inn">{{ taxIdLabelForContractor(selectedContractor) }} {{ selectedContractor.inn }}</span>
                                 <span v-if="selectedContractor?.phone">{{ selectedContractor.phone }}</span>
                                 <span v-if="selectedContractor?.email">{{ selectedContractor.email }}</span>
                                 <span v-if="selectedContractorId !== null">Заказы: {{ totalOrdersCount }}</span>
@@ -3238,7 +3239,7 @@ function goToPage(pageNumber) {
                                         </button>
                                     </div>
 
-                                    <div v-if="!selectedContractor?.inn" class="text-xs text-zinc-500 dark:text-zinc-400">Укажите ИНН в реквизитах — без него скоринг недоступен.</div>
+                                    <div v-if="!selectedContractor?.inn" class="text-xs text-zinc-500 dark:text-zinc-400">Укажите {{ taxIdLabelForContractor(selectedContractor) }} в реквизитах — без него скоринг недоступен.</div>
 
                                     <div v-else-if="contractorScoringLoading" class="text-xs text-zinc-500 dark:text-zinc-400">Загрузка данных...</div>
 
@@ -3546,18 +3547,6 @@ function goToPage(pageNumber) {
                                                 @input="form.non_resident_corr_bank_swift = String(form.non_resident_corr_bank_swift || '').toUpperCase().replace(/\s+/g, '')"
                                             />
                                         </div>
-                                        <div v-if="hasChineseBankAccount" class="space-y-2">
-                                            <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">CNAPS CODE</label>
-                                            <input
-                                                v-model="form.cnaps_code"
-                                                type="text"
-                                                maxlength="20"
-                                                inputmode="numeric"
-                                                autocomplete="off"
-                                                :class="crmFieldFluid"
-                                                @input="form.cnaps_code = String(form.cnaps_code || '').replace(/\D/g, '')"
-                                            />
-                                        </div>
                                     </div>
                                     <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
                                         <div class="space-y-2">
@@ -3678,6 +3667,18 @@ function goToPage(pageNumber) {
                                                 type="text"
                                                 :class="crmFieldFluid"
                                                 @input="account.account_number = normalizeBankAccountNumber(account.account_number, account.country_code)"
+                                            />
+                                        </div>
+                                        <div v-if="String(account.country_code || 'RU').toUpperCase() === 'CN'" class="space-y-2">
+                                            <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">CNAPS CODE</label>
+                                            <input
+                                                v-model="form.cnaps_code"
+                                                type="text"
+                                                maxlength="20"
+                                                inputmode="numeric"
+                                                autocomplete="off"
+                                                :class="crmFieldFluid"
+                                                @input="form.cnaps_code = String(form.cnaps_code || '').replace(/\D/g, '')"
                                             />
                                         </div>
                                                                             </div>

@@ -177,6 +177,15 @@ class ContractorNonResidentInnTest extends TestCase
 
         Http::assertNothingSent();
 
+        $duplicate = $this->actingAs($admin)->getJson(route('contractors.duplicate-check', [
+            'inn' => '123456789012',
+            'registration_country' => 'KZ',
+        ]));
+        $duplicate->assertOk();
+        $duplicate->assertJsonPath('duplicate', true);
+        $this->assertStringContainsString('БИН / ИИН 123456789012', (string) $duplicate->json('message'));
+        $this->assertStringNotContainsString('ИНН 123456789012', (string) $duplicate->json('message'));
+
         $contractor = Contractor::query()->where('name', 'ТОО Казахстан')->firstOrFail();
         $this->actingAs($admin);
         $scoring = $this->actingAs($admin)->getJson(route('contractors.scoring', $contractor));

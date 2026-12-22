@@ -58,28 +58,32 @@ final class ContractorDuplicateGuard
     {
         $visible = self::isVisibleTo($user, $existing);
         $innLabel = $existing->inn !== null && $existing->inn !== '' ? $existing->inn : '—';
-        $matchedLabel = $matchedBy === 'name' ? 'названием' : 'ИНН';
+        $taxIdName = ContractorIdentity::taxIdLabel($existing->registration_country, (bool) $existing->is_non_resident);
+        $matchedLabel = $matchedBy === 'name' ? 'названием' : $taxIdName;
 
         if ($visible) {
             return sprintf(
-                'Контрагент с таким %s уже есть в вашем реестре: «%s» (ИНН %s). Откройте существующую карточку вместо создания новой.',
+                'Контрагент с таким %s уже есть в вашем реестре: «%s» (%s %s). Откройте существующую карточку вместо создания новой.',
                 $matchedLabel,
                 $existing->name,
+                $taxIdName,
                 $innLabel,
             );
         }
 
         if ($existing->owner_id === null) {
             return sprintf(
-                'Контрагент «%s» (ИНН %s) уже есть в базе, но без назначенного владельца — поэтому не отображается в вашем реестре. Обратитесь к администратору, чтобы назначить владельца или открыть карточку.',
+                'Контрагент «%s» (%s %s) уже есть в базе, но без назначенного владельца — поэтому не отображается в вашем реестре. Обратитесь к администратору, чтобы назначить владельца или открыть карточку.',
                 $existing->name,
+                $taxIdName,
                 $innLabel,
             );
         }
 
         return sprintf(
-            'Контрагент «%s» (ИНН %s) уже есть в базе и закреплён за другим пользователем — поэтому не отображается в вашем реестре.',
+            'Контрагент «%s» (%s %s) уже есть в базе и закреплён за другим пользователем — поэтому не отображается в вашем реестре.',
             $existing->name,
+            $taxIdName,
             $innLabel,
         );
     }
