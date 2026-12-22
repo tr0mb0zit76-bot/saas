@@ -401,12 +401,16 @@
                         placeholder="Название"
                         :class="`${crmFieldFluid} md:col-span-2`"
                     />
-                    <input v-model="counterpartyForm.inn" type="text" placeholder="ИНН" :class="crmFieldFluid" />
-                    <input v-model="counterpartyForm.kpp" type="text" placeholder="КПП" :class="crmFieldFluid" />
-                    <label class="inline-flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300 md:col-span-2">
-                        <input v-model="counterpartyForm.is_non_resident" type="checkbox" class="rounded border-zinc-300" />
-                        Нерезидент
-                    </label>
+                    <div class="md:col-span-2">
+                        <CountrySearchSelect
+                            v-model="counterpartyForm.registration_country"
+                            :options="countryOptions"
+                            placeholder="Страна регистрации"
+                        />
+                    </div>
+                    <input v-model="counterpartyForm.inn" type="text" :placeholder="taxIdLabelForCountry(counterpartyForm.registration_country)" :class="crmFieldFluid" />
+                    <input v-if="!counterpartyForm.is_non_resident" v-model="counterpartyForm.kpp" type="text" placeholder="КПП" :class="crmFieldFluid" />
+                    <p v-if="counterpartyForm.registration_country === 'KZ'" class="text-xs text-amber-700 dark:text-amber-300 md:col-span-2">{{ kazakhstanTaxIdHint(counterpartyForm.inn) }}</p>
                     <input v-model="counterpartyForm.address" type="text" placeholder="Адрес" :class="`${crmFieldFluid} md:col-span-2`" />
                     <input v-model="counterpartyForm.phone" type="text" placeholder="Телефон" :class="crmFieldFluid" />
                     <input v-model="counterpartyForm.email" type="email" placeholder="Email" :class="crmFieldFluid" />
@@ -469,10 +473,14 @@ import {
     normalizeLeadPerformers,
     syncLeadRoutePointsFromPerformers,
 } from '@/support/leadWizardPerformers.js';
+import CountrySearchSelect from '@/Components/Contractors/CountrySearchSelect.vue';
 import {
     ensureContractorPartyAutofill,
     isCompleteContractorInn,
+    isNonResidentRegistrationCountry,
+    kazakhstanTaxIdHint,
     normalizedContractorInn,
+    taxIdLabelForCountry,
 } from '@/support/contractorPartyAutofill.js';
 import { warnIfDocumentExceedsBudget } from '@/support/documentUploadClientCheck.js';
 import { normalizeLeadCargoItems } from '@/support/leadWizardCargo.js';
@@ -516,6 +524,10 @@ const props = defineProps({
     sourceOptions: Array,
     transportTypeOptions: Array,
     currencyOptions: Array,
+    countryOptions: {
+        type: Array,
+        default: () => [],
+    },
     paymentFormOptions: {
         type: Array,
         default: () => [],
@@ -848,6 +860,14 @@ const counterpartyForm = useForm({
     contact_person: '',
     type: 'customer',
     is_non_resident: false,
+    registration_country: 'RU',
+});
+
+watch(() => counterpartyForm.registration_country, (country) => {
+    counterpartyForm.is_non_resident = isNonResidentRegistrationCountry(country, false);
+    if (String(country ?? '').toUpperCase() === 'KZ' && counterpartyForm.inn) {
+        counterpartyForm.inn = String(counterpartyForm.inn).replace(/\D/g, '');
+    }
 });
 
 const filteredCounterparties = computed(() => {
@@ -1095,7 +1115,6 @@ async function openLeadCounterpartyModal() {
         counterpartyForm.name = '';
     } else if (/[A-Za-z]/.test(searchTrimmed)) {
         counterpartyForm.inn = normalizedContractorInn(searchTrimmed, true);
-        counterpartyForm.is_non_resident = true;
         counterpartyForm.name = '';
     } else {
         counterpartyForm.name = searchTrimmed;

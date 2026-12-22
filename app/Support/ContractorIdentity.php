@@ -49,4 +49,53 @@ final class ContractorIdentity
     {
         return self::preservesForeignTaxId($value, $nonResident);
     }
+
+    /**
+     * Country wins when it is set. An empty country keeps a legacy non-resident
+     * flag; otherwise a missing country means Russia.
+     *
+     * @return array{0: string|null, 1: bool}
+     */
+    public static function resolveRegistration(mixed $country, bool $requestedNonResident = false): array
+    {
+        $code = strtoupper(trim((string) ($country ?? '')));
+
+        if ($code === '') {
+            if ($requestedNonResident) {
+                return [null, true];
+            }
+
+            return ['RU', false];
+        }
+
+        return [$code, $code !== 'RU'];
+    }
+
+    public static function isRussianResident(mixed $country, bool $nonResident = false): bool
+    {
+        [, $resolvedNonResident] = self::resolveRegistration($country, $nonResident);
+
+        return ! $resolvedNonResident;
+    }
+
+    public static function normalizeBankAccountNumber(mixed $value, mixed $countryCode): ?string
+    {
+        $raw = trim((string) ($value ?? ''));
+
+        if ($raw === '') {
+            return null;
+        }
+
+        $country = strtoupper(trim((string) ($countryCode ?? '')));
+
+        if ($country === '' || $country === 'RU' || $country === 'CN') {
+            $digits = preg_replace('/\D/u', '', $raw) ?? '';
+
+            return $digits === '' ? null : $digits;
+        }
+
+        $kept = preg_replace('/\s+/u', '', $raw) ?? '';
+
+        return $kept === '' ? null : $kept;
+    }
 }

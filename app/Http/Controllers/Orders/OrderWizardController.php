@@ -207,7 +207,7 @@ class OrderWizardController extends Controller
                 $request->input('inn'),
                 $request->boolean('is_non_resident'),
             ),
-            'kpp' => $request->string('kpp')->toString() ?: null,
+            'kpp' => $request->boolean('is_non_resident') ? null : ($request->string('kpp')->toString() ?: null),
             'legal_address' => $request->string('address')->toString() ?: null,
             'actual_address' => $request->string('address')->toString() ?: null,
             'phone' => $request->string('phone')->toString() ?: null,
@@ -221,6 +221,10 @@ class OrderWizardController extends Controller
 
         if (Schema::hasColumn('contractors', 'is_non_resident')) {
             $attributes['is_non_resident'] = $request->boolean('is_non_resident');
+        }
+
+        if (Schema::hasColumn('contractors', 'registration_country')) {
+            $attributes['registration_country'] = $request->input('registration_country');
         }
 
         if (Schema::hasColumn('contractors', 'is_own_company')) {

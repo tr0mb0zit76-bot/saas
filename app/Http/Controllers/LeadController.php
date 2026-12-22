@@ -49,6 +49,7 @@ use App\Support\AtiDictionaryOptionCatalog;
 use App\Support\CardSmartLinksResolver;
 use App\Support\ContractorDecisionMakerLabel;
 use App\Support\ContractorIdentity;
+use App\Support\CountryDictionary;
 use App\Support\CurrencyDictionary;
 use App\Support\LeadCargoItemPayloadNormalizer;
 use App\Support\LeadCloseOutcomeFlagCatalog;
@@ -240,7 +241,7 @@ class LeadController extends Controller
                 $request->input('inn'),
                 $request->boolean('is_non_resident'),
             ),
-            'kpp' => $request->string('kpp')->toString() ?: null,
+            'kpp' => $request->boolean('is_non_resident') ? null : ($request->string('kpp')->toString() ?: null),
             'legal_address' => $request->string('address')->toString() ?: null,
             'actual_address' => $request->string('address')->toString() ?: null,
             'phone' => $request->string('phone')->toString() ?: null,
@@ -254,6 +255,10 @@ class LeadController extends Controller
 
         if (Schema::hasColumn('contractors', 'is_non_resident')) {
             $attributes['is_non_resident'] = $request->boolean('is_non_resident');
+        }
+
+        if (Schema::hasColumn('contractors', 'registration_country')) {
+            $attributes['registration_country'] = $request->input('registration_country');
         }
 
         if (! $request->boolean('is_non_resident')) {
@@ -797,6 +802,7 @@ class LeadController extends Controller
                 ['value' => 'rail', 'label' => 'Ж/д'],
             ],
             'currencyOptions' => CurrencyDictionary::options(),
+            'countryOptions' => CountryDictionary::options(),
             'paymentFormOptions' => PaymentFormDictionary::options(),
             'printFormTemplateOptions' => $this->availableCommercialTemplates($selectedLead)->values(),
             'proposalHtmlTemplateOptions' => $this->availableProposalHtmlTemplates()->values(),

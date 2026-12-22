@@ -82,6 +82,7 @@ class Contractor extends Model
         'verified_at',
         'is_own_company',
         'is_non_resident',
+        'registration_country',
         'has_english_requisites',
         'name_en',
         'full_name_en',

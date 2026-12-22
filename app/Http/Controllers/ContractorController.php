@@ -26,9 +26,11 @@ use App\Services\PrintForm\ContractorPrintFormProfileResolver;
 use App\Support\CarrierRateFromFinancialTerms;
 use App\Support\CompanyStaffDirectory;
 use App\Support\ContractorDuplicateGuard;
+use App\Support\ContractorIdentity;
 use App\Support\ContractorPortraitDictionary;
 use App\Support\ContractorTableColumns;
 use App\Support\ContractorWorkStatus;
+use App\Support\CountryDictionary;
 use App\Support\CurrencyDictionary;
 use App\Support\EdoProviderDictionary;
 use App\Support\MailSync\MailContractorAllowlist;
@@ -157,7 +159,14 @@ class ContractorController extends Controller
             'inn' => ['nullable', 'string', 'max:20'],
             'name' => ['nullable', 'string', 'max:255'],
             'ignore_id' => ['nullable', 'integer', 'min:1'],
+            'is_non_resident' => ['nullable', 'boolean'],
+            'registration_country' => ['nullable', 'string', 'size:2'],
         ]);
+
+        [, $nonResident] = ContractorIdentity::resolveRegistration(
+            $validated['registration_country'] ?? null,
+            $request->boolean('is_non_resident'),
+        );
 
         return response()->json(
             ContractorDuplicateGuard::checkPayload(
@@ -165,6 +174,7 @@ class ContractorController extends Controller
                 isset($validated['name']) ? (string) $validated['name'] : null,
                 $request->user(),
                 isset($validated['ignore_id']) ? (int) $validated['ignore_id'] : null,
+                $nonResident,
             ),
         );
     }
@@ -276,6 +286,13 @@ class ContractorController extends Controller
             return response()->json([
                 'ok' => false,
                 'message' => 'Скоринг и проверка не применяются к своей компании.',
+            ]);
+        }
+
+        if (! ContractorIdentity::isRussianResident($contractor->registration_country, (bool) $contractor->is_non_resident)) {
+            return response()->json([
+                'ok' => false,
+                'error' => 'Скоринг Checko доступен только для резидентов России.',
             ]);
         }
 
@@ -783,6 +800,7 @@ class ContractorController extends Controller
                 'type' => $type,
             ],
             'currencyOptions' => CurrencyDictionary::options(),
+            'countryOptions' => CountryDictionary::options(),
             'paymentFormOptions' => PaymentFormDictionary::options(),
             'edoProviderOptions' => EdoProviderDictionary::options(),
             'workStatusOptions' => collect(ContractorWorkStatus::manualValues())
@@ -1006,6 +1024,7 @@ class ContractorController extends Controller
             'default_carrier_norms_penalties',
             'bank_accounts',
             'is_non_resident',
+            'registration_country',
             'has_english_requisites',
             'name_en',
             'full_name_en',
@@ -1114,7 +1133,10 @@ class ContractorController extends Controller
             'currency' => blank($row['currency'] ?? null) ? null : strtoupper(trim((string) $row['currency'])),
             'bank_name' => blank($row['bank_name'] ?? null) ? null : trim((string) $row['bank_name']),
             'bik' => blank($row['bik'] ?? null) ? null : preg_replace('/\D/u', '', (string) $row['bik']),
-            'account_number' => blank($row['account_number'] ?? null) ? null : preg_replace('/\D/u', '', (string) $row['account_number']),
+            'account_number' => ContractorIdentity::normalizeBankAccountNumber(
+                $row['account_number'] ?? null,
+                $row['country_code'] ?? 'RU',
+            ),
             'correspondent_account' => blank($row['correspondent_account'] ?? null) ? null : preg_replace('/\D/u', '', (string) $row['correspondent_account']),
             'swift' => blank($row['swift'] ?? null) ? null : strtoupper(trim((string) $row['swift'])),
             'iban' => blank($row['iban'] ?? null) ? null : strtoupper(str_replace(' ', '', trim((string) $row['iban']))),

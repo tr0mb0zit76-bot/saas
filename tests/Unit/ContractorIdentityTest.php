@@ -43,6 +43,25 @@ class ContractorIdentityTest extends TestCase
     }
 
     #[Test]
+    public function it_derives_non_resident_from_registration_country(): void
+    {
+        $this->assertSame(['RU', false], ContractorIdentity::resolveRegistration(null, false));
+        $this->assertSame(['RU', false], ContractorIdentity::resolveRegistration('ru', true));
+        $this->assertSame(['KZ', true], ContractorIdentity::resolveRegistration('kz', false));
+        $this->assertSame([null, true], ContractorIdentity::resolveRegistration('', true));
+        $this->assertTrue(ContractorIdentity::isRussianResident('RU'));
+        $this->assertFalse(ContractorIdentity::isRussianResident(null, true));
+    }
+
+    #[Test]
+    public function it_keeps_letters_in_non_russian_account_numbers(): void
+    {
+        $this->assertSame('KZ86125KZT5004100100', ContractorIdentity::normalizeBankAccountNumber('KZ86 125KZT5004100100', 'KZ'));
+        $this->assertSame('40702810900000000001', ContractorIdentity::normalizeBankAccountNumber('40702 810 9 0000 0000001', 'RU'));
+        $this->assertSame('1234567890', ContractorIdentity::normalizeBankAccountNumber('1234-567890', 'CN'));
+    }
+
+    #[Test]
     public function it_trims_company_name(): void
     {
         $this->assertSame('ООО Ромашка', ContractorIdentity::normalizeName('  ООО Ромашка  '));

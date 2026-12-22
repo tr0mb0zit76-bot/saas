@@ -6,6 +6,7 @@ use App\Rules\DocumentWithinPageBudget;
 use App\Support\ContractorDuplicateGuard;
 use App\Support\ContractorIdentity;
 use App\Support\ContractorWorkStatus;
+use App\Support\CountryDictionary;
 use App\Support\CurrencyDictionary;
 use App\Support\DocumentUploadBudget;
 use App\Support\EdoProviderDictionary;
@@ -106,7 +107,7 @@ class StoreContractorRequest extends FormRequest
             }
 
             if ($key === 'non_resident_corr_settlement_account') {
-                $this->merge([$key => preg_replace('/\D/u', '', (string) $value)]);
+                $this->merge([$key => preg_replace('/\s+/u', '', (string) $value)]);
 
                 continue;
             }
@@ -150,7 +151,10 @@ class StoreContractorRequest extends FormRequest
                         'currency' => isset($account['currency']) ? strtoupper((string) $account['currency']) : null,
                         'bank_name' => isset($account['bank_name']) ? (string) $account['bank_name'] : null,
                         'bik' => isset($account['bik']) ? preg_replace('/\D/u', '', (string) $account['bik']) : null,
-                        'account_number' => isset($account['account_number']) ? preg_replace('/\D/u', '', (string) $account['account_number']) : null,
+                        'account_number' => ContractorIdentity::normalizeBankAccountNumber(
+                            $account['account_number'] ?? null,
+                            $account['country_code'] ?? 'RU',
+                        ),
                         'correspondent_account' => isset($account['correspondent_account']) ? preg_replace('/\D/u', '', (string) $account['correspondent_account']) : null,
                         'swift' => isset($account['swift']) ? strtoupper((string) $account['swift']) : null,
                         'iban' => isset($account['iban']) ? strtoupper(str_replace(' ', '', (string) $account['iban'])) : null,
@@ -167,11 +171,21 @@ class StoreContractorRequest extends FormRequest
             $this->merge(['name' => ContractorIdentity::normalizeName($this->input('name'))]);
         }
 
+        [$registrationCountry, $nonResident] = ContractorIdentity::resolveRegistration(
+            $this->input('registration_country'),
+            $this->boolean('is_non_resident'),
+        );
+
+        $this->merge([
+            'registration_country' => $registrationCountry,
+            'is_non_resident' => $nonResident,
+        ]);
+
         if ($this->has('inn')) {
             $this->merge([
                 'inn' => ContractorIdentity::normalizeInn(
                     $this->input('inn'),
-                    $this->boolean('is_non_resident'),
+                    $nonResident,
                 ),
             ]);
         }
@@ -295,7 +309,7 @@ class StoreContractorRequest extends FormRequest
                 'string',
                 'max:20',
                 function (string $attribute, mixed $value, \Closure $fail): void {
-                    ContractorDuplicateGuard::failIfInnTaken($value, $this->user(), null, $fail);
+                    ContractorDuplicateGuard::failIfInnTaken($value, $this->user(), null, $fail, $this->boolean('is_non_resident'));
                 },
             ],
             'kpp' => ['nullable', 'string', 'max:20'],
@@ -331,7 +345,7 @@ class StoreContractorRequest extends FormRequest
             'bank_accounts.*.currency' => ['nullable', 'string', 'size:3', Rule::in(CurrencyDictionary::allowedCodes())],
             'bank_accounts.*.bank_name' => ['nullable', 'string', 'max:255'],
             'bank_accounts.*.bik' => ['nullable', 'digits:9'],
-            'bank_accounts.*.account_number' => ['nullable', 'digits_between:5,34'],
+            'bank_accounts.*.account_number' => ['nullable', 'string', 'max:34'],
             'bank_accounts.*.correspondent_account' => ['nullable', 'digits_between:5,34'],
             'bank_accounts.*.swift' => ['nullable', 'string', 'min:8', 'max:11'],
             'bank_accounts.*.iban' => ['nullable', 'string', 'min:10', 'max:34'],
@@ -372,6 +386,7 @@ class StoreContractorRequest extends FormRequest
             'is_verified' => ['sometimes', 'boolean'],
             'is_own_company' => ['required', 'boolean'],
             'is_non_resident' => ['nullable', 'boolean'],
+            'registration_country' => ['nullable', 'string', 'size:2', Rule::in(CountryDictionary::codes())],
             'has_english_requisites' => ['nullable', 'boolean'],
             'name_en' => ['nullable', 'string', 'max:255'],
             'full_name_en' => ['nullable', 'string', 'max:255'],
@@ -386,7 +401,7 @@ class StoreContractorRequest extends FormRequest
             'signer_authority_basis_en' => ['nullable', 'string', 'max:255'],
             'non_resident_corr_bank_name' => ['nullable', 'string', 'max:255'],
             'non_resident_corr_bank_swift' => ['nullable', 'string', 'max:11', 'regex:/^[A-Za-z0-9]*$/u'],
-            'non_resident_corr_settlement_account' => ['nullable', 'string', 'max:34', 'regex:/^[0-9]*$/u'],
+            'non_resident_corr_settlement_account' => ['nullable', 'string', 'max:34'],
             'non_resident_corr_bank_account' => ['nullable', 'string', 'max:64'],
             'cnaps_code' => ['nullable', 'string', 'max:20', 'regex:/^[0-9]*$/u'],
             'owner_id' => $this->ownerIdRules(),

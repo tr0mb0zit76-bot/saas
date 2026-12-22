@@ -8,9 +8,9 @@ use Closure;
 
 final class ContractorDuplicateGuard
 {
-    public static function findByInn(?string $inn, ?int $ignoreId = null): ?Contractor
+    public static function findByInn(?string $inn, ?int $ignoreId = null, bool $nonResident = false): ?Contractor
     {
-        $normalized = ContractorIdentity::normalizeInn($inn);
+        $normalized = ContractorIdentity::normalizeInn($inn, $nonResident);
 
         if ($normalized === null) {
             return null;
@@ -95,9 +95,9 @@ final class ContractorDuplicateGuard
      *     open_url: string|null
      * }
      */
-    public static function checkPayload(?string $inn, ?string $name, ?User $user, ?int $ignoreId = null): array
+    public static function checkPayload(?string $inn, ?string $name, ?User $user, ?int $ignoreId = null, bool $nonResident = false): array
     {
-        $existing = self::findByInn($inn, $ignoreId);
+        $existing = self::findByInn($inn, $ignoreId, $nonResident);
 
         if ($existing === null) {
             $existing = self::findByName($name, $ignoreId);
@@ -131,9 +131,9 @@ final class ContractorDuplicateGuard
         ];
     }
 
-    public static function failIfInnTaken(mixed $inn, ?User $user, ?int $ignoreId, Closure $fail): void
+    public static function failIfInnTaken(mixed $inn, ?User $user, ?int $ignoreId, Closure $fail, bool $nonResident = false): void
     {
-        $existing = self::findByInn(is_string($inn) || is_numeric($inn) ? (string) $inn : null, $ignoreId);
+        $existing = self::findByInn(is_string($inn) || is_numeric($inn) ? (string) $inn : null, $ignoreId, $nonResident);
 
         if ($existing !== null) {
             $fail(self::message($existing, $user, 'inn'));

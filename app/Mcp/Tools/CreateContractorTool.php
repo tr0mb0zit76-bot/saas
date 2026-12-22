@@ -42,6 +42,7 @@ class CreateContractorTool extends Tool
                 'contact_person' => ['nullable', 'string', 'max:255'],
                 'autofill_from_inn' => ['nullable', 'boolean'],
                 'is_non_resident' => ['nullable', 'boolean'],
+                'registration_country' => ['nullable', 'string', 'size:2'],
             ]);
 
             try {

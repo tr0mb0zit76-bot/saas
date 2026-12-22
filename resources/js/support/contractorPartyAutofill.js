@@ -2,6 +2,40 @@ export function looksLikeForeignTaxId(value) {
     return /[A-Za-z]/.test(String(value ?? ''));
 }
 
+export function isNonResidentRegistrationCountry(country, legacyNonResident = false) {
+    const code = String(country ?? '').trim().toUpperCase();
+
+    if (code === '') {
+        return Boolean(legacyNonResident);
+    }
+
+    return code !== 'RU';
+}
+
+export function taxIdLabelForCountry(country) {
+    const code = String(country ?? '').trim().toUpperCase();
+
+    if (code === 'RU') {
+        return 'ИНН';
+    }
+
+    if (code === 'KZ') {
+        return 'БИН / ИИН';
+    }
+
+    return 'Налоговый номер';
+}
+
+export function kazakhstanTaxIdHint(value) {
+    const digits = String(value ?? '').replace(/\D/g, '');
+
+    if (digits !== '' && digits.length !== 12) {
+        return 'Обычно БИН / ИИН состоит из 12 цифр. Сохранение не блокируется.';
+    }
+
+    return 'БИН или ИИН — 12 цифр. Сохранение не блокируется.';
+}
+
 export function preservesForeignTaxId(value, nonResident = false) {
     return Boolean(nonResident) || looksLikeForeignTaxId(value);
 }
