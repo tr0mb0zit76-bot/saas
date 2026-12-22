@@ -1,7 +1,7 @@
 <script setup>
 import CrmModalHeader from '@/Components/Crm/CrmModalHeader.vue';
 import CountrySearchSelect from '@/Components/Contractors/CountrySearchSelect.vue';
-import { kazakhstanTaxIdHint, taxIdLabelForCountry } from '@/support/contractorPartyAutofill.js';
+import { kazakhstanTaxIdHint, FOREIGN_TAX_ID_HINT, taxIdLabelForCountry } from '@/support/contractorPartyAutofill.js';
 import {
     crmModalFieldLabel,
     crmModalFieldRow,
@@ -57,6 +57,7 @@ const emit = defineEmits(['close', 'create']);
                         <div :class="crmModalFieldRow">
                             <label :class="crmModalFieldLabel">{{ taxIdLabelForCountry(counterpartyForm.registration_country) }}</label>
                             <input v-model="counterpartyForm.inn" type="text" :class="crmFieldFluid" />
+                            <p v-if="counterpartyForm.is_non_resident" class="text-xs text-zinc-500">{{ FOREIGN_TAX_ID_HINT }}</p>
                             <p v-if="counterpartyForm.registration_country === 'KZ'" class="text-xs text-amber-700">{{ kazakhstanTaxIdHint(counterpartyForm.inn) }}</p>
                         </div>
                         <div v-if="!counterpartyForm.is_non_resident" :class="crmModalFieldRow">

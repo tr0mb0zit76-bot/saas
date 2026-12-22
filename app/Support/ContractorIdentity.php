@@ -86,11 +86,139 @@ final class ContractorIdentity
             $code = 'RU';
         }
 
-        return match ($code) {
-            'RU' => 'ИНН',
-            'KZ' => 'БИН / ИИН',
-            default => 'Налоговый номер',
-        };
+        return $code === 'RU' ? 'ИНН' : 'Налоговый номер';
+    }
+
+    /** @return list<string> */
+    public static function correspondentFields(): array
+    {
+        return [
+            'non_resident_corr_bank_name',
+            'non_resident_corr_bank_swift',
+            'non_resident_corr_settlement_account',
+            'non_resident_corr_bank_account',
+        ];
+    }
+
+    public static function normalizeCorrespondentValue(string $field, mixed $value): ?string
+    {
+        $raw = trim((string) ($value ?? ''));
+
+        if ($raw === '') {
+            return null;
+        }
+
+        if ($field === 'non_resident_corr_bank_swift') {
+            return strtoupper(preg_replace('/\s+/u', '', $raw) ?? '');
+        }
+
+        if ($field === 'non_resident_corr_settlement_account') {
+            return preg_replace('/\s+/u', '', $raw) ?? '';
+        }
+
+        return $raw;
+    }
+
+    /**
+     * Old cards stored one correspondent on the contractor. Keep that data on
+     * the primary account when the account rows do not already carry it.
+     *
+     * @param  array<int, mixed>  $accounts
+     * @param  array<string, mixed>  $legacy
+     * @return array<int, array<string, mixed>>
+     */
+    public static function attachLegacyCorrespondent(array $accounts, array $legacy, bool $accountsOwnCorrespondent): array
+    {
+        $rows = [];
+        foreach ($accounts as $row) {
+            if (is_array($row)) {
+                $rows[] = $row;
+            }
+        }
+
+        if ($accountsOwnCorrespondent) {
+            return $rows;
+        }
+
+        $hasLegacy = false;
+        foreach (self::correspondentFields() as $field) {
+            if (filled(self::normalizeCorrespondentValue($field, $legacy[$field] ?? null))) {
+                $hasLegacy = true;
+                break;
+            }
+        }
+
+        if (! $hasLegacy) {
+            return $rows;
+        }
+
+        if ($rows === []) {
+            $rows[] = ['is_primary' => true, 'label' => 'Основной'];
+        }
+
+        $target = 0;
+        foreach ($rows as $index => $row) {
+            if (filter_var($row['is_primary'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+                $target = $index;
+                break;
+            }
+        }
+
+        foreach (self::correspondentFields() as $field) {
+            if (blank($rows[$target][$field] ?? null)) {
+                $rows[$target][$field] = self::normalizeCorrespondentValue($field, $legacy[$field] ?? null);
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param  array<int, mixed>  $accounts
+     * @return array<string, string|null>
+     */
+    public static function correspondentFromPrimaryAccount(array $accounts): array
+    {
+        $primary = null;
+        foreach ($accounts as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            if ($primary === null) {
+                $primary = $row;
+            }
+            if (filter_var($row['is_primary'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+                $primary = $row;
+                break;
+            }
+        }
+
+        $values = [];
+        foreach (self::correspondentFields() as $field) {
+            $values[$field] = self::normalizeCorrespondentValue($field, is_array($primary) ? ($primary[$field] ?? null) : null);
+        }
+
+        return $values;
+    }
+
+    public static function accountsDeclareCorrespondent(mixed $accounts): bool
+    {
+        if (! is_array($accounts)) {
+            return false;
+        }
+
+        foreach ($accounts as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            foreach (self::correspondentFields() as $field) {
+                if (array_key_exists($field, $row)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     public static function normalizeBankAccountNumber(mixed $value, mixed $countryCode): ?string

@@ -144,7 +144,7 @@ class StoreContractorRequest extends FormRequest
                         return [];
                     }
 
-                    return [
+                    $normalizedAccount = [
                         'id' => isset($account['id']) ? (string) $account['id'] : null,
                         'label' => isset($account['label']) ? (string) $account['label'] : null,
                         'country_code' => isset($account['country_code']) ? strtoupper((string) $account['country_code']) : null,
@@ -160,6 +160,14 @@ class StoreContractorRequest extends FormRequest
                         'iban' => isset($account['iban']) ? strtoupper(str_replace(' ', '', (string) $account['iban'])) : null,
                         'is_primary' => filter_var($account['is_primary'] ?? false, FILTER_VALIDATE_BOOLEAN),
                     ];
+
+                    foreach (ContractorIdentity::correspondentFields() as $field) {
+                        if (array_key_exists($field, $account)) {
+                            $normalizedAccount[$field] = ContractorIdentity::normalizeCorrespondentValue($field, $account[$field]);
+                        }
+                    }
+
+                    return $normalizedAccount;
                 })
                 ->values()
                 ->all();
@@ -350,6 +358,10 @@ class StoreContractorRequest extends FormRequest
             'bank_accounts.*.swift' => ['nullable', 'string', 'min:8', 'max:11'],
             'bank_accounts.*.iban' => ['nullable', 'string', 'min:10', 'max:34'],
             'bank_accounts.*.is_primary' => ['nullable', 'boolean'],
+            'bank_accounts.*.non_resident_corr_bank_name' => ['nullable', 'string', 'max:255'],
+            'bank_accounts.*.non_resident_corr_bank_swift' => ['nullable', 'string', 'max:11', 'regex:/^[A-Za-z0-9]*$/u'],
+            'bank_accounts.*.non_resident_corr_settlement_account' => ['nullable', 'string', 'max:34'],
+            'bank_accounts.*.non_resident_corr_bank_account' => ['nullable', 'string', 'max:64'],
             'ati_id' => ['nullable', 'string', 'max:50'],
             'specializations' => ['nullable', 'array'],
             'specializations.*' => ['string', 'max:255'],

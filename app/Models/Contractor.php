@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
+use App\Support\ContractorIdentity;
 use App\Support\EdoProviderDictionary;
 use App\Support\OwnFleetCatalog;
 use App\Support\RoleAccess;
@@ -503,12 +504,24 @@ class Contractor extends Model
      */
     public function nonResidentPrintPayload(): array
     {
+        $fromAccount = ContractorIdentity::correspondentFromPrimaryAccount(
+            is_array($this->bank_accounts) ? $this->bank_accounts : [],
+        );
+
+        $pick = function (string $field) use ($fromAccount): ?string {
+            if (filled($fromAccount[$field] ?? null)) {
+                return $fromAccount[$field];
+            }
+
+            return blank($this->{$field}) ? null : trim((string) $this->{$field});
+        };
+
         return [
             'is_non_resident' => $this->is_non_resident ? 'Да' : 'Нет',
-            'non_resident_corr_bank_name' => blank($this->non_resident_corr_bank_name) ? null : trim((string) $this->non_resident_corr_bank_name),
-            'non_resident_corr_bank_swift' => blank($this->non_resident_corr_bank_swift) ? null : trim((string) $this->non_resident_corr_bank_swift),
-            'non_resident_corr_settlement_account' => blank($this->non_resident_corr_settlement_account) ? null : trim((string) $this->non_resident_corr_settlement_account),
-            'non_resident_corr_bank_account' => blank($this->non_resident_corr_bank_account) ? null : trim((string) $this->non_resident_corr_bank_account),
+            'non_resident_corr_bank_name' => $pick('non_resident_corr_bank_name'),
+            'non_resident_corr_bank_swift' => $pick('non_resident_corr_bank_swift'),
+            'non_resident_corr_settlement_account' => $pick('non_resident_corr_settlement_account'),
+            'non_resident_corr_bank_account' => $pick('non_resident_corr_bank_account'),
             'cnaps_code' => blank($this->cnaps_code) ? null : trim((string) $this->cnaps_code),
         ];
     }

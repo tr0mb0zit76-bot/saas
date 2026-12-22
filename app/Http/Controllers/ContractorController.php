@@ -719,6 +719,15 @@ class ContractorController extends Controller
                     ->values();
             }
 
+            $selectedContractor->setAttribute(
+                'bank_accounts',
+                ContractorIdentity::attachLegacyCorrespondent(
+                    is_array($selectedContractor->bank_accounts) ? $selectedContractor->bank_accounts : [],
+                    $selectedContractor->only(ContractorIdentity::correspondentFields()),
+                    ContractorIdentity::accountsDeclareCorrespondent($selectedContractor->bank_accounts),
+                ),
+            );
+
             $contractorDetails = [
                 ...$selectedContractor->toArray(),
                 'print_form_profile' => app(ContractorPrintFormProfileResolver::class)->resolve($selectedContractor),
@@ -955,8 +964,21 @@ class ContractorController extends Controller
         }
 
         if (array_key_exists('bank_accounts', $validated)) {
+            $accountsOwnCorrespondent = ContractorIdentity::accountsDeclareCorrespondent($validated['bank_accounts']);
+            $legacyCorrespondent = [];
+            foreach (ContractorIdentity::correspondentFields() as $field) {
+                $legacyCorrespondent[$field] = $validated[$field] ?? $existingContractor?->getAttribute($field);
+            }
+            $validated['bank_accounts'] = ContractorIdentity::attachLegacyCorrespondent(
+                is_array($validated['bank_accounts']) ? $validated['bank_accounts'] : [],
+                $legacyCorrespondent,
+                $accountsOwnCorrespondent,
+            );
             $validated['bank_accounts'] = $this->normalizeBankAccounts($validated['bank_accounts']);
             $validated = $this->applyLegacyBankFields($validated, $existingContractor);
+            foreach (ContractorIdentity::correspondentFromPrimaryAccount($validated['bank_accounts']) as $field => $value) {
+                $validated[$field] = $value;
+            }
         }
 
         if (array_key_exists('default_customer_norms_penalties', $validated)) {
@@ -975,12 +997,8 @@ class ContractorController extends Controller
             );
         }
 
-        if (! (bool) ($validated['is_non_resident'] ?? false)) {
-            foreach (['non_resident_corr_bank_name', 'non_resident_corr_bank_swift', 'non_resident_corr_settlement_account', 'non_resident_corr_bank_account', 'cnaps_code'] as $column) {
-                if (Schema::hasColumn('contractors', $column)) {
-                    $validated[$column] = null;
-                }
-            }
+        if (! (bool) ($validated['is_non_resident'] ?? false) && Schema::hasColumn('contractors', 'cnaps_code')) {
+            $validated['cnaps_code'] = null;
         }
 
         if (! Schema::hasColumn('contractors', 'is_own_company')) {
@@ -1153,6 +1171,10 @@ class ContractorController extends Controller
             'swift' => blank($row['swift'] ?? null) ? null : strtoupper(trim((string) $row['swift'])),
             'iban' => blank($row['iban'] ?? null) ? null : strtoupper(str_replace(' ', '', trim((string) $row['iban']))),
             'is_primary' => (bool) ($row['is_primary'] ?? false),
+            'non_resident_corr_bank_name' => ContractorIdentity::normalizeCorrespondentValue('non_resident_corr_bank_name', $row['non_resident_corr_bank_name'] ?? null),
+            'non_resident_corr_bank_swift' => ContractorIdentity::normalizeCorrespondentValue('non_resident_corr_bank_swift', $row['non_resident_corr_bank_swift'] ?? null),
+            'non_resident_corr_settlement_account' => ContractorIdentity::normalizeCorrespondentValue('non_resident_corr_settlement_account', $row['non_resident_corr_settlement_account'] ?? null),
+            'non_resident_corr_bank_account' => ContractorIdentity::normalizeCorrespondentValue('non_resident_corr_bank_account', $row['non_resident_corr_bank_account'] ?? null),
         ];
     }
 
@@ -1166,7 +1188,11 @@ class ContractorController extends Controller
             || filled($row['account_number'] ?? null)
             || filled($row['correspondent_account'] ?? null)
             || filled($row['swift'] ?? null)
-            || filled($row['iban'] ?? null);
+            || filled($row['iban'] ?? null)
+            || filled($row['non_resident_corr_bank_name'] ?? null)
+            || filled($row['non_resident_corr_bank_swift'] ?? null)
+            || filled($row['non_resident_corr_settlement_account'] ?? null)
+            || filled($row['non_resident_corr_bank_account'] ?? null);
     }
 
     /**

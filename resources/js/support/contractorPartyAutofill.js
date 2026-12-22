@@ -13,17 +13,7 @@ export function isNonResidentRegistrationCountry(country, legacyNonResident = fa
 }
 
 export function taxIdLabelForCountry(country) {
-    const code = String(country ?? '').trim().toUpperCase();
-
-    if (code === 'RU') {
-        return 'ИНН';
-    }
-
-    if (code === 'KZ') {
-        return 'БИН / ИИН';
-    }
-
-    return 'Налоговый номер';
+    return String(country ?? '').trim().toUpperCase() === 'RU' ? 'ИНН' : 'Налоговый номер';
 }
 
 export function taxIdLabelForContractor(contractor) {
@@ -40,14 +30,10 @@ export function taxIdSearchLine(contractor) {
     return value === '' ? `Без ${label}` : `${label} ${value}`;
 }
 
-export function kazakhstanTaxIdHint(value) {
-    const digits = String(value ?? '').replace(/\D/g, '');
+export const FOREIGN_TAX_ID_HINT = 'Налоговый номер без автоопределения.';
 
-    if (digits !== '' && digits.length !== 12) {
-        return 'Обычно БИН / ИИН состоит из 12 цифр. Сохранение не блокируется.';
-    }
-
-    return 'БИН или ИИН — 12 цифр. Сохранение не блокируется.';
+export function kazakhstanTaxIdHint() {
+    return 'Обычно 12 цифр. Сохранение не блокируется.';
 }
 
 export function preservesForeignTaxId(value, nonResident = false) {

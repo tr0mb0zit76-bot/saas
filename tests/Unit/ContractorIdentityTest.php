@@ -53,9 +53,36 @@ class ContractorIdentityTest extends TestCase
         $this->assertFalse(ContractorIdentity::isRussianResident(null, true));
         $this->assertSame('ИНН', ContractorIdentity::taxIdLabel('RU'));
         $this->assertSame('ИНН', ContractorIdentity::taxIdLabel(null, false));
-        $this->assertSame('БИН / ИИН', ContractorIdentity::taxIdLabel('KZ'));
+        $this->assertSame('Налоговый номер', ContractorIdentity::taxIdLabel('KZ'));
+        $this->assertSame('Налоговый номер', ContractorIdentity::taxIdLabel('BY'));
         $this->assertSame('Налоговый номер', ContractorIdentity::taxIdLabel('CN'));
         $this->assertSame('Налоговый номер', ContractorIdentity::taxIdLabel(null, true));
+    }
+
+    #[Test]
+    public function it_attaches_legacy_correspondent_to_the_primary_account(): void
+    {
+        $accounts = ContractorIdentity::attachLegacyCorrespondent(
+            [
+                ['label' => 'Второй', 'is_primary' => false],
+                ['label' => 'Основной', 'is_primary' => true],
+            ],
+            [
+                'non_resident_corr_bank_name' => 'Сбербанк',
+                'non_resident_corr_bank_swift' => 'sabr rumm',
+                'non_resident_corr_settlement_account' => '30101 810',
+                'non_resident_corr_bank_account' => 'KZ00CORR',
+            ],
+            false,
+        );
+
+        $this->assertSame('Сбербанк', $accounts[1]['non_resident_corr_bank_name']);
+        $this->assertSame('SABRRUMM', $accounts[1]['non_resident_corr_bank_swift']);
+        $this->assertArrayNotHasKey('non_resident_corr_bank_name', $accounts[0]);
+        $this->assertSame(
+            $accounts,
+            ContractorIdentity::attachLegacyCorrespondent($accounts, ['non_resident_corr_bank_name' => 'Другой'], true),
+        );
     }
 
     #[Test]

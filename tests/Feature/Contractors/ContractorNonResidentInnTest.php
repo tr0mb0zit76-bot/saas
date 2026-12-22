@@ -156,6 +156,10 @@ class ContractorNonResidentInnTest extends TestCase
                     'swift' => 'HSBKKZKX',
                     'iban' => 'KZ86 125KZT5004100100',
                     'account_number' => '',
+                    'non_resident_corr_bank_name' => 'Сбербанк',
+                    'non_resident_corr_bank_swift' => 'SABRRUMM',
+                    'non_resident_corr_settlement_account' => '30101810400000000225',
+                    'non_resident_corr_bank_account' => 'KZ0099887766',
                     'is_primary' => true,
                 ],
             ],
@@ -174,6 +178,10 @@ class ContractorNonResidentInnTest extends TestCase
         $accounts = json_decode((string) DB::table('contractors')->where('name', 'ТОО Казахстан')->value('bank_accounts'), true, 512, JSON_THROW_ON_ERROR);
         $this->assertSame('KZ86125KZT5004100100', $accounts[0]['iban']);
         $this->assertNotSame('KZ86125KZT5004100100', $accounts[0]['account_number'] ?? null);
+        $this->assertSame('Сбербанк', $accounts[0]['non_resident_corr_bank_name']);
+        $this->assertSame('SABRRUMM', $accounts[0]['non_resident_corr_bank_swift']);
+        $this->assertSame('30101810400000000225', $accounts[0]['non_resident_corr_settlement_account']);
+        $this->assertSame('KZ0099887766', $accounts[0]['non_resident_corr_bank_account']);
 
         Http::assertNothingSent();
 
@@ -183,10 +191,12 @@ class ContractorNonResidentInnTest extends TestCase
         ]));
         $duplicate->assertOk();
         $duplicate->assertJsonPath('duplicate', true);
-        $this->assertStringContainsString('БИН / ИИН 123456789012', (string) $duplicate->json('message'));
+        $this->assertStringContainsString('Налоговый номер 123456789012', (string) $duplicate->json('message'));
         $this->assertStringNotContainsString('ИНН 123456789012', (string) $duplicate->json('message'));
 
         $contractor = Contractor::query()->where('name', 'ТОО Казахстан')->firstOrFail();
+        $this->assertSame('Сбербанк', $contractor->nonResidentPrintPayload()['non_resident_corr_bank_name']);
+        $this->assertSame('SABRRUMM', $contractor->non_resident_corr_bank_swift);
         $this->actingAs($admin);
         $scoring = $this->actingAs($admin)->getJson(route('contractors.scoring', $contractor));
         $scoring->assertOk();
@@ -340,6 +350,73 @@ class ContractorNonResidentInnTest extends TestCase
 
         $accounts = json_decode((string) DB::table('contractors')->where('id', $contractorId)->value('bank_accounts'), true, 512, JSON_THROW_ON_ERROR);
         $this->assertArrayNotHasKey('is_non_resident', $accounts[0]);
+    }
+
+    public function test_legacy_correspondent_stays_on_the_primary_account(): void
+    {
+        $admin = $this->createAdminUser();
+        $tenantId = (int) Tenant::query()->where('slug', 'demo')->value('id');
+
+        $contractorId = DB::table('contractors')->insertGetId([
+            'tenant_id' => $tenantId ?: null,
+            'type' => 'customer',
+            'name' => 'ТОО с корреспондентом',
+            'inn' => '123456789099',
+            'registration_country' => 'KZ',
+            'is_non_resident' => true,
+            'is_active' => true,
+            'is_own_company' => false,
+            'non_resident_corr_bank_name' => 'Сбербанк',
+            'non_resident_corr_bank_swift' => 'SABRRUMM',
+            'non_resident_corr_settlement_account' => '30101810400000000225',
+            'non_resident_corr_bank_account' => 'KZ001111',
+            'bank_accounts' => json_encode([
+                [
+                    'label' => 'Основной',
+                    'country_code' => 'KZ',
+                    'currency' => 'USD',
+                    'bank_name' => 'Halyk Bank',
+                    'swift' => 'HSBKKZKX',
+                    'iban' => 'KZ86125KZT5004100100',
+                    'is_primary' => true,
+                ],
+            ], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $response = $this->actingAs($admin)->patch(route('contractors.update', $contractorId), [
+            'type' => 'customer',
+            'name' => 'ТОО с корреспондентом',
+            'inn' => '123456789099',
+            'registration_country' => 'KZ',
+            'is_active' => true,
+            'is_own_company' => false,
+            'stop_on_limit' => false,
+            'bank_accounts' => [
+                [
+                    'label' => 'Основной',
+                    'country_code' => 'KZ',
+                    'currency' => 'USD',
+                    'bank_name' => 'Halyk Bank',
+                    'swift' => 'HSBKKZKX',
+                    'iban' => 'KZ86125KZT5004100100',
+                    'is_primary' => true,
+                ],
+            ],
+        ]);
+
+        $response->assertSessionDoesntHaveErrors();
+
+        $accounts = json_decode((string) DB::table('contractors')->where('id', $contractorId)->value('bank_accounts'), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame('Сбербанк', $accounts[0]['non_resident_corr_bank_name']);
+        $this->assertSame('SABRRUMM', $accounts[0]['non_resident_corr_bank_swift']);
+        $this->assertSame('KZ86125KZT5004100100', $accounts[0]['iban']);
+        $this->assertDatabaseHas('contractors', [
+            'id' => $contractorId,
+            'non_resident_corr_bank_name' => 'Сбербанк',
+            'non_resident_corr_bank_swift' => 'SABRRUMM',
+        ]);
     }
 
     /**

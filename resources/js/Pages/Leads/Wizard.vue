@@ -410,6 +410,7 @@
                     </div>
                     <input v-model="counterpartyForm.inn" type="text" :placeholder="taxIdLabelForCountry(counterpartyForm.registration_country)" :class="crmFieldFluid" />
                     <input v-if="!counterpartyForm.is_non_resident" v-model="counterpartyForm.kpp" type="text" placeholder="КПП" :class="crmFieldFluid" />
+                    <p v-if="counterpartyForm.is_non_resident" class="text-xs text-zinc-500 dark:text-zinc-400 md:col-span-2">{{ FOREIGN_TAX_ID_HINT }}</p>
                     <p v-if="counterpartyForm.registration_country === 'KZ'" class="text-xs text-amber-700 dark:text-amber-300 md:col-span-2">{{ kazakhstanTaxIdHint(counterpartyForm.inn) }}</p>
                     <input v-model="counterpartyForm.address" type="text" placeholder="Адрес" :class="`${crmFieldFluid} md:col-span-2`" />
                     <input v-model="counterpartyForm.phone" type="text" placeholder="Телефон" :class="crmFieldFluid" />
@@ -479,6 +480,7 @@ import {
     isCompleteContractorInn,
     isNonResidentRegistrationCountry,
     kazakhstanTaxIdHint,
+    FOREIGN_TAX_ID_HINT,
     normalizedContractorInn,
     taxIdLabelForCountry,
     taxIdSearchLine,
