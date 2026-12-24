@@ -216,6 +216,9 @@ class OrderWizardPerformersPayloadBuilder
             'contractor_id' => isset($row['contractor_id']) && $row['contractor_id'] !== null && $row['contractor_id'] !== ''
                 ? (int) $row['contractor_id']
                 : null,
+            'carrier_contract_id' => isset($row['carrier_contract_id']) && $row['carrier_contract_id'] !== null && $row['carrier_contract_id'] !== ''
+                ? (int) $row['carrier_contract_id']
+                : null,
             'contractor_name' => isset($row['contractor_name']) ? (string) $row['contractor_name'] : null,
             'fleet_vehicle_id' => isset($row['fleet_vehicle_id']) && $row['fleet_vehicle_id'] !== null && $row['fleet_vehicle_id'] !== ''
                 ? (int) $row['fleet_vehicle_id']
@@ -252,6 +255,9 @@ class OrderWizardPerformersPayloadBuilder
                         'slot' => (int) ($slot['slot'] ?? ($index + 1)),
                         'contractor_id' => isset($slot['contractor_id']) && $slot['contractor_id'] !== null && $slot['contractor_id'] !== ''
                             ? (int) $slot['contractor_id']
+                            : null,
+                        'carrier_contract_id' => isset($slot['carrier_contract_id']) && $slot['carrier_contract_id'] !== null && $slot['carrier_contract_id'] !== ''
+                            ? (int) $slot['carrier_contract_id']
                             : null,
                         'contractor_name' => isset($slot['contractor_name']) ? (string) $slot['contractor_name'] : null,
                         'fleet_vehicle_id' => isset($slot['fleet_vehicle_id']) && $slot['fleet_vehicle_id'] !== null && $slot['fleet_vehicle_id'] !== ''
@@ -314,6 +320,7 @@ class OrderWizardPerformersPayloadBuilder
             'carrier_mode' => 'single',
             'split_carriers' => [],
             'contractor_id' => $wizard['contractor_id'] ?? $base['contractor_id'] ?? null,
+            'carrier_contract_id' => $wizard['carrier_contract_id'] ?? $base['carrier_contract_id'] ?? null,
             'contractor_name' => $wizard['contractor_name'] ?? $base['contractor_name'] ?? null,
             'fleet_vehicle_id' => $wizard['fleet_vehicle_id'] ?? $base['fleet_vehicle_id'] ?? null,
             'fleet_driver_id' => $wizard['fleet_driver_id'] ?? $base['fleet_driver_id'] ?? null,
@@ -348,6 +355,9 @@ class OrderWizardPerformersPayloadBuilder
                     return [
                         'slot' => $slot,
                         'contractor_id' => $assignment->contractor_id !== null ? (int) $assignment->contractor_id : null,
+                        'carrier_contract_id' => isset($meta['carrier_contract_id']) && $meta['carrier_contract_id'] !== null && $meta['carrier_contract_id'] !== ''
+                            ? (int) $meta['carrier_contract_id']
+                            : null,
                         'contractor_name' => filled($meta['contractor_name'] ?? null) ? (string) $meta['contractor_name'] : null,
                         'fleet_vehicle_id' => isset($meta['fleet_vehicle_id']) && $meta['fleet_vehicle_id'] !== null && $meta['fleet_vehicle_id'] !== ''
                             ? (int) $meta['fleet_vehicle_id']
@@ -368,6 +378,9 @@ class OrderWizardPerformersPayloadBuilder
                     'slot' => $slot,
                     'contractor_id' => isset($meta['contractor_id']) && $meta['contractor_id'] !== null && $meta['contractor_id'] !== ''
                         ? (int) $meta['contractor_id']
+                        : null,
+                    'carrier_contract_id' => isset($meta['carrier_contract_id']) && $meta['carrier_contract_id'] !== null && $meta['carrier_contract_id'] !== ''
+                        ? (int) $meta['carrier_contract_id']
                         : null,
                     'contractor_name' => filled($meta['contractor_name'] ?? null) ? (string) $meta['contractor_name'] : null,
                     'fleet_vehicle_id' => isset($meta['fleet_vehicle_id']) && $meta['fleet_vehicle_id'] !== null && $meta['fleet_vehicle_id'] !== ''
@@ -417,6 +430,9 @@ class OrderWizardPerformersPayloadBuilder
                 return [
                     'slot' => $slot,
                     'contractor_id' => $wizardContractorId ?? $baseContractorId,
+                    'carrier_contract_id' => isset($wizardSlot['carrier_contract_id']) && $wizardSlot['carrier_contract_id'] !== null && $wizardSlot['carrier_contract_id'] !== ''
+                        ? (int) $wizardSlot['carrier_contract_id']
+                        : (is_array($baseSlot) ? ($baseSlot['carrier_contract_id'] ?? null) : null),
                     'contractor_name' => filled($wizardSlot['contractor_name'] ?? null)
                         ? (string) $wizardSlot['contractor_name']
                         : (is_array($baseSlot) ? ($baseSlot['contractor_name'] ?? null) : null),

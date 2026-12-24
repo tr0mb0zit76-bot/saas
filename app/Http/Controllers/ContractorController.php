@@ -758,6 +758,38 @@ class ContractorController extends Controller
                         fn ($document): array => $this->serializeContractorDocument($document, $selectedContractor),
                     )->values()
                     : collect(),
+                'contracts' => Schema::hasTable('contracts')
+                    ? \App\Models\Contract::query()
+                        ->where('contractor_id', $selectedContractor->id)
+                        ->orderByDesc('is_default')
+                        ->orderByDesc('contract_date')
+                        ->orderByDesc('id')
+                        ->get()
+                        ->map(fn (\App\Models\Contract $contract): array => [
+                            'id' => $contract->id,
+                            'own_company_id' => $contract->own_company_id,
+                            'party' => $contract->party,
+                            'kind' => $contract->kind,
+                            'number' => $contract->number,
+                            'contract_date' => optional($contract->contract_date)?->toDateString(),
+                            'numbering' => $contract->numbering,
+                            'our_number' => $contract->our_number,
+                            'our_date' => optional($contract->our_date)?->toDateString(),
+                            'status' => $contract->status,
+                            'valid_from' => optional($contract->valid_from)?->toDateString(),
+                            'valid_to' => optional($contract->valid_to)?->toDateString(),
+                            'is_default' => (bool) $contract->is_default,
+                            'parent_id' => $contract->parent_id,
+                            'amendment_number' => $contract->amendment_number,
+                            'amendment_date' => optional($contract->amendment_date)?->toDateString(),
+                            'previous_number' => $contract->previous_number,
+                            'number_changed_at' => optional($contract->number_changed_at)?->toIso8601String(),
+                            'original_name' => $contract->original_name,
+                            'preview_url' => filled($contract->file_path)
+                                ? route('contractors.contracts.preview', [$selectedContractor, $contract])
+                                : null,
+                        ])->values()
+                    : collect(),
                 'orders' => $orders,
                 'order_documents' => $relatedOrderDocuments,
             ];
@@ -766,6 +798,12 @@ class ContractorController extends Controller
         return Inertia::render('Contractors/Index', [
             'contractors' => $contractors,
             'selectedContractor' => $contractorDetails,
+            'ownCompanyOptions' => Contractor::query()
+                ->where('is_own_company', true)
+                ->orderBy('name')
+                ->get(['id', 'name'])
+                ->map(fn (Contractor $company): array => ['id' => $company->id, 'name' => $company->name])
+                ->values(),
             'pagination' => $pagination,
             'activityTypeOptions' => $this->activityTypeOptions(),
             'legalFormOptions' => [

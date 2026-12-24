@@ -204,11 +204,17 @@ class DocumentRegistryController extends Controller
             unset($metadata['contractor_id']);
         }
 
+        $lockRegistryNumber = Schema::hasColumn('order_documents', 'source')
+            && $document->source === 'print_template'
+            && in_array($document->type, ['contract', 'contract_request'], true);
+
         $attrs = [
             'order_id' => $order->id,
             'type' => $payload['type'],
-            'number' => $this->nullableTrimmedString($payload['number'] ?? null),
-            'document_date' => $this->nullableDateString($payload['document_date'] ?? null),
+            'number' => $lockRegistryNumber ? $document->number : $this->nullableTrimmedString($payload['number'] ?? null),
+            'document_date' => $lockRegistryNumber
+                ? optional($document->document_date)?->toDateString()
+                : $this->nullableDateString($payload['document_date'] ?? null),
             'status' => $payload['status'],
             'metadata' => $metadata,
             'entity_type' => 'order',

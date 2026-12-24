@@ -185,6 +185,8 @@ class OrderWizardService
             ->all();
 
         $carrierId = $this->resolvePrimaryCarrierIdFromPerformers($normalizedPerformers);
+        $ownCompanyId = isset($validated['own_company_id']) ? (int) $validated['own_company_id'] : null;
+        $normalizedPerformers = $this->sanitizePerformerContractIds($normalizedPerformers, $ownCompanyId);
 
         $attributes = [
             'order_number' => $numberData['order_number'],
@@ -194,9 +196,25 @@ class OrderWizardService
             'loading_date' => $firstLoadingDate,
             'unloading_date' => $lastUnloadingDate,
             'customer_id' => $validated['client_id'],
+            'customer_contract_id' => $this->contractIdForContractor(
+                $validated['customer_contract_id'] ?? null,
+                (int) $validated['client_id'],
+                'customer',
+                $ownCompanyId,
+            ),
             'own_company_id' => $validated['own_company_id'] ?? null,
             'own_company_bank_account_id' => $this->nullIfTrimmedEmpty($validated['own_company_bank_account_id'] ?? null),
             'carrier_id' => $carrierId,
+            'carrier_contract_id' => $this->contractIdForContractor(
+                $validated['carrier_contract_id'] ?? $this->firstPerformerCarrierContractId($normalizedPerformers),
+                (int) ($carrierId ?? 0),
+                'carrier',
+                $ownCompanyId,
+            ),
+            'order_customer_number' => $this->nullIfTrimmedEmpty($validated['order_customer_number'] ?? null),
+            'order_customer_date' => $this->nullIfTrimmedEmpty($validated['order_customer_date'] ?? null),
+            'order_carrier_number' => $this->nullIfTrimmedEmpty($validated['order_carrier_number'] ?? null),
+            'order_carrier_date' => $this->nullIfTrimmedEmpty($validated['order_carrier_date'] ?? null),
             'customer_rate' => $clientPrice ?: null,
             'customer_payment_form' => Arr::get($financialTerm, 'client_payment_form'),
             'customer_payment_term' => $clientPaymentSummary,
@@ -333,15 +351,23 @@ class OrderWizardService
             ->filter(fn (mixed $performer): bool => is_array($performer))
             ->values();
 
+        $ownCompanyId = isset($validated['own_company_id']) ? (int) $validated['own_company_id'] : null;
+
         if ($formPerformers->isNotEmpty()) {
-            return $formPerformers
-                ->map(fn (array $performer): array => $this->normalizePerformerPayload($performer))
-                ->all();
+            return $this->sanitizePerformerContractIds(
+                $formPerformers
+                    ->map(fn (array $performer): array => $this->normalizePerformerPayload($performer))
+                    ->all(),
+                $ownCompanyId,
+            );
         }
 
-        return $this->mergePerformerFleetFields(
-            $this->performersForLegSync($validated),
-            []
+        return $this->sanitizePerformerContractIds(
+            $this->mergePerformerFleetFields(
+                $this->performersForLegSync($validated),
+                []
+            ),
+            $ownCompanyId,
         );
     }
 
@@ -371,6 +397,7 @@ class OrderWizardService
             $normalized['fleet_driver_id'] = null;
         }
 
+        $normalized['carrier_contract_id'] = $this->nullableContractId($normalized['carrier_contract_id'] ?? null);
         $normalized['carrier_mode'] = ($normalized['carrier_mode'] ?? 'single') === 'split' ? 'split' : 'single';
         $normalized['execution_mode'] = OwnFleetCatalog::isOwnFleetExecutionMode(
             isset($normalized['execution_mode']) ? (string) $normalized['execution_mode'] : null,
@@ -391,6 +418,7 @@ class OrderWizardService
                         'contractor_id' => isset($slot['contractor_id']) && $slot['contractor_id'] !== null && $slot['contractor_id'] !== ''
                             ? (int) $slot['contractor_id']
                             : null,
+                        'carrier_contract_id' => $this->nullableContractId($slot['carrier_contract_id'] ?? null),
                         'contractor_name' => isset($slot['contractor_name']) ? (string) $slot['contractor_name'] : null,
                         'fleet_vehicle_id' => isset($slot['fleet_vehicle_id']) && $slot['fleet_vehicle_id'] !== null && $slot['fleet_vehicle_id'] !== ''
                             ? (int) $slot['fleet_vehicle_id']
@@ -1155,6 +1183,93 @@ class OrderWizardService
         }
 
         return array_intersect_key($attributes, $this->ordersColumnLookup);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $performers
+     * @return list<array<string, mixed>>
+     */
+    private function sanitizePerformerContractIds(array $performers, ?int $ownCompanyId): array
+    {
+        foreach ($performers as $index => $performer) {
+            $performers[$index]['carrier_contract_id'] = $this->contractIdForContractor(
+                $performer['carrier_contract_id'] ?? null,
+                (int) ($performer['contractor_id'] ?? 0),
+                'carrier',
+                $ownCompanyId,
+            );
+            if (! is_array($performer['split_carriers'] ?? null)) {
+                continue;
+            }
+            foreach ($performer['split_carriers'] as $slotIndex => $slot) {
+                if (! is_array($slot)) {
+                    continue;
+                }
+                $performers[$index]['split_carriers'][$slotIndex]['carrier_contract_id'] = $this->contractIdForContractor(
+                    $slot['carrier_contract_id'] ?? null,
+                    (int) ($slot['contractor_id'] ?? 0),
+                    'carrier',
+                    $ownCompanyId,
+                );
+            }
+        }
+
+        return $performers;
+    }
+
+    private function contractIdForContractor(mixed $value, int $contractorId, string $party, ?int $ownCompanyId): ?int
+    {
+        $id = $this->nullableContractId($value);
+        if ($id === null || $contractorId <= 0 || ! Schema::hasTable('contracts')) {
+            return null;
+        }
+
+        $contract = \App\Models\Contract::query()->find($id);
+        if ($contract === null || (int) $contract->contractor_id !== $contractorId || $contract->party !== $party) {
+            return null;
+        }
+        if ($ownCompanyId !== null && $ownCompanyId > 0 && (int) $contract->own_company_id !== $ownCompanyId) {
+            return null;
+        }
+
+        return $id;
+    }
+
+    private function nullableContractId(mixed $value): ?int
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        $id = (int) $value;
+
+        return $id > 0 ? $id : null;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $performers
+     */
+    private function firstPerformerCarrierContractId(array $performers): ?int
+    {
+        foreach ($performers as $performer) {
+            if (($performer['carrier_mode'] ?? '') === 'split') {
+                foreach ($performer['split_carriers'] ?? [] as $slot) {
+                    $id = $this->nullableContractId(is_array($slot) ? ($slot['carrier_contract_id'] ?? null) : null);
+                    if ($id !== null) {
+                        return $id;
+                    }
+                }
+
+                continue;
+            }
+
+            $id = $this->nullableContractId($performer['carrier_contract_id'] ?? null);
+            if ($id !== null) {
+                return $id;
+            }
+        }
+
+        return null;
     }
 
     private function hasOrdersColumn(string $column): bool
