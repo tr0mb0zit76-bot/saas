@@ -98,7 +98,7 @@ class OrderPrintDocumentWorkflowService
             $metadata['pdf_verification_qr_in_docx'] = (bool) ($generated['verification_qr_injected'] ?? false);
         }
 
-        $document->update([
+        $document->update(array_merge([
             'original_name' => $generated['download_name'],
             'file_path' => $permanentPath,
             'file_size' => $this->documentStorage->size(
@@ -106,7 +106,7 @@ class OrderPrintDocumentWorkflowService
                 knownContents: $docxContents
             ),
             'metadata' => $metadata,
-        ]);
+        ], $this->contractRegistryAttributes($order, $template, $generateContext)));
 
         return $document->refresh();
     }
@@ -331,7 +331,10 @@ class OrderPrintDocumentWorkflowService
         $metadata = $this->withoutCachedBrowserPreviewPdf($document, $metadata);
         $updates['metadata'] = $metadata;
 
-        $document->update($updates);
+        $document->update(array_merge(
+            $updates,
+            $this->contractRegistryAttributes($order, $template, $this->printContextFromDocumentMetadata($document)),
+        ));
     }
 
     /**
@@ -857,13 +860,64 @@ class OrderPrintDocumentWorkflowService
             return null;
         }
 
+        $party = isset($metadata['party']) && in_array($metadata['party'], ['customer', 'carrier'], true)
+            ? $metadata['party']
+            : null;
+
         return new OrderPrintFormContext(
             legStage: $legStage !== '' ? $legStage : null,
             carrierContractorId: $carrierId,
             routeLegsAsTableRows: $routeLegsAsTableRows,
+            printParty: $party,
             carrierSlot: $carrierSlot,
             documentVerificationCode: ($verificationCode !== null && $verificationCode !== '') ? $verificationCode : null,
             orderDocumentId: (int) $document->id,
         );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function contractRegistryAttributes(Order $order, PrintFormTemplate $template, ?OrderPrintFormContext $context): array
+    {
+        $blocks = app(ContractPrintResolver::class)->snapshotBlocks($order, $context, (string) ($template->party ?? ''));
+        $party = in_array($context?->printParty, ['customer', 'carrier'], true)
+            ? $context->printParty
+            : (in_array($template->party, ['customer', 'carrier'], true) ? $template->party : 'customer');
+        $values = $party === 'carrier' ? $blocks['carrier_contract'] : $blocks['customer_contract'];
+
+        $attributes = [];
+        if (\Illuminate\Support\Facades\Schema::hasColumn('order_documents', 'snapshot_payload')) {
+            $attributes['snapshot_payload'] = [
+                'party' => $party,
+                'number' => $values['number'] ?? null,
+                'date' => $values['date'] ?? null,
+                'basis' => $values['basis'] ?? null,
+                'customer_contract' => $blocks['customer_contract'],
+                'carrier_contract' => $blocks['carrier_contract'],
+                'contract' => $blocks['contract'],
+            ];
+        }
+
+        if (in_array($template->document_type, ['contract', 'contract_request'], true)) {
+            $attributes['number'] = $values['number'] ?? null;
+            $attributes['document_date'] = $this->registryDateFromPrintDate($values['date'] ?? null);
+        }
+
+        return $attributes;
+    }
+
+    private function registryDateFromPrintDate(?string $date): ?string
+    {
+        $date = trim((string) $date);
+        if ($date === '') {
+            return null;
+        }
+
+        try {
+            return \Illuminate\Support\Carbon::createFromFormat('d.m.Y', $date)->toDateString();
+        } catch (\Throwable) {
+            return null;
+        }
     }
 }

@@ -25,6 +25,7 @@ const {
     highlightRequiredField,
     openCounterpartyModal,
     selectClient,
+    customerContractOptions,
     onOrderNumberManualInput,
     suggestedOrderNumberCipher,
     responsibleUsers,
@@ -134,6 +135,28 @@ const {
                         Лимит задолженности контрагента достигнут: {{ selectedClient?.current_debt ?? 0 }} {{ selectedClient?.debt_limit_currency || 'RUB' }}. Новый заказ сохранить нельзя.
                     </p>
                     <p v-if="form.errors.client_id" class="text-xs text-rose-500">{{ form.errors.client_id }}</p>
+                </div>
+
+                <div class="space-y-2">
+                    <label class="text-sm font-medium">Договор с заказчиком</label>
+                    <select v-model="form.customer_contract_id" :class="crmFieldFluid">
+                        <option :value="null">Не выбран</option>
+                        <option v-for="contract in customerContractOptions" :key="contract.id" :value="contract.id">
+                            {{ contract.label }}
+                        </option>
+                    </select>
+                    <p v-if="form.errors.customer_contract_id" class="text-xs text-rose-500">{{ form.errors.customer_contract_id }}</p>
+                </div>
+
+                <div class="grid gap-4 md:grid-cols-2">
+                    <div class="space-y-2">
+                        <label class="text-sm font-medium">Номер заявки клиента</label>
+                        <input v-model="form.order_customer_number" type="text" :class="crmFieldFluid" />
+                    </div>
+                    <div class="space-y-2">
+                        <label class="text-sm font-medium">Дата заявки клиента</label>
+                        <input v-model="form.order_customer_date" type="date" :class="crmFieldFluid" />
+                    </div>
                 </div>
 
                 <div class="grid gap-4 md:grid-cols-2">

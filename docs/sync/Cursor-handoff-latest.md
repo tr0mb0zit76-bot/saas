@@ -1,6 +1,16 @@
 # Cursor handoff — Traklo Pro SaaS
 
-**Обновлено:** 2026-12-09 (Europe/Samara) · **Фаза:** Phase 4 + finance redesign · **Checkout branch:** `cursor/uu-widget-gear-layout-6656` (PR #25 tip; handoff docs on tip) · **Code / prod OPEX expand tip:** `d0090ef` (`DEPLOY_OK`) · **Prod domain:** traklo.pro
+**Обновлено:** 2026-12-24 (Europe/Samara) · **Фаза:** номера договоров для печати · **Checkout branch:** `cursor/contract-numbers-print-e77e` · **База:** prod tip `1067473` на `cursor/fix-fleet-card-open-6ec6` · **Prod domain:** traklo.pro
+
+## Current — договоры и основание печати (2026-12-24)
+
+- Отдельная таблица `contracts` с `tenant_id`, сроком `valid_from`/`valid_to` и списком на карточке контрагента. На заказе ссылки `customer_contract_id` / `carrier_contract_id`; у разделённых перевозчиков id договора лежит в слоте исполнителя.
+- Номера заявок клиента и перевозчика сохраняются в уже существующих колонках заказа и не подменяют договор.
+- Печать: пути `customer_contract.*`, `carrier_contract.*`, `contract.*` и короткие макросы `nomer_dogovora`, `data_dogovora`, `osnovanie`. `osnovanie` собирает сервер и не ведёт на `signer_authority_basis`.
+- При генерации договора в реестр пишутся номер, дата и `snapshot_payload`. Подписанный файл не переписывается. Пустое основание даёт предупреждение и не блокирует печать.
+- PR открывать в `cursor/fix-fleet-card-open-6ec6`, не в `main`. Не деплоить и не мержить без запроса.
+
+**Ранее:** 2026-12-09 (Europe/Samara) · **Фаза:** Phase 4 + finance redesign · **Checkout branch:** `cursor/uu-widget-gear-layout-6656` (PR #25 tip; handoff docs on tip) · **Code / prod OPEX expand tip:** `d0090ef` (`DEPLOY_OK`) · **Prod domain:** traklo.pro
 
 **Prod Orientum seed check (2026-12-06):** scripts=15, bp=2, book=9, packs class A + demo scripts + AA BP, verification=true.
 

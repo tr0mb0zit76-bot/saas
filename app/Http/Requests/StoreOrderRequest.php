@@ -490,6 +490,16 @@ class StoreOrderRequest extends FormRequest
             'compensation_owner_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'compensation_dispatcher_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'order_number' => ['nullable', 'string', 'max:255'],
+            'customer_contract_id' => Schema::hasTable('contracts')
+                ? ['nullable', 'integer', 'exists:contracts,id']
+                : ['nullable', 'integer'],
+            'carrier_contract_id' => Schema::hasTable('contracts')
+                ? ['nullable', 'integer', 'exists:contracts,id']
+                : ['nullable', 'integer'],
+            'order_customer_number' => ['nullable', 'string', 'max:255'],
+            'order_customer_date' => ['nullable', 'date'],
+            'order_carrier_number' => ['nullable', 'string', 'max:255'],
+            'order_carrier_date' => ['nullable', 'date'],
             'special_notes' => ['nullable', 'string'],
             'customer_basic_terms' => ['nullable', 'array'],
             'customer_basic_terms.*' => ['nullable', 'string', 'max:8000'],
@@ -512,6 +522,7 @@ class StoreOrderRequest extends FormRequest
             'performers.*.stage' => ['nullable', 'string', 'max:50'],
             'performers.*.carrier_mode' => ['nullable', 'string', Rule::in(['single', 'split'])],
             'performers.*.contractor_id' => ['nullable', 'integer', 'exists:contractors,id'],
+            'performers.*.carrier_contract_id' => ['nullable', 'integer', 'exists:contracts,id'],
             'performers.*.fleet_vehicle_id' => ['nullable', 'integer'],
             'performers.*.fleet_driver_id' => ['nullable', 'integer'],
             'performers.*.execution_mode' => ['nullable', 'string', Rule::in([OwnFleetCatalog::EXECUTION_MODE_OWN_FLEET])],
@@ -523,6 +534,7 @@ class StoreOrderRequest extends FormRequest
             'performers.*.split_carriers' => ['nullable', 'array', 'max:4'],
             'performers.*.split_carriers.*.slot' => ['nullable', 'integer', 'min:1', 'max:9'],
             'performers.*.split_carriers.*.contractor_id' => ['nullable', 'integer', 'exists:contractors,id'],
+            'performers.*.split_carriers.*.carrier_contract_id' => ['nullable', 'integer', 'exists:contracts,id'],
             'performers.*.split_carriers.*.fleet_vehicle_id' => ['nullable', 'integer'],
             'performers.*.split_carriers.*.fleet_driver_id' => ['nullable', 'integer'],
             'performers.*.split_carriers.*.execution_mode' => ['nullable', 'string', Rule::in([OwnFleetCatalog::EXECUTION_MODE_OWN_FLEET])],

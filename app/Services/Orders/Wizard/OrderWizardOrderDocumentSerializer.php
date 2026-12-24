@@ -39,6 +39,8 @@ class OrderWizardOrderDocumentSerializer
             'requirement_key' => data_get($document->metadata, 'requirement_key'),
             'number' => $document->number,
             'document_date' => optional($document->document_date)?->toDateString(),
+            'registry_number_locked' => (Schema::hasColumn('order_documents', 'source') && $document->source === 'print_template')
+                && in_array($document->type, ['contract', 'contract_request'], true),
             'status' => $document->status,
             'original_name' => $document->original_name,
             'file_path' => $document->file_path,

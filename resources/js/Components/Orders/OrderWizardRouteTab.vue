@@ -76,6 +76,7 @@ const {
     setRoutePointCombinedContact,
     onRoutePointLegChanged,
     onBorderCrossingLegPickerChange,
+    carrierContractsFor,
 } = ctx;
 </script>
 
@@ -153,6 +154,17 @@ const {
                                 </button>
                             </div>
                         </div>
+
+            <div class="grid gap-3 md:grid-cols-2">
+                <div class="space-y-1">
+                    <label class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Номер заявки перевозчика</label>
+                    <input v-model="form.order_carrier_number" type="text" :class="crmFieldFluid" />
+                </div>
+                <div class="space-y-1">
+                    <label class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Дата заявки перевозчика</label>
+                    <input v-model="form.order_carrier_date" type="date" :class="crmFieldFluid" />
+                </div>
+            </div>
         
                         <template v-if="!isPerformerSplit(performer)">
                             <div class="grid min-w-0 w-full grid-cols-1 gap-2 sm:grid-cols-12 sm:gap-3">
@@ -252,6 +264,15 @@ const {
                                         <option v-for="d in fleetDriverOptionsForLeg(legIndex)" :key="d.id" :value="d.id">{{ d.label }}</option>
                                     </select>
                                 </div>
+                            </div>
+                            <div class="space-y-1">
+                                <label class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Договор с перевозчиком</label>
+                                <select v-model="performer.carrier_contract_id" :class="crmFieldFluid" :disabled="normalizeNullableNumber(performer.contractor_id) === null">
+                                    <option :value="null">Не выбран</option>
+                                    <option v-for="contract in carrierContractsFor(performer.contractor_id)" :key="contract.id" :value="contract.id">
+                                        {{ contract.label }}
+                                    </option>
+                                </select>
                             </div>
                             <p
                                 v-if="performer.carrier_portal_submission?.driver_full_name"
@@ -387,6 +408,15 @@ const {
                                             <option v-for="d in fleetDriverOptionsForLeg(legIndex, slotIndex)" :key="d.id" :value="d.id">{{ d.label }}</option>
                                         </select>
                                     </div>
+                                </div>
+                                <div class="space-y-1">
+                                    <label class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Договор с перевозчиком</label>
+                                    <select v-model="slot.carrier_contract_id" :class="crmFieldFluid" :disabled="normalizeNullableNumber(slot.contractor_id) === null">
+                                        <option :value="null">Не выбран</option>
+                                        <option v-for="contract in carrierContractsFor(slot.contractor_id)" :key="contract.id" :value="contract.id">
+                                            {{ contract.label }}
+                                        </option>
+                                    </select>
                                 </div>
                                 <div class="flex flex-wrap gap-2 border-t border-zinc-200/80 pt-2 dark:border-zinc-700">
                                     <div class="w-[8.75rem] space-y-0.5">
