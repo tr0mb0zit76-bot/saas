@@ -35,10 +35,14 @@ class ContractNumberPrintTest extends TestCase
             'our_date' => '2026-01-15',
             'status' => 'active',
             'is_default' => true,
+            'valid_from' => '2026-02-01',
+            'valid_to' => '2026-12-31',
         ])->assertRedirect();
 
         $customerContractId = (int) Contract::query()->where('contractor_id', $clientId)->value('id');
         $this->assertGreaterThan(0, $customerContractId);
+        $this->assertSame('2026-02-01', optional(Contract::query()->find($customerContractId)?->valid_from)?->toDateString());
+        $this->assertSame('2026-12-31', optional(Contract::query()->find($customerContractId)?->valid_to)?->toDateString());
 
         $this->actingAs($admin)->post(route('contractors.contracts.store', $carrierId), [
             'own_company_id' => $ownCompanyId,

@@ -245,6 +245,14 @@ function companyName(id) {
                     <option value="terminated">Расторгнут</option>
                 </select>
             </label>
+            <label class="space-y-1 text-sm">
+                <span>Действует с</span>
+                <input v-model="form.valid_from" type="date" :class="crmFieldFluid" />
+            </label>
+            <label class="space-y-1 text-sm">
+                <span>Действует до</span>
+                <input v-model="form.valid_to" type="date" :class="crmFieldFluid" />
+            </label>
             <label class="flex items-center gap-2 text-sm">
                 <input v-model="form.is_default" type="checkbox" />
                 Договор по умолчанию

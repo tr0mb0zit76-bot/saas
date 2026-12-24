@@ -24,6 +24,8 @@ class StoreContractRequest extends FormRequest
             'our_date' => $this->input('our_date') === '' ? null : $this->input('our_date'),
             'amendment_number' => $this->input('amendment_number') === '' ? null : $this->input('amendment_number'),
             'amendment_date' => $this->input('amendment_date') === '' ? null : $this->input('amendment_date'),
+            'valid_from' => $this->input('valid_from') === '' ? null : $this->input('valid_from'),
+            'valid_to' => $this->input('valid_to') === '' ? null : $this->input('valid_to'),
         ]);
     }
 
