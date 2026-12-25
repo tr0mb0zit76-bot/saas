@@ -3,6 +3,7 @@
 use App\Http\Controllers\ActivityTimelineController;
 use App\Http\Controllers\BudgetingController;
 use App\Http\Controllers\CabinetNotificationController;
+use App\Http\Controllers\CarrierMatching\LeadCarrierMatchingController;
 use App\Http\Controllers\CommandBarAgentController;
 use App\Http\Controllers\CompanyPlanningController;
 use App\Http\Controllers\ContractorContactTrakloController;
@@ -19,7 +20,6 @@ use App\Http\Controllers\External\ExternalInviteController;
 use App\Http\Controllers\FinanceDocumentController;
 use App\Http\Controllers\FinanceIndexController;
 use App\Http\Controllers\FinanceReconciliationController;
-use App\Http\Controllers\WorkingCapitalController;
 use App\Http\Controllers\FleetDriverController;
 use App\Http\Controllers\FleetEfficiencyController;
 use App\Http\Controllers\FleetTripController;
@@ -37,7 +37,6 @@ use App\Http\Controllers\MailThreadAnalysisController;
 use App\Http\Controllers\ManagementAccountingController;
 use App\Http\Controllers\ManagementAccountingImportController;
 use App\Http\Controllers\MessengerController;
-use App\Http\Controllers\CarrierMatching\LeadCarrierMatchingController;
 use App\Http\Controllers\Mobile\MobileAppUpdateController;
 use App\Http\Controllers\Mobile\MobileCarrierMatchingController;
 use App\Http\Controllers\Mobile\MobileCounterpartyShellController;
@@ -70,14 +69,16 @@ use App\Http\Controllers\SettingsAiAnalyticsController;
 use App\Http\Controllers\SettingsBusinessProcessController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\SettingsDictionariesController;
-use App\Http\Controllers\SettingsKpiController;
 use App\Http\Controllers\SettingsIntegrationsController;
+use App\Http\Controllers\SettingsKpiController;
 use App\Http\Controllers\SettingsMcpIntegrationController;
 use App\Http\Controllers\SettingsSystemController;
 use App\Http\Controllers\SettingsTableManagementController;
 use App\Http\Controllers\SettingsTemplateController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\UserManagementController;
+use App\Http\Controllers\WorkingCapitalController;
+use App\Models\User;
 use App\Support\PlatformHost;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -107,7 +108,7 @@ if ($sameShowcaseAndCrmHost) {
                 $user = auth()->user();
                 // Tenant CRM users go to cabinet; tenantless sessions (shared cookie /
                 // platform admin) stay on the marketing landing — never raw 403.
-                if ($user instanceof \App\Models\User && filled($user->tenant_id)) {
+                if ($user instanceof User && filled($user->tenant_id)) {
                     return redirect('/dashboard');
                 }
 
@@ -647,6 +648,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/contractors/{contractor}/insight-drafts/{insightDraft}/accept', [ContractorInsightDraftController::class, 'accept'])->name('contractors.insight-drafts.accept');
         Route::post('/contractors/{contractor}/insight-drafts/{insightDraft}/reject', [ContractorInsightDraftController::class, 'reject'])->name('contractors.insight-drafts.reject');
         Route::put('/contractors/{contractor}/print-form/basic-terms', [ContractorPrintFormController::class, 'updateBasicTerms'])->name('contractors.print-form.basic-terms.update');
+        Route::post('/contractors/{contractor}/print-form/templates', [ContractorPrintFormController::class, 'storeTemplate'])
+            ->middleware('feature:print')
+            ->name('contractors.print-form.templates.store');
         Route::post('/contractors/{contractor}/print-form/changes', [ContractorPrintFormController::class, 'submitChange'])->name('contractors.print-form.changes.submit');
         Route::post('/contractors/{contractor}/print-form/changes/{printFormChange}/resolve', [ContractorPrintFormController::class, 'resolveChange'])->name('contractors.print-form.changes.resolve');
     });
