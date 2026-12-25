@@ -59,6 +59,7 @@
                     :source-options="page.props.sourceOptions ?? []"
                     :transport-type-options="page.props.transportTypeOptions ?? []"
                     :currency-options="page.props.currencyOptions ?? []"
+                    :country-options="page.props.countryOptions ?? []"
                     :payment-form-options="page.props.paymentFormOptions ?? []"
                     :print-form-template-options="page.props.printFormTemplateOptions ?? []"
                     :proposal-html-template-options="page.props.proposalHtmlTemplateOptions ?? []"

@@ -1,5 +1,7 @@
 <script setup>
 import CrmModalHeader from '@/Components/Crm/CrmModalHeader.vue';
+import CountrySearchSelect from '@/Components/Contractors/CountrySearchSelect.vue';
+import { kazakhstanTaxIdHint, FOREIGN_TAX_ID_HINT, taxIdLabelForCountry } from '@/support/contractorPartyAutofill.js';
 import {
     crmModalFieldLabel,
     crmModalFieldRow,
@@ -16,6 +18,7 @@ defineProps({
     crmBtnCreate: { type: String, required: true },
     crmModalPanel: { type: String, required: true },
     counterpartyNameInput: { type: Object, default: null },
+    countryOptions: { type: Array, default: () => [] },
 });
 
 const emit = defineEmits(['close', 'create']);
@@ -43,11 +46,21 @@ const emit = defineEmits(['close', 'create']);
                                 :class="crmFieldFluid"
                             />
                         </div>
-                        <div :class="crmModalFieldRow">
-                            <label :class="crmModalFieldLabel">ИНН</label>
-                            <input v-model="counterpartyForm.inn" type="text" :class="crmFieldFluid" />
+                        <div :class="`${crmModalFieldRow} crm-modal-field-row--full`">
+                            <label :class="crmModalFieldLabel">Страна регистрации</label>
+                            <CountrySearchSelect
+                                v-model="counterpartyForm.registration_country"
+                                :options="countryOptions"
+                                placeholder="Страна регистрации"
+                            />
                         </div>
                         <div :class="crmModalFieldRow">
+                            <label :class="crmModalFieldLabel">{{ taxIdLabelForCountry(counterpartyForm.registration_country) }}</label>
+                            <input v-model="counterpartyForm.inn" type="text" :class="crmFieldFluid" />
+                            <p v-if="counterpartyForm.is_non_resident" class="text-xs text-zinc-500">{{ FOREIGN_TAX_ID_HINT }}</p>
+                            <p v-if="counterpartyForm.registration_country === 'KZ'" class="text-xs text-amber-700">{{ kazakhstanTaxIdHint(counterpartyForm.inn) }}</p>
+                        </div>
+                        <div v-if="!counterpartyForm.is_non_resident" :class="crmModalFieldRow">
                             <label :class="crmModalFieldLabel">КПП</label>
                             <input v-model="counterpartyForm.kpp" type="text" :class="crmFieldFluid" />
                         </div>

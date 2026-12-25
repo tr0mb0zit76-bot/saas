@@ -15,7 +15,7 @@ class ContractorTableColumns
             ['field' => 'status_text', 'label' => 'Статус', 'width' => 130, 'minWidth' => 110, 'type' => null],
             ['field' => 'activity_types_label', 'label' => 'Вид деятельности', 'width' => 220, 'minWidth' => 180, 'type' => null],
             ['field' => 'type_label', 'label' => 'Тип контрагента', 'width' => 160, 'minWidth' => 140, 'type' => null],
-            ['field' => 'inn', 'label' => 'ИНН', 'width' => 140, 'minWidth' => 120, 'type' => null],
+            ['field' => 'inn', 'label' => 'ИНН / номер', 'width' => 190, 'minWidth' => 150, 'type' => null],
             ['field' => 'primary_contact', 'label' => 'Основной контакт', 'width' => 220, 'minWidth' => 180, 'type' => null],
             ['field' => 'owner_name', 'label' => 'Владелец', 'width' => 180, 'minWidth' => 140, 'type' => null],
             ['field' => 'phone', 'label' => 'Телефон', 'width' => 170, 'minWidth' => 140, 'type' => null],

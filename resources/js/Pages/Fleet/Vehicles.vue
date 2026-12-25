@@ -85,7 +85,7 @@ function handleRowDblClick(row) {
     if (row?.id) {
         isCreateOpen.value = false;
         isModalDismissed.value = false;
-        router.get(route('fleet.vehicles.show', row.id, {}, false), {}, {
+        router.get(route('fleet.vehicles.show', row.id, false), {}, {
             preserveScroll: true,
             preserveState: true,
             only: modalOpenKeys,

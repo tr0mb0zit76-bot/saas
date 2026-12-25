@@ -36,7 +36,7 @@ class UpdateContractorRequest extends StoreContractorRequest
             'string',
             'max:20',
             function (string $attribute, mixed $value, \Closure $fail) use ($contractor): void {
-                ContractorDuplicateGuard::failIfInnTaken($value, $this->user(), $contractor->id, $fail);
+                ContractorDuplicateGuard::failIfInnTaken($value, $this->user(), $contractor->id, $fail, $this->boolean('is_non_resident'));
             },
         ];
 

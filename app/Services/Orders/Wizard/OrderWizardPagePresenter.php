@@ -15,6 +15,7 @@ use App\Services\OrderDocumentRequirementService;
 use App\Services\OwnFleetContractorService;
 use App\Services\PrintFormTemplateOrderEligibility;
 use App\Support\AtiDictionaryOptionCatalog;
+use App\Support\CountryDictionary;
 use App\Support\CurrencyDictionary;
 use App\Support\OrderDocumentWorkflowStatus;
 use App\Support\PaymentFormDictionary;
@@ -69,6 +70,7 @@ class OrderWizardPagePresenter
             'truckBodyTypeOptions' => $this->atiDictionaryOptions('truck_body_type', $this->fallbackTruckBodyTypeOptions()),
             'trailerTypeOptions' => $this->atiDictionaryOptions('trailer_type', $this->fallbackTrailerTypeOptions()),
             'currencyOptions' => CurrencyDictionary::options(),
+            'countryOptions' => CountryDictionary::options(),
             'paymentFormOptions' => PaymentFormDictionary::options(),
             'defaultClientPaymentFormCode' => PaymentFormDictionary::defaultClientVatCode(),
             'documentTypeOptions' => $this->documentRequirementService->documentTypeOptions(),
@@ -255,6 +257,8 @@ class OrderWizardPagePresenter
             'account_number',
             'correspondent_account',
             'bank_accounts',
+            'registration_country',
+            'is_non_resident',
             'signer_name_nominative',
             'signer_name_prepositional',
             'signer_authority_basis',

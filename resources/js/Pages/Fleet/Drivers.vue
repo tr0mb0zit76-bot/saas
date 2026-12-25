@@ -87,7 +87,7 @@ function handleRowDblClick(row) {
         isModalDismissed.value = false;
         const showUrl = typeof row?.show_url === 'string' && row.show_url !== ''
             ? row.show_url
-            : (route().has('fleet.drivers.show') ? route('fleet.drivers.show', row.id, {}, false) : null);
+            : (route().has('fleet.drivers.show') ? route('fleet.drivers.show', row.id, false) : null);
         if (!showUrl) {
             return;
         }

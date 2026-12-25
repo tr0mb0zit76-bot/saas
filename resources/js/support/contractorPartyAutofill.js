@@ -1,9 +1,61 @@
-export function normalizedContractorInn(value) {
-    return String(value ?? '').replace(/\D/g, '');
+export function looksLikeForeignTaxId(value) {
+    return /[A-Za-z]/.test(String(value ?? ''));
 }
 
-export function isCompleteContractorInn(value) {
-    const normalized = normalizedContractorInn(value);
+export function isNonResidentRegistrationCountry(country, legacyNonResident = false) {
+    const code = String(country ?? '').trim().toUpperCase();
+
+    if (code === '') {
+        return Boolean(legacyNonResident);
+    }
+
+    return code !== 'RU';
+}
+
+export function taxIdLabelForCountry(country) {
+    return String(country ?? '').trim().toUpperCase() === 'RU' ? 'ИНН' : 'Налоговый номер';
+}
+
+export function taxIdLabelForContractor(contractor) {
+    const country = contractor?.registration_country
+        || (contractor?.is_non_resident ? '' : 'RU');
+
+    return taxIdLabelForCountry(country);
+}
+
+export function taxIdSearchLine(contractor) {
+    const label = taxIdLabelForContractor(contractor);
+    const value = String(contractor?.inn ?? '').trim();
+
+    return value === '' ? `Без ${label}` : `${label} ${value}`;
+}
+
+export const FOREIGN_TAX_ID_HINT = 'Налоговый номер без автоопределения.';
+
+export function kazakhstanTaxIdHint() {
+    return 'Обычно 12 цифр. Сохранение не блокируется.';
+}
+
+export function preservesForeignTaxId(value, nonResident = false) {
+    return Boolean(nonResident) || looksLikeForeignTaxId(value);
+}
+
+export function normalizedContractorInn(value, nonResident = false) {
+    const raw = String(value ?? '');
+
+    if (preservesForeignTaxId(raw, nonResident)) {
+        return raw.replace(/\s+/g, '');
+    }
+
+    return raw.replace(/\D/g, '');
+}
+
+export function isCompleteContractorInn(value, nonResident = false) {
+    if (preservesForeignTaxId(value, nonResident)) {
+        return false;
+    }
+
+    const normalized = normalizedContractorInn(value, nonResident);
 
     return normalized.length === 10 || normalized.length === 12;
 }
@@ -172,10 +224,11 @@ export function contractorPartyProfileIncomplete(target) {
 }
 
 export async function ensureContractorPartyAutofill(target, options = {}) {
-    const normalizedInn = normalizedContractorInn(target.inn);
+    const nonResident = Boolean(options.nonResident ?? target.is_non_resident);
+    const normalizedInn = normalizedContractorInn(target.inn, nonResident);
     const hasName = String(target.name ?? '').trim() !== '';
 
-    if (!isCompleteContractorInn(normalizedInn)) {
+    if (!isCompleteContractorInn(normalizedInn, nonResident)) {
         return hasName;
     }
 
