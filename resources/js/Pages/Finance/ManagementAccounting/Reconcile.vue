@@ -17,13 +17,23 @@
                         · разнесено {{ importData.lines_allocated }} / {{ importData.lines_count }}
                     </p>
                 </div>
-                <button
-                    type="button"
-                    class="rounded-lg border border-rose-200 px-3 py-1.5 text-sm font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-900/50 dark:text-rose-300 dark:hover:bg-rose-950/30"
-                    @click="deleteImport"
-                >
-                    Удалить выписку
-                </button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        class="rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-700 disabled:opacity-50 dark:bg-sky-500 dark:hover:bg-sky-600"
+                        :disabled="readyDirtyCount === 0 || allocatingBatch"
+                        @click="allocateReadyLines"
+                    >
+                        {{ allocatingBatch ? 'Разносим…' : `Разнести готовые (${readyDirtyCount})` }}
+                    </button>
+                    <button
+                        type="button"
+                        class="rounded-lg border border-rose-200 px-3 py-1.5 text-sm font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-900/50 dark:text-rose-300 dark:hover:bg-rose-950/30"
+                        @click="deleteImport"
+                    >
+                        Удалить выписку
+                    </button>
+                </div>
             </div>
         </div>
 
@@ -144,6 +154,7 @@
                                     v-model="splitModes[line.id]"
                                     type="checkbox"
                                     class="rounded border-zinc-300"
+                                    @change="markDirty(line)"
                                 >
                                 Несколько заявок
                             </label>
@@ -159,6 +170,7 @@
                                         type="number"
                                         placeholder="ID графика"
                                         class="w-24 rounded border border-zinc-300 bg-white px-2 py-1 text-xs dark:border-zinc-600 dark:bg-zinc-950"
+                                        @input="markDirty(line)"
                                     >
                                     <input
                                         v-model.number="row.amount"
@@ -167,6 +179,7 @@
                                         step="0.01"
                                         placeholder="Сумма"
                                         class="w-28 rounded border border-zinc-300 bg-white px-2 py-1 text-xs tabular-nums dark:border-zinc-600 dark:bg-zinc-950"
+                                        @input="markDirty(line)"
                                     >
                                     <button
                                         v-if="splitAllocations[line.id].length > 2"
@@ -209,6 +222,7 @@
                                 v-if="displayCandidates(line).length > 0"
                                 v-model="allocationForms[line.id].payment_schedule_id"
                                 class="min-w-[10rem] max-w-full flex-[2] rounded border border-zinc-300 bg-white px-2 py-1 text-xs dark:border-zinc-600 dark:bg-zinc-950"
+                                @change="markDirty(line)"
                             >
                                 <option disabled value="">Строка графика</option>
                                 <option
@@ -225,6 +239,7 @@
                                 type="number"
                                 placeholder="ID графика"
                                 class="w-24 rounded border border-zinc-300 bg-white px-2 py-1 text-xs dark:border-zinc-600 dark:bg-zinc-950"
+                                @input="markDirty(line)"
                             >
                             </template>
                         </template>
@@ -233,6 +248,7 @@
                             <select
                                 v-model="allocationForms[line.id].category_id"
                                 class="min-w-[8rem] flex-1 rounded border border-zinc-300 bg-white px-2 py-1 text-xs dark:border-zinc-600 dark:bg-zinc-950"
+                                @change="markDirty(line)"
                             >
                                 <option v-for="category in categoriesForType('payroll')" :key="category.id" :value="category.id">
                                     {{ category.name }}
@@ -243,6 +259,7 @@
                                 type="number"
                                 placeholder="ID сотр."
                                 class="w-20 rounded border border-zinc-300 bg-white px-2 py-1 text-xs dark:border-zinc-600 dark:bg-zinc-950"
+                                @input="markDirty(line)"
                             >
                         </template>
 
@@ -250,6 +267,7 @@
                             <select
                                 v-model="allocationForms[line.id].category_id"
                                 class="min-w-[10rem] flex-1 rounded border border-zinc-300 bg-white px-2 py-1 text-xs dark:border-zinc-600 dark:bg-zinc-950"
+                                @change="markDirty(line)"
                             >
                                 <option v-for="category in categoriesForType('category')" :key="category.id" :value="category.id">
                                     {{ category.name }}
@@ -339,6 +357,8 @@ const splitAllocations = reactive({});
 const searchQueries = reactive({});
 const searchResults = reactive({});
 const searchLoading = reactive({});
+const dirtyFlags = reactive({});
+const allocatingBatch = ref(false);
 const debounceTimers = {};
 
 const COST_CATEGORY_CODES = ['operational_carrier_out', 'cost_own_fleet'];
@@ -445,6 +465,8 @@ function displayCandidates(line) {
 }
 
 function onAllocationTypeChange(line) {
+    markDirty(line);
+
     if (allocationForms[line.id].allocation_type === 'operational' && !searchQueries[line.id]) {
         searchQueries[line.id] = line.contractor_search_hint ?? '';
         searchCandidates(line);
@@ -477,6 +499,7 @@ async function searchCandidates(line) {
             && !allocationForms[line.id].payment_schedule_id
         ) {
             allocationForms[line.id].payment_schedule_id = searchResults[line.id][0].payment_schedule_id;
+            markDirty(line);
         }
     } catch {
         searchResults[line.id] = line.operational_candidates ?? [];
@@ -506,6 +529,39 @@ function canSubmit(line) {
     return Boolean(form.category_id);
 }
 
+function markDirty(line) {
+    dirtyFlags[line.id] = true;
+}
+
+const readyDirtyLines = computed(() => props.lines.filter(
+    (line) => line.status !== 'allocated' && dirtyFlags[line.id] && canSubmit(line),
+));
+
+const readyDirtyCount = computed(() => readyDirtyLines.value.length);
+
+function allocationPayload(line) {
+    const form = allocationForms[line.id];
+
+    if (form.allocation_type === 'operational' && splitModes[line.id]) {
+        return {
+            allocation_type: 'operational',
+            allocations: (splitAllocations[line.id] || [])
+                .filter((row) => row.payment_schedule_id && row.amount > 0)
+                .map((row) => ({
+                    payment_schedule_id: row.payment_schedule_id,
+                    amount: row.amount,
+                })),
+        };
+    }
+
+    return {
+        allocation_type: form.allocation_type,
+        category_id: form.category_id,
+        payment_schedule_id: form.payment_schedule_id,
+        user_id: form.user_id,
+    };
+}
+
 function candidateOptionLabel(candidate) {
     const order = candidate.order_number || `#${candidate.order_id}`;
     const plan = candidate.planned_date ? formatDate(candidate.planned_date) : '—';
@@ -527,35 +583,45 @@ function candidateOptionLabel(candidate) {
 }
 
 function allocateLine(line) {
-    const form = allocationForms[line.id];
+    router.post(`/finance/management-accounting/lines/${line.id}/allocate`, allocationPayload(line), {
+        preserveScroll: true,
+    });
+}
 
-    if (form.allocation_type === 'operational' && splitModes[line.id]) {
-        router.post(`/finance/management-accounting/lines/${line.id}/allocate`, {
-            allocation_type: 'operational',
-            allocations: (splitAllocations[line.id] || [])
-                .filter((row) => row.payment_schedule_id && row.amount > 0)
-                .map((row) => ({
-                    payment_schedule_id: row.payment_schedule_id,
-                    amount: row.amount,
-                })),
-        }, {
-            preserveScroll: true,
-        });
+function allocateReadyLines() {
+    const lines = readyDirtyLines.value;
 
+    if (lines.length === 0 || allocatingBatch.value) {
         return;
     }
 
-    router.post(`/finance/management-accounting/lines/${line.id}/allocate`, form, {
+    if (!window.confirm(`Разнести ${lines.length} изменённых строк?`)) {
+        return;
+    }
+
+    allocatingBatch.value = true;
+
+    router.post(`/finance/management-accounting/imports/${importData.id}/allocate-batch`, {
+        items: lines.map((line) => ({
+            line_id: line.id,
+            ...allocationPayload(line),
+        })),
+    }, {
         preserveScroll: true,
+        onFinish: () => {
+            allocatingBatch.value = false;
+        },
     });
 }
 
 function addSplitRow(line) {
     splitAllocations[line.id].push({ payment_schedule_id: null, amount: null });
+    markDirty(line);
 }
 
 function removeSplitRow(line, index) {
     splitAllocations[line.id].splice(index, 1);
+    markDirty(line);
 }
 
 function splitTotal(line) {
@@ -573,17 +639,17 @@ function deallocateLine(line) {
 }
 
 function deleteImport() {
-    const allocated = props.importData.lines_allocated ?? 0;
+    const allocated = importData.lines_allocated ?? 0;
 
     const message = allocated > 0
-        ? `Удалить выписку «${props.importData.file_name}» целиком?\n\nБудут отменены все ${allocated} разнесений и удалены все операции из файла. Это действие нельзя отменить.`
-        : `Удалить выписку «${props.importData.file_name}» и все её операции? Это действие нельзя отменить.`;
+        ? `Удалить выписку «${importData.file_name}» целиком?\n\nБудут отменены все ${allocated} разнесений и удалены все операции из файла. Это действие нельзя отменить.`
+        : `Удалить выписку «${importData.file_name}» и все её операции? Это действие нельзя отменить.`;
 
     if (!window.confirm(message)) {
         return;
     }
 
-    router.delete(`/finance/management-accounting/imports/${props.importData.id}`);
+    router.delete(`/finance/management-accounting/imports/${importData.id}`);
 }
 
 function allocationSummaryInline(summary) {
