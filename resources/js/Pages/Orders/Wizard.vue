@@ -120,6 +120,7 @@
         :counterparty-target="counterpartyTarget"
         :counterparty-form="counterpartyForm"
         :counterparty-name-input="counterpartyNameInput"
+        :country-options="countryOptions"
         :inline-contractor-saving="inlineContractorSaving"
         :crm-field-fluid="crmFieldFluid"
         :crm-btn-neutral="crmBtnNeutral"
@@ -267,6 +268,7 @@ const props = defineProps({
     truckBodyTypeOptions: { type: Array, default: () => [] },
     trailerTypeOptions: { type: Array, default: () => [] },
     currencyOptions: { type: Array, default: () => [] },
+    countryOptions: { type: Array, default: () => [] },
     paymentFormOptions: { type: Array, default: () => [] },
     defaultClientPaymentFormCode: { type: String, default: '' },
     documentTypeOptions: { type: Array, default: () => [] },

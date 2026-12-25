@@ -202,7 +202,7 @@
                                 v-model="counterpartySearch"
                                 type="text"
                                 :class="crmFieldFluid"
-                                placeholder="Поиск по названию, ИНН, телефону, email"
+                                placeholder="Поиск по названию, ИНН или номеру, телефону, email"
                                 @focus="showCounterpartyResults = true"
                                 @blur="hideCounterpartyResultsWithDelay"
                             />
@@ -227,7 +227,7 @@
                                     @click="selectCounterparty(contractor)"
                                 >
                                     <span class="text-sm font-medium">{{ contractor.name }}</span>
-                                    <span class="text-xs text-zinc-500">{{ contractor.inn || 'Без ИНН' }}</span>
+                                    <span class="text-xs text-zinc-500">{{ taxIdSearchLine(contractor) }}</span>
                                 </button>
                                 <button
                                     v-if="counterpartySearch.trim().length >= MIN_CONTRACTOR_QUERY_LENGTH && combinedCounterpartyResults.length === 0 && !isSearchingCounterparties"
@@ -401,8 +401,17 @@
                         placeholder="Название"
                         :class="`${crmFieldFluid} md:col-span-2`"
                     />
-                    <input v-model="counterpartyForm.inn" type="text" placeholder="ИНН" :class="crmFieldFluid" />
-                    <input v-model="counterpartyForm.kpp" type="text" placeholder="КПП" :class="crmFieldFluid" />
+                    <div class="md:col-span-2">
+                        <CountrySearchSelect
+                            v-model="counterpartyForm.registration_country"
+                            :options="countryOptions"
+                            placeholder="Страна регистрации"
+                        />
+                    </div>
+                    <input v-model="counterpartyForm.inn" type="text" :placeholder="taxIdLabelForCountry(counterpartyForm.registration_country)" :class="crmFieldFluid" />
+                    <input v-if="!counterpartyForm.is_non_resident" v-model="counterpartyForm.kpp" type="text" placeholder="КПП" :class="crmFieldFluid" />
+                    <p v-if="counterpartyForm.is_non_resident" class="text-xs text-zinc-500 dark:text-zinc-400 md:col-span-2">{{ FOREIGN_TAX_ID_HINT }}</p>
+                    <p v-if="counterpartyForm.registration_country === 'KZ'" class="text-xs text-amber-700 dark:text-amber-300 md:col-span-2">{{ kazakhstanTaxIdHint(counterpartyForm.inn) }}</p>
                     <input v-model="counterpartyForm.address" type="text" placeholder="Адрес" :class="`${crmFieldFluid} md:col-span-2`" />
                     <input v-model="counterpartyForm.phone" type="text" placeholder="Телефон" :class="crmFieldFluid" />
                     <input v-model="counterpartyForm.email" type="email" placeholder="Email" :class="crmFieldFluid" />
@@ -465,10 +474,16 @@ import {
     normalizeLeadPerformers,
     syncLeadRoutePointsFromPerformers,
 } from '@/support/leadWizardPerformers.js';
+import CountrySearchSelect from '@/Components/Contractors/CountrySearchSelect.vue';
 import {
     ensureContractorPartyAutofill,
     isCompleteContractorInn,
+    isNonResidentRegistrationCountry,
+    kazakhstanTaxIdHint,
+    FOREIGN_TAX_ID_HINT,
     normalizedContractorInn,
+    taxIdLabelForCountry,
+    taxIdSearchLine,
 } from '@/support/contractorPartyAutofill.js';
 import { warnIfDocumentExceedsBudget } from '@/support/documentUploadClientCheck.js';
 import { normalizeLeadCargoItems } from '@/support/leadWizardCargo.js';
@@ -512,6 +527,10 @@ const props = defineProps({
     sourceOptions: Array,
     transportTypeOptions: Array,
     currencyOptions: Array,
+    countryOptions: {
+        type: Array,
+        default: () => [],
+    },
     paymentFormOptions: {
         type: Array,
         default: () => [],
@@ -843,6 +862,15 @@ const counterpartyForm = useForm({
     email: '',
     contact_person: '',
     type: 'customer',
+    is_non_resident: false,
+    registration_country: 'RU',
+});
+
+watch(() => counterpartyForm.registration_country, (country) => {
+    counterpartyForm.is_non_resident = isNonResidentRegistrationCountry(country, false);
+    if (String(country ?? '').toUpperCase() === 'KZ' && counterpartyForm.inn) {
+        counterpartyForm.inn = String(counterpartyForm.inn).replace(/\D/g, '');
+    }
 });
 
 const filteredCounterparties = computed(() => {
@@ -1037,8 +1065,8 @@ function hideCounterpartyResultsWithDelay() {
 }
 
 async function lookupLeadCounterpartyByInn() {
-    const normalizedInn = normalizedContractorInn(counterpartyForm.inn);
-    if (!isCompleteContractorInn(normalizedInn)) {
+    const normalizedInn = normalizedContractorInn(counterpartyForm.inn, counterpartyForm.is_non_resident);
+    if (!isCompleteContractorInn(normalizedInn, counterpartyForm.is_non_resident)) {
         return;
     }
 
@@ -1047,7 +1075,10 @@ async function lookupLeadCounterpartyByInn() {
     }
 
     counterpartyForm.inn = normalizedInn;
-    const filled = await ensureContractorPartyAutofill(counterpartyForm, { force: normalizedInn !== leadCounterpartyLastAutofilledInn.value });
+    const filled = await ensureContractorPartyAutofill(counterpartyForm, {
+        force: normalizedInn !== leadCounterpartyLastAutofilledInn.value,
+        nonResident: counterpartyForm.is_non_resident,
+    });
     if (filled) {
         leadCounterpartyLastAutofilledInn.value = normalizedInn;
     }
@@ -1056,12 +1087,12 @@ async function lookupLeadCounterpartyByInn() {
 watch(() => counterpartyForm.inn, (inn) => {
     clearTimeout(leadCounterpartyInnLookupTimer.value);
 
-    const normalizedInn = normalizedContractorInn(inn);
-    if (isCompleteContractorInn(normalizedInn) && counterpartyForm.inn !== normalizedInn) {
+    const normalizedInn = normalizedContractorInn(inn, counterpartyForm.is_non_resident);
+    if (isCompleteContractorInn(normalizedInn, counterpartyForm.is_non_resident) && counterpartyForm.inn !== normalizedInn) {
         counterpartyForm.inn = normalizedInn;
     }
 
-    if (!isCompleteContractorInn(normalizedInn)) {
+    if (!isCompleteContractorInn(normalizedInn, counterpartyForm.is_non_resident)) {
         leadCounterpartyLastAutofilledInn.value = '';
 
         return;
@@ -1085,6 +1116,9 @@ async function openLeadCounterpartyModal() {
     if (isCompleteContractorInn(searchTrimmed)) {
         counterpartyForm.inn = normalizedContractorInn(searchTrimmed);
         counterpartyForm.name = '';
+    } else if (/[A-Za-z]/.test(searchTrimmed)) {
+        counterpartyForm.inn = normalizedContractorInn(searchTrimmed, true);
+        counterpartyForm.name = '';
     } else {
         counterpartyForm.name = searchTrimmed;
     }
@@ -1092,7 +1126,7 @@ async function openLeadCounterpartyModal() {
     showCounterpartyModal.value = true;
     showCounterpartyResults.value = false;
     await nextTick();
-    if (isCompleteContractorInn(counterpartyForm.inn)) {
+    if (isCompleteContractorInn(counterpartyForm.inn, counterpartyForm.is_non_resident)) {
         await lookupLeadCounterpartyByInn();
     } else {
         counterpartyNameInput.value?.focus?.();
@@ -1111,8 +1145,8 @@ async function createInlineLeadCounterparty() {
     inlineContractorSaving.value = true;
 
     try {
-        if (isCompleteContractorInn(counterpartyForm.inn) && !String(counterpartyForm.name ?? '').trim()) {
-            const filled = await ensureContractorPartyAutofill(counterpartyForm);
+        if (isCompleteContractorInn(counterpartyForm.inn, counterpartyForm.is_non_resident) && !String(counterpartyForm.name ?? '').trim()) {
+            const filled = await ensureContractorPartyAutofill(counterpartyForm, { nonResident: counterpartyForm.is_non_resident });
             if (!filled) {
                 inlineContractorError.value = 'Не удалось получить данные по ИНН. Укажите название вручную.';
                 return;
@@ -1123,6 +1157,8 @@ async function createInlineLeadCounterparty() {
             inlineContractorError.value = 'Укажите название контрагента или корректный ИНН.';
             return;
         }
+
+        counterpartyForm.inn = normalizedContractorInn(counterpartyForm.inn, counterpartyForm.is_non_resident);
 
         const response = await fetch(route('leads.contractors.store'), {
             method: 'POST',

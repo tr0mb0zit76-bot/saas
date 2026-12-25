@@ -25,7 +25,7 @@
                     @mousedown.prevent="selectOption(option)"
                 >
                     <span class="font-medium text-zinc-900 dark:text-zinc-50">{{ option.label }}</span>
-                    <span v-if="option.inn" class="text-xs text-zinc-500 dark:text-zinc-400">ИНН {{ option.inn }}</span>
+                    <span v-if="option.inn" class="text-xs text-zinc-500 dark:text-zinc-400">{{ taxIdSearchLine(option) }}</span>
                 </button>
             </li>
         </ul>
@@ -38,6 +38,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { crmFieldFluid } from '@/support/crmUi.js';
+import { taxIdSearchLine } from '@/support/contractorPartyAutofill.js';
 
 const props = defineProps({
     modelValue: {
@@ -54,7 +55,7 @@ const props = defineProps({
     },
     placeholder: {
         type: String,
-        default: 'Название или ИНН…',
+        default: 'Название, ИНН или номер…',
     },
 });
 
@@ -87,7 +88,7 @@ const filteredOptions = computed(() => {
 });
 
 function optionLabel(option) {
-    const inn = option.inn ? ` · ИНН ${option.inn}` : '';
+    const inn = option.inn ? ` · ${taxIdSearchLine(option)}` : '';
 
     return `${option.label}${inn}`;
 }

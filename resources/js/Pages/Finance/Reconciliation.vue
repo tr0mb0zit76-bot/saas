@@ -50,7 +50,7 @@
                             {{ report.contractor.name }}
                         </h2>
                         <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-                            <span v-if="report.contractor.inn">ИНН {{ report.contractor.inn }} · </span>
+                            <span v-if="report.contractor.inn">{{ taxIdSearchLine(report.contractor) }} · </span>
                             Период:
                             {{ formatDate(report.period.from) || '…' }}
                             —
@@ -94,6 +94,7 @@ import CrmPageHeader from '@/Components/Crm/CrmPageHeader.vue';
 import ReconciliationSection from '@/Components/Finance/ReconciliationSection.vue';
 import CrmLayout from '@/Layouts/CrmLayout.vue';
 import { crmBtnNeutral, crmBtnPrimary, crmFieldFluid, crmPanel } from '@/support/crmUi.js';
+import { taxIdSearchLine } from '@/support/contractorPartyAutofill.js';
 import { PRINT_DOCUMENT_BASE_STYLES, printHtmlDocument } from '@/support/printHtmlDocument.js';
 
 defineOptions({
@@ -286,7 +287,7 @@ function printReport() {
         </head>
         <body>
             <h1>Акт сверки</h1>
-            <p><strong>${report.contractor.name}</strong>${report.contractor.inn ? ` · ИНН ${report.contractor.inn}` : ''}</p>
+            <p><strong>${report.contractor.name}</strong>${report.contractor.inn ? ` · ${taxIdSearchLine(report.contractor)}` : ''}</p>
             <p>Период: ${formatDate(report.period.from) || '…'} — ${formatDate(report.period.to) || '…'}</p>
             ${sectionsHtml}
         </body>

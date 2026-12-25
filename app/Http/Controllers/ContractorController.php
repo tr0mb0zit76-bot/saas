@@ -26,9 +26,11 @@ use App\Services\PrintForm\ContractorPrintFormProfileResolver;
 use App\Support\CarrierRateFromFinancialTerms;
 use App\Support\CompanyStaffDirectory;
 use App\Support\ContractorDuplicateGuard;
+use App\Support\ContractorIdentity;
 use App\Support\ContractorPortraitDictionary;
 use App\Support\ContractorTableColumns;
 use App\Support\ContractorWorkStatus;
+use App\Support\CountryDictionary;
 use App\Support\CurrencyDictionary;
 use App\Support\EdoProviderDictionary;
 use App\Support\MailSync\MailContractorAllowlist;
@@ -157,7 +159,14 @@ class ContractorController extends Controller
             'inn' => ['nullable', 'string', 'max:20'],
             'name' => ['nullable', 'string', 'max:255'],
             'ignore_id' => ['nullable', 'integer', 'min:1'],
+            'is_non_resident' => ['nullable', 'boolean'],
+            'registration_country' => ['nullable', 'string', 'size:2'],
         ]);
+
+        [, $nonResident] = ContractorIdentity::resolveRegistration(
+            $validated['registration_country'] ?? null,
+            $request->boolean('is_non_resident'),
+        );
 
         return response()->json(
             ContractorDuplicateGuard::checkPayload(
@@ -165,6 +174,7 @@ class ContractorController extends Controller
                 isset($validated['name']) ? (string) $validated['name'] : null,
                 $request->user(),
                 isset($validated['ignore_id']) ? (int) $validated['ignore_id'] : null,
+                $nonResident,
             ),
         );
     }
@@ -276,6 +286,13 @@ class ContractorController extends Controller
             return response()->json([
                 'ok' => false,
                 'message' => 'Скоринг и проверка не применяются к своей компании.',
+            ]);
+        }
+
+        if (! ContractorIdentity::isRussianResident($contractor->registration_country, (bool) $contractor->is_non_resident)) {
+            return response()->json([
+                'ok' => false,
+                'error' => 'Скоринг Checko доступен только для резидентов России.',
             ]);
         }
 
@@ -391,6 +408,12 @@ class ContractorController extends Controller
                 'full_name' => Schema::hasColumn('contractors', 'full_name') ? $contractor->full_name : null,
                 'type' => $contractor->type,
                 'inn' => $contractor->inn,
+                'registration_country' => Schema::hasColumn('contractors', 'registration_country')
+                    ? $contractor->registration_country
+                    : null,
+                'is_non_resident' => Schema::hasColumn('contractors', 'is_non_resident')
+                    ? (bool) $contractor->is_non_resident
+                    : false,
                 'phone' => $contractor->phone,
                 'email' => $contractor->email,
                 'is_active' => $contractor->is_active,
@@ -511,6 +534,12 @@ class ContractorController extends Controller
                     'type' => $contractor->type,
                     'type_label' => $this->contractorTypeLabel($contractor->type),
                     'inn' => $contractor->inn,
+                    'registration_country' => Schema::hasColumn('contractors', 'registration_country')
+                        ? $contractor->registration_country
+                        : null,
+                    'is_non_resident' => Schema::hasColumn('contractors', 'is_non_resident')
+                        ? (bool) $contractor->is_non_resident
+                        : false,
                     'phone' => $primary['phone'],
                     'email' => $contractor->email,
                     'is_active' => $contractor->is_active,
@@ -690,6 +719,15 @@ class ContractorController extends Controller
                     ->values();
             }
 
+            $selectedContractor->setAttribute(
+                'bank_accounts',
+                ContractorIdentity::attachLegacyCorrespondent(
+                    is_array($selectedContractor->bank_accounts) ? $selectedContractor->bank_accounts : [],
+                    $selectedContractor->only(ContractorIdentity::correspondentFields()),
+                    ContractorIdentity::accountsDeclareCorrespondent($selectedContractor->bank_accounts),
+                ),
+            );
+
             $contractorDetails = [
                 ...$selectedContractor->toArray(),
                 'print_form_profile' => app(ContractorPrintFormProfileResolver::class)->resolve($selectedContractor),
@@ -821,6 +859,7 @@ class ContractorController extends Controller
                 'type' => $type,
             ],
             'currencyOptions' => CurrencyDictionary::options(),
+            'countryOptions' => CountryDictionary::options(),
             'paymentFormOptions' => PaymentFormDictionary::options(),
             'edoProviderOptions' => EdoProviderDictionary::options(),
             'workStatusOptions' => collect(ContractorWorkStatus::manualValues())
@@ -963,8 +1002,21 @@ class ContractorController extends Controller
         }
 
         if (array_key_exists('bank_accounts', $validated)) {
+            $accountsOwnCorrespondent = ContractorIdentity::accountsDeclareCorrespondent($validated['bank_accounts']);
+            $legacyCorrespondent = [];
+            foreach (ContractorIdentity::correspondentFields() as $field) {
+                $legacyCorrespondent[$field] = $validated[$field] ?? $existingContractor?->getAttribute($field);
+            }
+            $validated['bank_accounts'] = ContractorIdentity::attachLegacyCorrespondent(
+                is_array($validated['bank_accounts']) ? $validated['bank_accounts'] : [],
+                $legacyCorrespondent,
+                $accountsOwnCorrespondent,
+            );
             $validated['bank_accounts'] = $this->normalizeBankAccounts($validated['bank_accounts']);
             $validated = $this->applyLegacyBankFields($validated, $existingContractor);
+            foreach (ContractorIdentity::correspondentFromPrimaryAccount($validated['bank_accounts']) as $field => $value) {
+                $validated[$field] = $value;
+            }
         }
 
         if (array_key_exists('default_customer_norms_penalties', $validated)) {
@@ -983,12 +1035,8 @@ class ContractorController extends Controller
             );
         }
 
-        if (! (bool) ($validated['is_non_resident'] ?? false)) {
-            foreach (['non_resident_corr_bank_name', 'non_resident_corr_bank_swift', 'non_resident_corr_settlement_account', 'non_resident_corr_bank_account', 'cnaps_code'] as $column) {
-                if (Schema::hasColumn('contractors', $column)) {
-                    $validated[$column] = null;
-                }
-            }
+        if (! (bool) ($validated['is_non_resident'] ?? false) && Schema::hasColumn('contractors', 'cnaps_code')) {
+            $validated['cnaps_code'] = null;
         }
 
         if (! Schema::hasColumn('contractors', 'is_own_company')) {
@@ -1044,6 +1092,7 @@ class ContractorController extends Controller
             'default_carrier_norms_penalties',
             'bank_accounts',
             'is_non_resident',
+            'registration_country',
             'has_english_requisites',
             'name_en',
             'full_name_en',
@@ -1152,11 +1201,18 @@ class ContractorController extends Controller
             'currency' => blank($row['currency'] ?? null) ? null : strtoupper(trim((string) $row['currency'])),
             'bank_name' => blank($row['bank_name'] ?? null) ? null : trim((string) $row['bank_name']),
             'bik' => blank($row['bik'] ?? null) ? null : preg_replace('/\D/u', '', (string) $row['bik']),
-            'account_number' => blank($row['account_number'] ?? null) ? null : preg_replace('/\D/u', '', (string) $row['account_number']),
+            'account_number' => ContractorIdentity::normalizeBankAccountNumber(
+                $row['account_number'] ?? null,
+                $row['country_code'] ?? 'RU',
+            ),
             'correspondent_account' => blank($row['correspondent_account'] ?? null) ? null : preg_replace('/\D/u', '', (string) $row['correspondent_account']),
             'swift' => blank($row['swift'] ?? null) ? null : strtoupper(trim((string) $row['swift'])),
             'iban' => blank($row['iban'] ?? null) ? null : strtoupper(str_replace(' ', '', trim((string) $row['iban']))),
             'is_primary' => (bool) ($row['is_primary'] ?? false),
+            'non_resident_corr_bank_name' => ContractorIdentity::normalizeCorrespondentValue('non_resident_corr_bank_name', $row['non_resident_corr_bank_name'] ?? null),
+            'non_resident_corr_bank_swift' => ContractorIdentity::normalizeCorrespondentValue('non_resident_corr_bank_swift', $row['non_resident_corr_bank_swift'] ?? null),
+            'non_resident_corr_settlement_account' => ContractorIdentity::normalizeCorrespondentValue('non_resident_corr_settlement_account', $row['non_resident_corr_settlement_account'] ?? null),
+            'non_resident_corr_bank_account' => ContractorIdentity::normalizeCorrespondentValue('non_resident_corr_bank_account', $row['non_resident_corr_bank_account'] ?? null),
         ];
     }
 
@@ -1170,7 +1226,11 @@ class ContractorController extends Controller
             || filled($row['account_number'] ?? null)
             || filled($row['correspondent_account'] ?? null)
             || filled($row['swift'] ?? null)
-            || filled($row['iban'] ?? null);
+            || filled($row['iban'] ?? null)
+            || filled($row['non_resident_corr_bank_name'] ?? null)
+            || filled($row['non_resident_corr_bank_swift'] ?? null)
+            || filled($row['non_resident_corr_settlement_account'] ?? null)
+            || filled($row['non_resident_corr_bank_account'] ?? null);
     }
 
     /**

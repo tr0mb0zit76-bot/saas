@@ -3,6 +3,7 @@ import { inject } from 'vue';
 import CustomerPortalInviteButton from '@/Components/Orders/CustomerPortalInviteButton.vue';
 import OrderTrakloChatButton from '@/Components/Orders/OrderTrakloChatButton.vue';
 import { crmFieldFluid } from '@/support/crmUi.js';
+import { taxIdSearchLine } from '@/support/contractorPartyAutofill.js';
 import { ORDER_WIZARD_MAIN_TAB_KEY } from '@/support/orderWizardMainTabKey.js';
 
 const {
@@ -105,7 +106,7 @@ const {
                             v-model="clientSearch"
                             type="text"
                             :class="['w-full rounded-xl border px-3 py-2 text-sm dark:bg-zinc-950', highlightRequiredField('client_id', form.client_id)]"
-                            placeholder="Начни вводить название или ИНН"
+                            placeholder="Начни вводить название, ИНН или номер"
                             @focus="showClientResults = true"
                         />
 
@@ -124,7 +125,7 @@ const {
                                 @click="selectClient(contractor)"
                             >
                                 <span class="text-sm font-medium">{{ contractor.name }}</span>
-                                <span class="text-xs text-zinc-500">{{ contractor.inn || 'Без ИНН' }}</span>
+                                <span class="text-xs text-zinc-500">{{ taxIdSearchLine(contractor) }}</span>
                                 <span v-if="serverSearchResults.some(c => c.id === contractor.id)" class="text-xs text-green-500 mt-1">
                                     ✓ Найден в базе
                                 </span>

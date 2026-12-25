@@ -4,6 +4,7 @@ import { Minus, Plus, X } from 'lucide-vue-next';
 import CarrierPortalInviteButton from '@/Components/Orders/CarrierPortalInviteButton.vue';
 import OrderTrakloChatButton from '@/Components/Orders/OrderTrakloChatButton.vue';
 import { ORDER_WIZARD_ROUTE_TAB_KEY } from '@/support/orderWizardRouteTabKey.js';
+import { taxIdSearchLine } from '@/support/contractorPartyAutofill.js';
 
 const ctx = inject(ORDER_WIZARD_ROUTE_TAB_KEY);
 const {
@@ -235,7 +236,7 @@ const {
                                                 @click="selectPerformerContractor(legIndex, contractor)"
                                             >
                                                 <span class="text-sm font-medium">{{ contractor.name }}</span>
-                                                <span class="text-xs text-zinc-500">{{ contractor.inn || 'Без ИНН' }}</span>
+                                                <span class="text-xs text-zinc-500">{{ taxIdSearchLine(contractor) }}</span>
                                             </button>
                                         </div>
                                     </div>
@@ -379,7 +380,7 @@ const {
                                                     @click="selectSplitPerformerContractor(legIndex, slotIndex, contractor)"
                                                 >
                                                     <span class="text-sm font-medium">{{ contractor.name }}</span>
-                                                    <span class="text-xs text-zinc-500">{{ contractor.inn || 'Без ИНН' }}</span>
+                                                    <span class="text-xs text-zinc-500">{{ taxIdSearchLine(contractor) }}</span>
                                                 </button>
                                             </div>
                                         </div>
