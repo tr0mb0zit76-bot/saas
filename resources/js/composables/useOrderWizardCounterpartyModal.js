@@ -1,6 +1,7 @@
-import { nextTick, ref } from 'vue';
+import { nextTick, ref, watch } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import { isVirtualOwnFleetContractor } from '@/support/ownFleetCatalog.js';
+import { isNonResidentRegistrationCountry, normalizedContractorInn } from '@/support/contractorPartyAutofill.js';
 
 export function useOrderWizardCounterpartyModal(deps) {
     const { contractors, ownCompanyOptions, applyContractor } = deps;
@@ -18,6 +19,15 @@ export function useOrderWizardCounterpartyModal(deps) {
         email: '',
         contact_person: '',
         type: 'customer',
+        is_non_resident: false,
+        registration_country: 'RU',
+    });
+
+    watch(() => counterpartyForm.registration_country, (country) => {
+        counterpartyForm.is_non_resident = isNonResidentRegistrationCountry(country, false);
+        if (String(country ?? '').toUpperCase() === 'KZ' && counterpartyForm.inn) {
+            counterpartyForm.inn = String(counterpartyForm.inn).replace(/\D/g, '');
+        }
     });
 
     async function openCounterpartyModal(options = {}) {
@@ -43,6 +53,7 @@ export function useOrderWizardCounterpartyModal(deps) {
 
     async function createInlineCounterparty() {
         inlineContractorSaving.value = true;
+        counterpartyForm.inn = normalizedContractorInn(counterpartyForm.inn, counterpartyForm.is_non_resident);
 
         try {
             const response = await fetch(route('orders.contractors.store'), {
@@ -72,6 +83,8 @@ export function useOrderWizardCounterpartyModal(deps) {
 
             counterpartyForm.reset();
             counterpartyForm.type = 'customer';
+            counterpartyForm.registration_country = 'RU';
+            counterpartyForm.is_non_resident = false;
             showCounterpartyModal.value = false;
             counterpartyTarget.value = { kind: 'client', index: null };
         } catch (error) {

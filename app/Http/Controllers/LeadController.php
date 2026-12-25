@@ -49,6 +49,7 @@ use App\Support\AtiDictionaryOptionCatalog;
 use App\Support\CardSmartLinksResolver;
 use App\Support\ContractorDecisionMakerLabel;
 use App\Support\ContractorIdentity;
+use App\Support\CountryDictionary;
 use App\Support\CurrencyDictionary;
 use App\Support\LeadCargoItemPayloadNormalizer;
 use App\Support\LeadCloseOutcomeFlagCatalog;
@@ -236,8 +237,11 @@ class LeadController extends Controller
         $attributes = [
             'type' => $request->input('type', 'customer'),
             'name' => ContractorIdentity::normalizeName($request->input('name')),
-            'inn' => ContractorIdentity::normalizeInn($request->input('inn')),
-            'kpp' => $request->string('kpp')->toString() ?: null,
+            'inn' => ContractorIdentity::normalizeInn(
+                $request->input('inn'),
+                $request->boolean('is_non_resident'),
+            ),
+            'kpp' => $request->boolean('is_non_resident') ? null : ($request->string('kpp')->toString() ?: null),
             'legal_address' => $request->string('address')->toString() ?: null,
             'actual_address' => $request->string('address')->toString() ?: null,
             'phone' => $request->string('phone')->toString() ?: null,
@@ -249,7 +253,17 @@ class LeadController extends Controller
             'updated_by' => $request->user()?->id,
         ];
 
-        $this->mergeInlineContractorPartyFromDaData($attributes, $daDataService);
+        if (Schema::hasColumn('contractors', 'is_non_resident')) {
+            $attributes['is_non_resident'] = $request->boolean('is_non_resident');
+        }
+
+        if (Schema::hasColumn('contractors', 'registration_country')) {
+            $attributes['registration_country'] = $request->input('registration_country');
+        }
+
+        if (! $request->boolean('is_non_resident')) {
+            $this->mergeInlineContractorPartyFromDaData($attributes, $daDataService);
+        }
 
         if (Schema::hasColumn('contractors', 'is_own_company')) {
             $attributes['is_own_company'] = false;
@@ -266,6 +280,8 @@ class LeadController extends Controller
                 'id' => $contractor->id,
                 'name' => $contractor->name,
                 'inn' => $contractor->inn,
+                'registration_country' => $contractor->registration_country,
+                'is_non_resident' => (bool) $contractor->is_non_resident,
                 'phone' => $contractor->phone,
                 'email' => $contractor->email,
                 'type' => $contractor->type,
@@ -766,6 +782,12 @@ class LeadController extends Controller
             $contractorColumns[] = 'is_own_company';
         }
 
+        foreach (['registration_country', 'is_non_resident'] as $column) {
+            if (Schema::hasColumn('contractors', $column)) {
+                $contractorColumns[] = $column;
+            }
+        }
+
         $contractors = Contractor::query()
             ->where('is_active', true)
             ->orderBy('name')
@@ -788,6 +810,7 @@ class LeadController extends Controller
                 ['value' => 'rail', 'label' => 'Ж/д'],
             ],
             'currencyOptions' => CurrencyDictionary::options(),
+            'countryOptions' => CountryDictionary::options(),
             'paymentFormOptions' => PaymentFormDictionary::options(),
             'printFormTemplateOptions' => $this->availableCommercialTemplates($selectedLead)->values(),
             'proposalHtmlTemplateOptions' => $this->availableProposalHtmlTemplates()->values(),
@@ -1923,6 +1946,10 @@ class LeadController extends Controller
      */
     private function mergeInlineContractorPartyFromDaData(array &$attributes, DaDataService $daDataService): void
     {
+        if (ContractorIdentity::shouldSkipRussianPartyLookup($attributes['inn'] ?? null, (bool) ($attributes['is_non_resident'] ?? false))) {
+            return;
+        }
+
         $inn = is_string($attributes['inn'] ?? null) ? preg_replace('/\D+/', '', $attributes['inn']) : '';
         if ($inn === null || ! in_array(strlen($inn), [10, 12], true)) {
             return;

@@ -203,8 +203,11 @@ class OrderWizardController extends Controller
         $attributes = [
             'type' => $request->input('type', 'customer'),
             'name' => ContractorIdentity::normalizeName($request->input('name')),
-            'inn' => ContractorIdentity::normalizeInn($request->input('inn')),
-            'kpp' => $request->string('kpp')->toString() ?: null,
+            'inn' => ContractorIdentity::normalizeInn(
+                $request->input('inn'),
+                $request->boolean('is_non_resident'),
+            ),
+            'kpp' => $request->boolean('is_non_resident') ? null : ($request->string('kpp')->toString() ?: null),
             'legal_address' => $request->string('address')->toString() ?: null,
             'actual_address' => $request->string('address')->toString() ?: null,
             'phone' => $request->string('phone')->toString() ?: null,
@@ -215,6 +218,14 @@ class OrderWizardController extends Controller
             'created_by' => $request->user()?->id,
             'updated_by' => $request->user()?->id,
         ];
+
+        if (Schema::hasColumn('contractors', 'is_non_resident')) {
+            $attributes['is_non_resident'] = $request->boolean('is_non_resident');
+        }
+
+        if (Schema::hasColumn('contractors', 'registration_country')) {
+            $attributes['registration_country'] = $request->input('registration_country');
+        }
 
         if (Schema::hasColumn('contractors', 'is_own_company')) {
             $attributes['is_own_company'] = false;
@@ -231,6 +242,8 @@ class OrderWizardController extends Controller
                 'id' => $contractor->id,
                 'name' => $contractor->name,
                 'inn' => $contractor->inn,
+                'registration_country' => $contractor->registration_country,
+                'is_non_resident' => (bool) $contractor->is_non_resident,
                 'phone' => $contractor->phone,
                 'email' => $contractor->email,
                 'type' => $contractor->type,

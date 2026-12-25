@@ -5,6 +5,7 @@ namespace App\Services\Checko;
 use App\Models\Contractor;
 use App\Models\ContractorRiskAssessment;
 use App\Services\ContractorCreditService;
+use App\Support\ContractorIdentity;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 
@@ -22,6 +23,13 @@ class ContractorScoringService
      */
     public function buildPayload(Contractor $contractor, bool $refresh): array
     {
+        if (! ContractorIdentity::isRussianResident($contractor->registration_country, (bool) $contractor->is_non_resident)) {
+            return [
+                'ok' => false,
+                'error' => 'Скоринг Checko доступен только для резидентов России.',
+            ];
+        }
+
         $innRaw = $contractor->inn;
         if (! $this->isValidInn($innRaw)) {
             return [
