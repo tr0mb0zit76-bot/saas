@@ -23,6 +23,7 @@ import axios from 'axios';
 import Modal from '@/Components/Modal.vue';
 import ContractorsGrid from '@/Components/Contractors/ContractorsGrid.vue';
 import ContractorDocumentsSection from '@/Components/Contractors/ContractorDocumentsSection.vue';
+import ContractorContractsSection from '@/Components/Contractors/ContractorContractsSection.vue';
 import ContractorPrintFormSection from '@/Components/Contractors/ContractorPrintFormSection.vue';
 import ContractorPortraitTab from '@/Components/Contractors/ContractorPortraitTab.vue';
 import ContractorInteractionOutcomeModal from '@/Components/Contractors/ContractorInteractionOutcomeModal.vue';
@@ -76,6 +77,10 @@ const props = defineProps({
     selectedContractor: {
         type: Object,
         default: null,
+    },
+    ownCompanyOptions: {
+        type: Array,
+        default: () => [],
     },
     legalFormOptions: {
         type: Array,
@@ -186,6 +191,7 @@ const tabs = [
     { key: 'portrait', label: 'Портрет', icon: UserCircle },
     { key: 'communications', label: 'Коммуникации', icon: History },
     { key: 'orders', label: 'Заказы', icon: FileText },
+    { key: 'contracts', label: 'Договоры', icon: FileText },
     { key: 'documents', label: 'Документы', icon: FileText },
 ];
 
@@ -3977,6 +3983,15 @@ function goToPage(pageNumber) {
                             </table>
                         </div>
                     </div>
+
+                    <ContractorContractsSection
+                        v-else-if="activeTab === 'contracts' && selectedContractorId"
+                        :contractor-id="selectedContractorId"
+                        :contracts="selectedContractor?.contracts || []"
+                        :own-company-options="ownCompanyOptions"
+                        :contractor-type="selectedContractor?.type || form.type"
+                    />
+                    <p v-else-if="activeTab === 'contracts'" class="text-sm text-zinc-500">Сначала сохраните контрагента, затем добавьте договор.</p>
 
                     <ContractorDocumentsSection v-else-if="activeTab === 'documents'" v-model="form.documents" />
                 </div>

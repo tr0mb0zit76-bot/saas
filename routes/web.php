@@ -6,6 +6,7 @@ use App\Http\Controllers\CabinetNotificationController;
 use App\Http\Controllers\CommandBarAgentController;
 use App\Http\Controllers\CompanyPlanningController;
 use App\Http\Controllers\ContractorContactTrakloController;
+use App\Http\Controllers\ContractController;
 use App\Http\Controllers\ContractorController;
 use App\Http\Controllers\ContractorInsightDraftController;
 use App\Http\Controllers\ContractorPortraitController;
@@ -467,6 +468,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::controller(OrderWizardController::class)->middleware('visibility.area:orders')->group(function () {
         Route::get('/orders/suggest-order-number', 'suggestOrderNumber')->name('orders.suggest-order-number');
         Route::get('/orders/create', 'create')->name('orders.create');
+        Route::get('/orders/contract-options', [ContractController::class, 'options'])->name('orders.contract-options');
         Route::post('/orders', 'store')->name('orders.store');
         Route::post('/orders/calculate-compensation', 'calculateCompensation')->name('orders.calculate-compensation');
         Route::get('/orders-suggest/address', 'suggestAddress')->name('orders.suggest-address');
@@ -633,6 +635,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/contractors/{contractor}', 'show')->name('contractors.show');
         Route::get('/contractors/{contractor}/partner-card', 'downloadPartnerCard')->name('contractors.partner-card');
         Route::get('/contractors/{contractor}/documents/{contractorDocument}/preview', 'previewDocument')->name('contractors.documents.preview');
+        Route::post('/contractors/{contractor}/contracts', [ContractController::class, 'store'])->name('contractors.contracts.store');
+        Route::patch('/contractors/{contractor}/contracts/{contract}', [ContractController::class, 'update'])->name('contractors.contracts.update');
+        Route::delete('/contractors/{contractor}/contracts/{contract}', [ContractController::class, 'destroy'])->name('contractors.contracts.destroy');
+        Route::get('/contractors/{contractor}/contracts/{contract}/preview', [ContractController::class, 'preview'])->name('contractors.contracts.preview');
         Route::get('/contractors/{contractor}/scoring', 'scoring')->name('contractors.scoring');
         Route::post('/contractors/{contractor}/risk-assessment/confirm', 'confirmRiskAssessment')->name('contractors.risk-assessment.confirm');
         Route::post('/contractors/{contractor}/limit-approval/request', 'requestLimitApproval')->name('contractors.limit-approval.request');

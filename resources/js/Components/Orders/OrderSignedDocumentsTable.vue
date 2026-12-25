@@ -464,7 +464,7 @@ function onEdoFieldBlur(row) {
                             >
                         </template>
                         <input
-                            v-else-if="canEdit && row.id && !row.is_placeholder && !row.is_closing_edo_row"
+                            v-else-if="canEdit && row.id && !row.is_placeholder && !row.is_closing_edo_row && !row.registry_number_locked"
                             :value="row.number ?? ''"
                             type="text"
                             class="w-full min-w-[100px] rounded-lg border border-zinc-200 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-950"
@@ -483,7 +483,7 @@ function onEdoFieldBlur(row) {
                             >
                         </template>
                         <input
-                            v-else-if="canEdit && row.id && !row.is_placeholder && !row.is_closing_edo_row"
+                            v-else-if="canEdit && row.id && !row.is_placeholder && !row.is_closing_edo_row && !row.registry_number_locked"
                             :value="row.document_date ?? ''"
                             type="date"
                             class="rounded-lg border border-zinc-200 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-950"

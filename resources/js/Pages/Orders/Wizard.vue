@@ -157,6 +157,7 @@
 <script setup>
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, watch } from 'vue';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
+import axios from 'axios';
 import { ClipboardList, FileText, Gavel, History, Mail, MapPinned, Minus, Package, Plus, ScrollText, Wallet } from 'lucide-vue-next';
 import OrderWizardBodyAlerts from '@/Components/Orders/OrderWizardBodyAlerts.vue';
 import OrderWizardCounterpartyModal from '@/Components/Orders/OrderWizardCounterpartyModal.vue';
@@ -792,6 +793,12 @@ function blankOrder() {
         compensation_dispatcher_percent: 0,
         order_date: new Date().toISOString().slice(0, 10),
         order_number: '',
+        customer_contract_id: null,
+        carrier_contract_id: null,
+        order_customer_number: '',
+        order_customer_date: '',
+        order_carrier_number: '',
+        order_carrier_date: '',
         payment_terms: '',
         special_notes: '',
         svh_name: '',
@@ -899,6 +906,7 @@ const initialWizardPerformers = Array.isArray(props.order?.performers)
         ...performer,
         stage: toStageKey(performer.stage ?? 'leg_1') || 'leg_1',
         contractor_id: normalizeNullableNumber(performer.contractor_id),
+        carrier_contract_id: normalizeNullableNumber(performer.carrier_contract_id),
         contractor_name: performer.contractor_name ? String(performer.contractor_name).trim() || null : null,
         fleet_vehicle_id: normalizeNullableNumber(performer.fleet_vehicle_id),
         fleet_driver_id: normalizeNullableNumber(performer.fleet_driver_id),
@@ -907,6 +915,7 @@ const initialWizardPerformers = Array.isArray(props.order?.performers)
                 ...slot,
                 slot: Number(slot?.slot ?? index + 1),
                 contractor_id: normalizeNullableNumber(slot?.contractor_id),
+                carrier_contract_id: normalizeNullableNumber(slot?.carrier_contract_id),
                 fleet_vehicle_id: normalizeNullableNumber(slot?.fleet_vehicle_id),
                 fleet_driver_id: normalizeNullableNumber(slot?.fleet_driver_id),
                 loading_actual: slot?.loading_actual ?? '',
@@ -991,6 +1000,12 @@ const form = useForm({
         ? String(initialOrderPayload.value.own_company_bank_account_id)
         : null,
     client_id: normalizeNullableNumber(initialOrderPayload.value?.client_id),
+    customer_contract_id: normalizeNullableNumber(initialOrderPayload.value?.customer_contract_id),
+    carrier_contract_id: normalizeNullableNumber(initialOrderPayload.value?.carrier_contract_id),
+    order_customer_number: initialOrderPayload.value?.order_customer_number ?? '',
+    order_customer_date: initialOrderPayload.value?.order_customer_date ?? '',
+    order_carrier_number: initialOrderPayload.value?.order_carrier_number ?? '',
+    order_carrier_date: initialOrderPayload.value?.order_carrier_date ?? '',
     order_owner_id: defaultOrderOwnerId(),
     dispatcher_id: normalizeNullableNumber(initialOrderPayload.value?.dispatcher_id),
     compensation_owner_percent: compensationDefaults.owner,
@@ -1850,6 +1865,30 @@ if (selectedClient.value) {
     clientSearch.value = selectedClient.value.name;
 }
 
+const customerContractOptions = ref([]);
+
+async function refreshCustomerContracts({ preferSuggested = false } = {}) {
+    const contractorId = normalizeNullableNumber(form.client_id);
+    const ownCompanyId = normalizeNullableNumber(form.own_company_id);
+    if (!contractorId || !ownCompanyId) {
+        customerContractOptions.value = [];
+        return;
+    }
+
+    const { data } = await axios.get(route('orders.contract-options'), {
+        params: {
+            contractor_id: contractorId,
+            party: 'customer',
+            own_company_id: ownCompanyId,
+        },
+    });
+    customerContractOptions.value = Array.isArray(data.contracts) ? data.contracts : [];
+    const selectedStillValid = customerContractOptions.value.some((row) => Number(row.id) === Number(form.customer_contract_id));
+    if (preferSuggested || !selectedStillValid) {
+        form.customer_contract_id = data.suggested_id ?? null;
+    }
+}
+
 function selectClient(contractor) {
     ensureContractorInLocalList(contractor);
 
@@ -1857,7 +1896,12 @@ function selectClient(contractor) {
     clientSearch.value = contractor.name;
     showClientResults.value = false;
     applyClientDefaults(contractor);
+    refreshCustomerContracts({ preferSuggested: true });
 }
+
+watch(() => [form.client_id, form.own_company_id], () => {
+    refreshCustomerContracts();
+}, { immediate: true });
 
 function addPerformer() {
     const stage = `leg_${form.performers.length + 1}`;
@@ -3431,6 +3475,7 @@ const mainTabContext = {
     highlightRequiredField,
     openCounterpartyModal,
     selectClient,
+    customerContractOptions,
     onOrderNumberManualInput,
     suggestedOrderNumberCipher,
     responsibleUsers: props.responsibleUsers,

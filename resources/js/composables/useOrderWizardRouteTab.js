@@ -1,4 +1,5 @@
 import { computed, nextTick, ref, watch } from 'vue';
+import axios from 'axios';
 import {
     routePointCityValue,
     setRoutePointCity,
@@ -515,6 +516,7 @@ function selectSplitPerformerContractor(legIndex, slotIndex, contractor) {
     }
 
     slot.contractor_id = Number(contractor.id);
+    slot.carrier_contract_id = null;
     slot.contractor_name = contractor.name ? String(contractor.name).trim() || null : null;
     slot.execution_mode = null;
     slot.fleet_vehicle_id = null;
@@ -534,6 +536,7 @@ function clearSplitPerformerContractor(legIndex, slotIndex) {
     }
 
     slot.contractor_id = null;
+    slot.carrier_contract_id = null;
     slot.contractor_name = null;
     slot.execution_mode = null;
     slot.fleet_vehicle_id = null;
@@ -606,6 +609,7 @@ function selectPerformerContractor(index, contractor) {
     updatedPerformers[index] = {
         ...updatedPerformers[index],
         contractor_id: Number(contractor.id),
+        carrier_contract_id: null,
         contractor_name: contractor.name ? String(contractor.name).trim() || null : null,
         execution_mode: null,
         fleet_vehicle_id: null,
@@ -625,6 +629,7 @@ function clearPerformerContractor(index) {
     updatedPerformers[index] = {
         ...updatedPerformers[index],
         contractor_id: null,
+        carrier_contract_id: null,
         contractor_name: null,
         execution_mode: null,
         fleet_vehicle_id: null,
@@ -1468,10 +1473,68 @@ function wizardRouteLoadingHasActualDate() {
         );
     }
 
+    const carrierContractOptions = ref({});
+
+    function carrierContractKey(contractorId) {
+        return `${contractorId ?? ''}:${form.own_company_id ?? ''}`;
+    }
+
+    async function refreshCarrierContracts(contractorId, assign) {
+        const ownCompanyId = normalizeNullableNumber(form.own_company_id);
+        const id = normalizeNullableNumber(contractorId);
+        if (!id || !ownCompanyId) {
+            return;
+        }
+        const key = carrierContractKey(id);
+        const { data } = await axios.get(route('orders.contract-options'), {
+            params: { contractor_id: id, party: 'carrier', own_company_id: ownCompanyId },
+        });
+        carrierContractOptions.value = {
+            ...carrierContractOptions.value,
+            [key]: Array.isArray(data.contracts) ? data.contracts : [],
+        };
+        if (typeof assign === 'function') {
+            assign(data.suggested_id ?? null, carrierContractOptions.value[key]);
+        }
+    }
+
+    function carrierContractsFor(contractorId) {
+        return carrierContractOptions.value[carrierContractKey(contractorId)] ?? [];
+    }
+
+    function setupCarrierContractWatch() {
+        watch(
+            () => [form.own_company_id, form.performers],
+            () => {
+                (form.performers ?? []).forEach((performer) => {
+                    if (performer?.carrier_mode === 'split') {
+                        (performer.split_carriers ?? []).forEach((slot) => {
+                            refreshCarrierContracts(slot?.contractor_id, (suggestedId, options) => {
+                                const stillValid = options.some((row) => Number(row.id) === Number(slot.carrier_contract_id));
+                                if (!stillValid) {
+                                    slot.carrier_contract_id = suggestedId;
+                                }
+                            });
+                        });
+                        return;
+                    }
+                    refreshCarrierContracts(performer?.contractor_id, (suggestedId, options) => {
+                        const stillValid = options.some((row) => Number(row.id) === Number(performer.carrier_contract_id));
+                        if (!stillValid) {
+                            performer.carrier_contract_id = suggestedId;
+                        }
+                    });
+                });
+            },
+            { immediate: true, deep: true },
+        );
+    }
+
     function initRouteTabSideEffects() {
         registerInitialPerformerCarriers();
         setupPerformersCarrierWatch();
         setupInternationalTransportWatch();
+        setupCarrierContractWatch();
     }
 
     return {
@@ -1552,6 +1615,7 @@ function wizardRouteLoadingHasActualDate() {
         onSplitActualDateInput,
         wizardRouteLoadingHasActualDate,
         initRouteTabSideEffects,
+        carrierContractsFor,
         form,
         props,
         order: props.order,

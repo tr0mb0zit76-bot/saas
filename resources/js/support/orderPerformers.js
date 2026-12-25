@@ -10,6 +10,7 @@ export function blankSplitCarrier(slot = 1) {
     return {
         slot,
         contractor_id: null,
+        carrier_contract_id: null,
         contractor_name: null,
         fleet_vehicle_id: null,
         fleet_driver_id: null,
@@ -25,6 +26,7 @@ export function blankPerformer(stage, carrierMode = CARRIER_MODE_SINGLE) {
         stage,
         carrier_mode: carrierMode,
         contractor_id: null,
+        carrier_contract_id: null,
         contractor_name: null,
         fleet_vehicle_id: null,
         fleet_driver_id: null,
@@ -50,6 +52,7 @@ export function normalizePerformer(performer = {}) {
         stage: performer?.stage ?? '',
         carrier_mode: mode,
         contractor_id: performer?.contractor_id ?? null,
+        carrier_contract_id: performer?.carrier_contract_id ?? null,
         contractor_name: performer?.contractor_name ?? null,
         fleet_vehicle_id: performer?.fleet_vehicle_id ?? null,
         fleet_driver_id: performer?.fleet_driver_id ?? null,
@@ -72,6 +75,7 @@ export function normalizePerformer(performer = {}) {
             ? slots.map((row, index) => ({
                 slot: Number(row?.slot ?? index + 1),
                 contractor_id: row?.contractor_id ?? null,
+                carrier_contract_id: row?.carrier_contract_id ?? null,
                 contractor_name: row?.contractor_name ?? null,
                 fleet_vehicle_id: row?.fleet_vehicle_id ?? null,
                 fleet_driver_id: row?.fleet_driver_id ?? null,
