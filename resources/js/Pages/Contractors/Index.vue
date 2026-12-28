@@ -481,37 +481,58 @@ function normalizeBankAccountNumber(value, countryCode) {
     return raw.replace(/\s+/g, '');
 }
 
-// ponytail: the settlement account moved out of the correspondent block keeps its old storage key,
-// so saved values and the rs_banka_korresp print macro survive. Merge the keys if print no longer needs it.
-const splitSettlementAccountIds = new Set();
+// Countries where the settlement account is an IBAN. Russia keeps its 20-digit account number.
+const IBAN_COUNTRIES = new Set((
+    'AD AE AL AO AT AX AZ BA BE BF BG BH BI BJ BL BR BY CF CG CH CI CM CR CV CY CZ DE DJ DK DO DZ EE EG ES FI FK FO FR '
+    + 'GA GB GE GF GG GI GL GP GQ GR GT GW HN HR HU IE IL IM IQ IR IS IT JE JO KM KW KZ LB LC LI LT LU LV LY MA MC MD ME '
+    + 'MF MG MK ML MN MQ MR MT MU MZ NC NE NI NL NO OM PF PK PL PM PS PT QA RE RO RS SA SC SD SE SI SJ SK SM SN SO ST SV '
+    + 'TD TF TG TL TN TR UA VA VG WF XK YE YT'
+).split(' '));
 
-function hasSplitSettlementAccount(account) {
-    return splitSettlementAccountIds.has(account?.id);
+function bankUsesIban(account) {
+    return IBAN_COUNTRIES.has(String(account?.country_code || 'RU').toUpperCase());
+}
+
+// Older cards may keep the settlement account in these keys. Print falls back to them in the same order.
+const SETTLEMENT_FALLBACK_KEYS = ['iban', 'non_resident_corr_settlement_account'];
+const splitSettlementAccounts = new Map();
+
+function splitSettlementKeys(account) {
+    return splitSettlementAccounts.get(account?.id) ?? [];
 }
 
 function bankSettlementAccount(account) {
-    const main = String(account?.account_number ?? '');
-    if (hasSplitSettlementAccount(account)) {
-        return main;
+    const split = splitSettlementKeys(account);
+    for (const key of ['account_number', ...SETTLEMENT_FALLBACK_KEYS]) {
+        const value = String(account?.[key] ?? '');
+        if (value !== '' && !split.includes(key)) {
+            return value;
+        }
     }
 
-    return main || String(account?.non_resident_corr_settlement_account ?? '');
+    return '';
 }
 
 function setBankSettlementAccount(account, value) {
-    const main = String(account.account_number ?? '');
-    const legacy = String(account.non_resident_corr_settlement_account ?? '');
     const next = normalizeBankAccountNumber(value, account.country_code);
+    const split = splitSettlementKeys(account);
 
-    if (hasSplitSettlementAccount(account) || legacy === '') {
-        account.account_number = next;
-        return;
+    account.account_number = bankUsesIban(account) ? next.toUpperCase() : next;
+    for (const key of SETTLEMENT_FALLBACK_KEYS) {
+        if (!split.includes(key)) {
+            account[key] = '';
+        }
     }
+}
 
-    account.non_resident_corr_settlement_account = String(value ?? '').replace(/\s+/g, '');
-    if (main !== '') {
-        account.account_number = next;
-        account.non_resident_corr_settlement_account = next;
+function rememberSplitSettlementAccounts(accounts) {
+    splitSettlementAccounts.clear();
+    for (const account of accounts) {
+        const shown = bankSettlementAccount(account);
+        const split = SETTLEMENT_FALLBACK_KEYS.filter((key) => account[key] && account[key] !== shown);
+        if (split.length > 0) {
+            splitSettlementAccounts.set(account.id, split);
+        }
     }
 }
 
@@ -630,13 +651,7 @@ function contractorToForm(contractor) {
         contractor,
     );
     const bankAccounts = normalizeBankAccounts(bankAccountsSource);
-    splitSettlementAccountIds.clear();
-    for (const account of bankAccounts) {
-        if (account.account_number && account.non_resident_corr_settlement_account
-            && account.account_number !== account.non_resident_corr_settlement_account) {
-            splitSettlementAccountIds.add(account.id);
-        }
-    }
+    rememberSplitSettlementAccounts(bankAccounts);
 
     return {
         type: contractor.type ?? 'customer',
@@ -3690,7 +3705,7 @@ function goToPage(pageNumber) {
                                                 <input v-model="account.bank_name" type="text" :class="crmFieldFluid" />
                                             </div>
                                             <div class="space-y-2">
-                                                <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Расчётный счёт</label>
+                                                <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">{{ bankUsesIban(account) ? 'IBAN' : 'Расчётный счёт' }}</label>
                                                 <input
                                                     :value="bankSettlementAccount(account)"
                                                     type="text"
@@ -3699,14 +3714,14 @@ function goToPage(pageNumber) {
                                                 />
                                             </div>
                                         </div>
-                                        <div v-if="hasSplitSettlementAccount(account)" class="space-y-2">
-                                            <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Расчётный счёт (дополнительный)</label>
+                                        <div v-for="key in splitSettlementKeys(account)" :key="key" class="space-y-2">
+                                            <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">{{ key === 'iban' ? 'IBAN (дополнительный)' : 'Расчётный счёт (дополнительный)' }}</label>
                                             <input
-                                                v-model="account.non_resident_corr_settlement_account"
+                                                v-model="account[key]"
                                                 type="text"
                                                 maxlength="34"
                                                 :class="crmFieldFluid"
-                                                @input="account.non_resident_corr_settlement_account = String(account.non_resident_corr_settlement_account || '').replace(/\s+/g, '')"
+                                                @input="account[key] = String(account[key] || '').replace(/\s+/g, '')"
                                             />
                                         </div>
                                         <div v-if="String(account.country_code || 'RU').toUpperCase() === 'RU'" class="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -3720,10 +3735,6 @@ function goToPage(pageNumber) {
                                                 <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Корр. счёт</label>
                                                 <input v-model="account.correspondent_account" type="text" :class="crmFieldFluid" @input="account.correspondent_account = String(account.correspondent_account || '').replace(/\\D/g, '')" />
                                             </div>
-                                        </div>
-                                        <div v-if="!['RU', 'CN'].includes(String(account.country_code || 'RU').toUpperCase())" class="space-y-2">
-                                            <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">IBAN (международный номер счёта)</label>
-                                            <input v-model="account.iban" type="text" class="w-full uppercase border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-50" @input="account.iban = String(account.iban || '').toUpperCase().replace(/\s+/g, '')" />
                                         </div>
                                         <div v-if="String(account.country_code || 'RU').toUpperCase() === 'CN'" class="space-y-2">
                                             <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">CNAPS CODE</label>

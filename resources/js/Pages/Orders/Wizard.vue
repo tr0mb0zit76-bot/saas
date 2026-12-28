@@ -1225,7 +1225,7 @@ function ownCompanyBankAccountLabel(row) {
     if (label) {
         return label;
     }
-    const digits = String(row?.account_number ?? '').replace(/\D/g, '');
+    const digits = String(row?.account_number || row?.iban || row?.non_resident_corr_settlement_account || '').replace(/\D/g, '');
     if (digits.length >= 4) {
         return `Р/с …${digits.slice(-4)}`;
     }

@@ -395,18 +395,25 @@ class Contractor extends Model
     /**
      * Нужны для печати, если плоские поля contractors.bank_name / bik / счета пусты.
      *
-     * @return array{bank_name: ?string, bik: ?string, account_number: ?string, correspondent_account: ?string}
+     * @return array{bank_name: ?string, bik: ?string, swift: ?string, account_number: ?string, correspondent_account: ?string}
      */
     public function bankDetailsFromAccountsFallback(): array
     {
-        return $this->extractBankRowDetails($this->resolvePrimaryBankAccountRow());
+        $row = $this->resolvePrimaryBankAccountRow();
+        $details = $this->extractBankRowDetails($row);
+        $details['account_number'] ??= ContractorIdentity::normalizeCorrespondentValue(
+            'non_resident_corr_settlement_account',
+            $this->non_resident_corr_settlement_account,
+        );
+
+        return $details;
     }
 
     /**
      * Реквизиты счёта из bank_accounts по id строки (как в карточке контрагента).
      * Если id не найден — то же поведение, что и {@see bankDetailsFromAccountsFallback()}.
      *
-     * @return array{bank_name: ?string, bik: ?string, account_number: ?string, correspondent_account: ?string}
+     * @return array{bank_name: ?string, bik: ?string, swift: ?string, account_number: ?string, correspondent_account: ?string}
      */
     public function bankDetailsForAccountId(?string $accountId): array
     {
@@ -436,13 +443,14 @@ class Contractor extends Model
     }
 
     /**
-     * @return array{bank_name: ?string, bik: ?string, account_number: ?string, correspondent_account: ?string}
+     * @return array{bank_name: ?string, bik: ?string, swift: ?string, account_number: ?string, correspondent_account: ?string}
      */
     private function extractBankRowDetails(?array $row): array
     {
         $empty = [
             'bank_name' => null,
             'bik' => null,
+            'swift' => null,
             'account_number' => null,
             'correspondent_account' => null,
         ];
@@ -463,7 +471,11 @@ class Contractor extends Model
         return [
             'bank_name' => $pick($row['bank_name'] ?? null),
             'bik' => $pick($row['bik'] ?? null),
-            'account_number' => $pick($row['account_number'] ?? null),
+            'swift' => $pick($row['swift'] ?? null),
+            // The card shows one settlement field; older cards may keep it in these keys.
+            'account_number' => $pick($row['account_number'] ?? null)
+                ?? $pick($row['iban'] ?? null)
+                ?? $pick($row['non_resident_corr_settlement_account'] ?? null),
             'correspondent_account' => $pick($row['correspondent_account'] ?? null),
         ];
     }

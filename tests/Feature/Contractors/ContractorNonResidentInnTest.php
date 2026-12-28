@@ -3,8 +3,14 @@
 namespace Tests\Feature\Contractors;
 
 use App\Models\Contractor;
+use App\Models\Lead;
+use App\Models\Order;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\LeadPrintFormDraftService;
+use App\Services\OrderPrintFormDraftService;
+use App\Services\PrintFormVariableCatalog;
+use App\Support\PrintFormPlaceholderPathResolver;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -522,6 +528,114 @@ class ContractorNonResidentInnTest extends TestCase
 
         $legacyOnly = new Contractor(['account_number' => '40702810900000000002']);
         $this->assertSame('40702810900000000002', $legacyOnly->nonResidentPrintPayload()['non_resident_corr_settlement_account']);
+    }
+
+    public function test_print_settlement_account_falls_back_to_iban_and_exposes_bank_swift(): void
+    {
+        $iban = 'KZ86125KZT5004100100';
+        $customer = new Contractor(['name' => 'ТОО Клиент', 'bank_accounts' => [
+            ['id' => 'kz', 'country_code' => 'KZ', 'iban' => $iban, 'swift' => 'HSBKKZKX', 'is_primary' => true],
+        ]]);
+        $carrier = new Contractor(['name' => 'ТОО Перевозчик', 'bank_accounts' => [
+            ['id' => 'legacy', 'country_code' => 'KZ', 'non_resident_corr_settlement_account' => 'KZ111', 'swift' => 'CASPKZKA', 'is_primary' => true],
+        ]]);
+        $own = new Contractor(['name' => 'ООО Своя', 'bank_accounts' => [
+            ['id' => 'ru', 'country_code' => 'RU', 'account_number' => '40702810900000000001', 'iban' => $iban, 'bik' => '044525225', 'swift' => 'SABRRUMM', 'is_primary' => true],
+            ['id' => 'de', 'country_code' => 'DE', 'iban' => 'DE89370400440532013000', 'swift' => 'COBADEFF', 'is_primary' => false],
+        ]]);
+
+        $order = new Order(['own_company_bank_account_id' => 'de']);
+        $order->setRelation('client', $customer);
+        $order->setRelation('carrier', $carrier);
+        $order->setRelation('ownCompany', $own);
+        $order->setRelation('manager', null);
+        $order->setRelation('routePoints', collect());
+        $order->setRelation('cargoItems', collect());
+
+        $service = app(OrderPrintFormDraftService::class);
+        $build = new \ReflectionMethod($service, 'buildSnapshot');
+        $snapshot = $build->invoke($service, $order);
+        $resolver = new PrintFormPlaceholderPathResolver;
+        $print = function (string $macro, string $party = 'customer') use (&$snapshot, $resolver): mixed {
+            return data_get($snapshot, $resolver->resolve($macro, [], 'order', $party));
+        };
+
+        foreach (['customer.account_number', 'r/s', 'cp_rs', 'rs_banka_korresp'] as $macro) {
+            $this->assertSame($iban, $print($macro), $macro);
+        }
+        $this->assertSame('KZ111', $print('dp_rs'));
+        $this->assertSame('KZ111', $print('rs_banka_korresp_perev'));
+        $this->assertSame('DE89370400440532013000', $print('lp_rs'));
+
+        $this->assertSame('HSBKKZKX', $print('customer.swift'));
+        $this->assertSame('HSBKKZKX', $print('swift'));
+        $this->assertSame('HSBKKZKX', $print('cp_swift'));
+        $this->assertSame('CASPKZKA', $print('swift_perev'));
+        $this->assertSame('CASPKZKA', $print('dp_swift'));
+        $this->assertSame('CASPKZKA', $print('swift', 'carrier'));
+        $this->assertSame('COBADEFF', $print('lp_swift'));
+        $this->assertNull($print('bik'));
+
+        $order->own_company_bank_account_id = 'ru';
+        $snapshot = $build->invoke($service, $order);
+        $this->assertSame('40702810900000000001', $print('lp_rs'));
+        $this->assertSame('40702810900000000001', $print('own_company.non_resident_corr_settlement_account'));
+        $this->assertSame('SABRRUMM', $print('lp_swift'));
+        $this->assertSame('044525225', $print('lp_bik'));
+
+        $mixed = new Contractor(['bank_accounts' => [
+            ['id' => 'mixed', 'country_code' => 'KZ', 'iban' => $iban, 'non_resident_corr_settlement_account' => '30101810400000000225', 'is_primary' => true],
+        ]]);
+        $this->assertSame($iban, $mixed->bankDetailsFromAccountsFallback()['account_number']);
+        $this->assertSame('30101810400000000225', $mixed->nonResidentPrintPayload()['non_resident_corr_settlement_account']);
+
+        $lead = new Lead;
+        $lead->setRelation('counterparty', $customer);
+        $leadSnapshot = app(LeadPrintFormDraftService::class)->buildLeadSnapshot($lead);
+        $this->assertSame($iban, data_get($leadSnapshot, 'counterparty.account_number'));
+        $this->assertSame('HSBKKZKX', data_get($leadSnapshot, 'counterparty.swift'));
+
+        $paths = array_keys((new PrintFormVariableCatalog)->pathLabelIndex());
+        foreach (['customer', 'carrier', 'own_company', 'counterparty'] as $party) {
+            $this->assertContains("{$party}.swift", $paths);
+            $this->assertNotContains("{$party}.iban", $paths);
+        }
+    }
+
+    public function test_long_foreign_account_number_is_saved_on_a_legacy_card(): void
+    {
+        $admin = $this->createAdminUser();
+        $iban = 'DE89370400440532013000';
+        $payload = [
+            'type' => 'customer',
+            'name' => 'GmbH IBAN',
+            'inn' => 'DE123456789',
+            'registration_country' => 'DE',
+            'is_active' => true,
+            'is_own_company' => false,
+            'stop_on_limit' => false,
+            'bank_name' => 'Commerzbank',
+            'account_number' => $iban,
+            'bank_accounts' => [[
+                'id' => 'de',
+                'country_code' => 'DE',
+                'currency' => 'EUR',
+                'bank_name' => 'Commerzbank',
+                'account_number' => $iban,
+                'is_primary' => true,
+            ]],
+        ];
+
+        $this->actingAs($admin)->post(route('contractors.store'), $payload)->assertSessionDoesntHaveErrors();
+
+        $contractor = Contractor::query()->where('name', 'GmbH IBAN')->firstOrFail();
+        $this->assertSame($iban, $contractor->account_number);
+        $this->assertSame($iban, $contractor->bank_accounts[0]['account_number']);
+
+        unset($payload['account_number'], $payload['bank_name']);
+        $payload['bank_accounts'][0]['account_number'] = 'MT84MALT011000012345MTLCAST001S';
+        $this->actingAs($admin)->patch(route('contractors.update', $contractor), $payload)->assertSessionDoesntHaveErrors();
+        $this->assertSame('MT84MALT011000012345MTLCAST001S', $contractor->fresh()->account_number);
     }
 
     /**

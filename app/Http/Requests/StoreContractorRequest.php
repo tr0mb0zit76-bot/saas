@@ -344,7 +344,7 @@ class StoreContractorRequest extends FormRequest
             'edo_number' => ['nullable', 'string', 'max:255'],
             'bank_name' => ['nullable', 'string', 'max:255'],
             'bik' => ['nullable', 'string', 'max:9'],
-            'account_number' => ['nullable', 'string', 'max:20'],
+            'account_number' => ['nullable', 'string', 'max:34'],
             'correspondent_account' => ['nullable', 'string', 'max:20'],
             'bank_accounts' => ['nullable', 'array', 'max:20'],
             'bank_accounts.*.id' => ['nullable', 'string', 'max:100'],

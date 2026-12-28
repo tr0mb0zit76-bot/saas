@@ -4,7 +4,9 @@
 
 ## Current — банковские поля и загрузка формы (2026-12-28)
 
-- «Расчётный счёт» перенесён из блока банка-корреспондента к основному банку. Ранее сохранённые значения остаются в `non_resident_corr_settlement_account`, новые пишутся в `account_number`.
+- «Расчётный счёт» перенесён из блока банка-корреспондента к основному банку. Для стран с IBAN это же поле подписано «IBAN». Сохранённые `iban` и `non_resident_corr_settlement_account` показываются в нём, правки пишутся в `account_number`.
+- Печать расчётного счёта: `account_number`, затем `iban`, затем `non_resident_corr_settlement_account`. SWIFT основного банка — `<сторона>.swift` (`swift`, `swift_perev`, `cp_swift`, `dp_swift`, `lp_swift`).
+- `contractors.account_number` расширен до 34 символов миграцией `2026_12_28_140000_widen_contractors_account_number`.
 - У банка-корреспондента SWIFT и БИК разделены: миграция `2026_12_28_120000_split_correspondent_bank_swift_and_bik` переносит 9-значный БИК в `non_resident_corr_bank_bik`.
 - Печать: `rs_banka_korresp` берёт номер счёта, если старый ключ пуст; `swift_korresp` берёт БИК корреспондента, если SWIFT пуст.
 - Загрузка DOCX-формы на вкладке «Условия сотрудничества» сжата до двух строк.
