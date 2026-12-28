@@ -738,6 +738,7 @@ class OrderPrintDocumentWorkflowService
             $metadata['preview_pdf_source_docx_path'],
             $metadata['preview_pdf_source_docx_size'],
             $metadata['preview_pdf_overlay_fingerprint'],
+            $metadata['preview_pdf_embedded_overlays'],
         );
 
         return $metadata;

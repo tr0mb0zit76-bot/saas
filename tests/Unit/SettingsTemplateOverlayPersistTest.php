@@ -33,13 +33,13 @@ class SettingsTemplateOverlayPersistTest extends TestCase
         $this->assertStringContainsString("->name('settings.templates.preview-order')", $routes);
     }
 
-    public function test_preview_order_browser_enables_html_overlays_only_without_pdf_preview(): void
+    public function test_preview_order_browser_enables_html_overlays_only_when_not_embedded(): void
     {
         $path = dirname(__DIR__, 2).'/app/Http/Controllers/SettingsTemplateController.php';
         $contents = (string) file_get_contents($path);
 
         $this->assertStringContainsString(
-            '$useHtmlOverlayFallback = ! $previewMeta[\'pdf_preview_available\'];',
+            '$this->embeddedDraftPreviewOverlays($printFormTemplate, $order)',
             $contents,
         );
         $this->assertStringContainsString('overlayAssetExists($printFormTemplate, \'internal_signature\')', $contents);

@@ -20,7 +20,7 @@ use ZipArchive;
 
 class PrintWorkflowPreviewOverlayTest extends TestCase
 {
-    public function test_pdf_preview_keeps_overlays_inside_document_without_html_duplicates(): void
+    public function test_html_overlay_is_shown_only_for_images_missing_from_pdf_preview(): void
     {
         $this->withoutMiddleware(EnsureOnboardingComplete::class);
         Storage::fake('local');
@@ -45,9 +45,8 @@ class PrintWorkflowPreviewOverlayTest extends TestCase
         $section->addText('${signature}');
         $section->addText('${stamp}');
         IOFactory::createWriter($word)->save(Storage::disk('local')->path('template.docx'));
-        foreach (['signature', 'stamp'] as $name) {
-            Storage::disk('local')->put($name.'.png', UploadedFile::fake()->image($name.'.png', 40, 40)->getContent());
-        }
+        Storage::disk('local')->put('signature.png', UploadedFile::fake()->image('signature.png', 80, 40)->getContent());
+        Storage::disk('local')->put('stamp.png', UploadedFile::fake()->image('stamp.png', 40, 40)->getContent());
 
         $template = PrintFormTemplate::query()->create([
             'code' => 'overlay_preview',
@@ -113,5 +112,27 @@ class PrintWorkflowPreviewOverlayTest extends TestCase
         unlink($path);
 
         $this->assertSame(2, substr_count($xml, '<v:imagedata'));
+
+        // Кэш без отметки о вшитых картинках пересобирается.
+        $document->refresh();
+        $metadata = $document->metadata;
+        unset($metadata['preview_pdf_embedded_overlays']);
+        $document->update(['metadata' => $metadata]);
+        $this->actingAs($admin)->get($previews[0])->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('readonlyOverlayDecorations', false));
+        $this->assertSame(['internal_signature', 'internal_stamp'], $document->refresh()->metadata['preview_pdf_embedded_overlays']);
+
+        // В шаблоне нет плейсхолдера печати: HTML-слой остаётся только для неё.
+        $word = new PhpWord;
+        $word->addSection()->addText('${signature}');
+        IOFactory::createWriter($word)->save(Storage::disk('local')->path('template.docx'));
+        $template->forceFill(['updated_at' => now()->addMinute()])->save();
+
+        foreach ($previews as $url) {
+            $this->actingAs($admin)->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page
+                ->where('readonlyOverlayDecorations', true)
+                ->where('signatureOverlayImageUrl', null)
+                ->where('stampOverlayImageUrl', fn (?string $url): bool => filled($url)));
+        }
     }
 }

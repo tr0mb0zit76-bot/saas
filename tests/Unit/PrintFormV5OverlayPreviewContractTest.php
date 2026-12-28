@@ -5,17 +5,17 @@ namespace Tests\Unit;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Lock the stamp/signature preview contract: overlays are baked into the PDF, HTML is a no-PDF fallback.
+ * Lock the stamp/signature preview contract: HTML overlays only cover images missing from the PDF.
  */
 class PrintFormV5OverlayPreviewContractTest extends TestCase
 {
-    public function test_order_preview_html_only_without_pdf_preview(): void
+    public function test_order_preview_html_only_for_missing_embedded_overlays(): void
     {
         $path = dirname(__DIR__, 2).'/app/Http/Controllers/Orders/OrderDocumentWorkflowController.php';
         $contents = (string) file_get_contents($path);
 
         $this->assertStringContainsString(
-            '$useHtmlOverlayFallback = ! $hasAuthoritativeWorkflowPdf && ! $previewMeta[\'pdf_preview_available\'];',
+            'PrintFormImageOverlayPlaceholders::embeddedOverlayKeys($template, $docxContents)',
             $contents,
         );
         $this->assertStringContainsString('applyVmlOverlayPatch: false', $contents);

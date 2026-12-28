@@ -394,18 +394,22 @@ class SettingsTemplateController extends Controller
         $settings = is_array($printFormTemplate->settings) ? $printFormTemplate->settings : [];
 
         $previewMeta = DocumentPreview::inertiaMeta();
-        // generate-order-draft вшивает подпись/печать в DOCX; HTML PNG — только без PDF-предпросмотра.
-        $useHtmlOverlayFallback = ! $previewMeta['pdf_preview_available'];
+        $hasSignature = $this->overlayAssetExists($printFormTemplate, 'internal_signature');
+        $hasStamp = $this->overlayAssetExists($printFormTemplate, 'internal_stamp');
+        // HTML-слой рисует только те картинки, которых нет в DOCX для generate-order-draft.
+        $embeddedOverlays = $previewMeta['pdf_preview_available'] && ($hasSignature || $hasStamp)
+            ? $this->embeddedDraftPreviewOverlays($printFormTemplate, $order)
+            : [];
         $cacheBuster = $this->draftPreviewCacheBuster($printFormTemplate);
         $signatureOverlayImageUrl = null;
         $stampOverlayImageUrl = null;
-        if ($useHtmlOverlayFallback && $this->overlayAssetExists($printFormTemplate, 'internal_signature')) {
+        if ($hasSignature && ! in_array('internal_signature', $embeddedOverlays, true)) {
             $signatureOverlayImageUrl = route('settings.templates.overlay-asset', [
                 'printFormTemplate' => $printFormTemplate->id,
                 'overlayKey' => 'internal_signature',
             ]).'?v='.$cacheBuster;
         }
-        if ($useHtmlOverlayFallback && $this->overlayAssetExists($printFormTemplate, 'internal_stamp')) {
+        if ($hasStamp && ! in_array('internal_stamp', $embeddedOverlays, true)) {
             $stampOverlayImageUrl = route('settings.templates.overlay-asset', [
                 'printFormTemplate' => $printFormTemplate->id,
                 'overlayKey' => 'internal_stamp',
@@ -486,6 +490,32 @@ class SettingsTemplateController extends Controller
         );
 
         return $this->draftResponseBuilder->fromGeneratedFile($request, $generatedFile);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function embeddedDraftPreviewOverlays(PrintFormTemplate $template, Order $order): array
+    {
+        try {
+            $generated = $this->orderDraftService->generate(
+                $template,
+                $order,
+                true,
+                OrderPrintFormContext::forTemplatePreview((int) $order->id),
+            );
+        } catch (\Throwable $e) {
+            report($e);
+
+            return [];
+        }
+
+        $disk = Storage::disk($generated['disk']);
+        try {
+            return PrintFormImageOverlayPlaceholders::embeddedOverlayKeys($template, (string) $disk->get($generated['path']));
+        } finally {
+            $disk->delete($generated['path']);
+        }
     }
 
     private function draftPreviewCacheBuster(PrintFormTemplate $template): int

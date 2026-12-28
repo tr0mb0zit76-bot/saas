@@ -5,7 +5,7 @@
 ## Current — дубль подписи и печати в предпросмотре (2026-12-28)
 
 - Ветка `cursor/fix-duplicate-stamp-preview-fa6f` от prod tip `bf0f888` на `cursor/deploy-pr19-20-27-3a02`.
-- PDF предпросмотра уже содержит подпись и печать. HTML-слой поверх него включается только без PDF-предпросмотра: `OrderDocumentWorkflowController::previewDraft` и `SettingsTemplateController::previewOrderBrowser`.
+- HTML-слой подписи и печати показывается только для картинок, которых нет в DOCX предпросмотра (`PrintFormImageOverlayPlaceholders::embeddedOverlayKeys`). Для заказа результат хранится в `metadata.preview_pdf_embedded_overlays`.
 
 ## Договоры и основание печати (2026-12-24)
 
