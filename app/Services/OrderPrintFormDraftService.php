@@ -114,7 +114,7 @@ class OrderPrintFormDraftService
         $mapping = collect($settings['variable_mapping'] ?? []);
         $orderForSnapshot = $this->loadOrderContext($order);
         $context = $this->normalizePrintContext($orderForSnapshot, $context);
-        $snapshot = $this->buildSnapshot($orderForSnapshot, $context);
+        $snapshot = $this->buildSnapshot($orderForSnapshot, $context, (string) ($template->party ?? ''));
         $overlayPlaceholders = $this->overlayPlaceholderList($template);
         $cargoItems = $orderForSnapshot->relationLoaded('cargoItems') ? $orderForSnapshot->cargoItems : collect();
 
@@ -295,7 +295,7 @@ class OrderPrintFormDraftService
     /**
      * @return array<string, mixed>
      */
-    private function buildSnapshot(Order $order, ?OrderPrintFormContext $context = null): array
+    private function buildSnapshot(Order $order, ?OrderPrintFormContext $context = null, ?string $templateParty = null): array
     {
         /** @var Collection<int, mixed> $routePoints */
         $routePoints = $order->relationLoaded('routePoints') ? $order->routePoints : collect();
@@ -359,6 +359,10 @@ class OrderPrintFormDraftService
                 'carrier_payment_term' => $this->resolveCarrierPaymentTermDisplay($order, $scopedPaymentTermsPayload),
                 'invoice_number' => $order->invoice_number,
                 'waybill_number' => $order->waybill_number,
+                'order_customer_number' => $order->order_customer_number,
+                'order_customer_date' => $this->formatDate($order->order_customer_date),
+                'order_carrier_number' => $order->order_carrier_number,
+                'order_carrier_date' => $this->formatDate($order->order_carrier_date),
                 'special_notes' => $order->special_notes,
                 'svh_name' => $order->svh_name,
                 'svh_address' => $order->svh_address,
@@ -448,6 +452,7 @@ class OrderPrintFormDraftService
             ], $this->cargoPerLinePlaceholderMap($cargoItems, $order, $context)),
             'document_verification_code' => $context?->documentVerificationCode ?? '',
             'financial' => $this->financialNormsPenaltiesSnapshot($order, $context),
+            ...app(ContractPrintResolver::class)->snapshotBlocks($order, $context, $templateParty),
         ];
     }
 

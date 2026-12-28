@@ -8,8 +8,10 @@ use App\Models\Order;
 use App\Models\OrderDocument;
 use App\Models\PrintFormBasicTerm;
 use App\Models\PrintFormTemplate;
+use App\Services\ContractPrintResolver;
 use App\Services\PaymentSettlementSummaryBuilder;
 use App\Services\PrintForm\PrintFormBasicTermsService;
+use App\Support\OrderPrintFormContext;
 use App\Support\CargoPerformerAllocationNormalizer;
 use App\Support\CargoWeightSemantics;
 use App\Support\OrderAdditionalCostNormalizer;
@@ -32,6 +34,7 @@ class OrderWizardOrderPresenter
         private readonly OrderWizardContractorsCostsNormalizer $contractorsCostsNormalizer,
         private readonly OrderWizardOrderDocumentSerializer $documentSerializer,
         private readonly OrderWizardOrderAuthorization $authorization,
+        private readonly ContractPrintResolver $contractPrintResolver,
     ) {}
 
     /**
@@ -207,6 +210,13 @@ class OrderWizardOrderPresenter
                 ? optional($order->track_received_date_carrier)?->toDateString()
                 : null,
             'client_id' => $order->customer_id,
+            'customer_contract_id' => Schema::hasColumn('orders', 'customer_contract_id') ? $order->customer_contract_id : null,
+            'carrier_contract_id' => Schema::hasColumn('orders', 'carrier_contract_id') ? $order->carrier_contract_id : null,
+            'order_customer_number' => $order->order_customer_number,
+            'order_customer_date' => optional($order->order_customer_date)?->toDateString(),
+            'order_carrier_number' => $order->order_carrier_number,
+            'order_carrier_date' => optional($order->order_carrier_date)?->toDateString(),
+            'print_contract_basis' => $this->printContractBasis($order),
             'client_snapshot' => $order->relationLoaded('client') && $order->client !== null
                 ? [
                     'id' => $order->client->id,
@@ -853,6 +863,58 @@ class OrderWizardOrderPresenter
         return [
             'customer' => $service->wizardPayloadForOrder($order, PrintFormBasicTerm::PARTY_CUSTOMER),
             'carrier' => $service->wizardPayloadForOrder($order, PrintFormBasicTerm::PARTY_CARRIER),
+        ];
+    }
+
+    /**
+     * @return array{customer: string|null, carriers: list<array{contractor_id: int|null, slot: int|null, basis: string|null}>}
+     */
+    private function printContractBasis(Order $order): array
+    {
+        $customer = $this->contractPrintResolver->snapshotBlocks($order, new OrderPrintFormContext(printParty: 'customer'));
+        $carriers = [];
+        $performers = $this->contractPrintResolver->performerRows($order);
+        foreach ($performers as $performer) {
+            if (! is_array($performer)) {
+                continue;
+            }
+            if (($performer['carrier_mode'] ?? '') === 'split') {
+                foreach ($performer['split_carriers'] ?? [] as $slot) {
+                    if (! is_array($slot)) {
+                        continue;
+                    }
+                    $contractorId = isset($slot['contractor_id']) ? (int) $slot['contractor_id'] : null;
+                    $slotNo = isset($slot['slot']) ? (int) $slot['slot'] : null;
+                    $blocks = $this->contractPrintResolver->snapshotBlocks($order, new OrderPrintFormContext(
+                        carrierContractorId: $contractorId,
+                        printParty: 'carrier',
+                        carrierSlot: $slotNo,
+                    ));
+                    $carriers[] = [
+                        'contractor_id' => $contractorId,
+                        'slot' => $slotNo,
+                        'basis' => $blocks['carrier_contract']['basis'] ?? null,
+                    ];
+                }
+
+                continue;
+            }
+
+            $contractorId = isset($performer['contractor_id']) ? (int) $performer['contractor_id'] : null;
+            $blocks = $this->contractPrintResolver->snapshotBlocks($order, new OrderPrintFormContext(
+                carrierContractorId: $contractorId,
+                printParty: 'carrier',
+            ));
+            $carriers[] = [
+                'contractor_id' => $contractorId,
+                'slot' => null,
+                'basis' => $blocks['carrier_contract']['basis'] ?? null,
+            ];
+        }
+
+        return [
+            'customer' => $customer['customer_contract']['basis'] ?? null,
+            'carriers' => $carriers,
         ];
     }
 

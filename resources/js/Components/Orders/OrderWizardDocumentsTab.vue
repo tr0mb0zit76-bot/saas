@@ -429,6 +429,18 @@ function createPrintWorkflow(slot, party) {
 
     payload.is_international_transport = Boolean(props.isInternationalTransport);
 
+    const basisEmpty = party === 'carrier'
+        ? !(props.order?.print_contract_basis?.carriers ?? []).some((row) => {
+            const sameContractor = !slot.carrierContractorId || Number(row.contractor_id) === Number(slot.carrierContractorId);
+            const sameSlot = !slot.carrierSlot || Number(row.slot) === Number(slot.carrierSlot);
+            return sameContractor && sameSlot && row.basis;
+        })
+        : !props.order?.print_contract_basis?.customer;
+
+    if (basisEmpty && !window.confirm('Основание договора пустое. Печать не блокируется. Продолжить?')) {
+        return;
+    }
+
     router.post(route('orders.documents.from-template', props.order.id), payload, { preserveScroll: true });
 }
 

@@ -52,6 +52,7 @@ final class TenantExportService
             foreach ([
                 'users',
                 'contractors',
+                'contracts',
                 'contractor_contacts',
                 'fleet_drivers',
                 'orders',

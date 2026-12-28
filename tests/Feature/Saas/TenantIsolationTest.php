@@ -89,6 +89,63 @@ class TenantIsolationTest extends SaasTestCase
         TenantContext::bypass(false);
     }
 
+    public function test_contracts_are_isolated_between_tenants(): void
+    {
+        if (! \Illuminate\Support\Facades\Schema::hasTable('contracts')) {
+            $this->markTestSkipped('contracts table is missing');
+        }
+
+        TenantContext::bypass(true);
+
+        $tenantA = Tenant::query()->create([
+            'slug' => 'ctrct-a-'.uniqid(),
+            'name' => 'Contract A',
+            'status' => 'active',
+            'plan' => 'start',
+        ]);
+        $tenantB = Tenant::query()->create([
+            'slug' => 'ctrct-b-'.uniqid(),
+            'name' => 'Contract B',
+            'status' => 'active',
+            'plan' => 'start',
+        ]);
+
+        TenantContext::bypass(false);
+        TenantContext::set($tenantA);
+
+        $contractorId = Contractor::query()->create([
+            'tenant_id' => $tenantA->id,
+            'type' => 'customer',
+            'name' => 'Contract customer',
+            'inn' => '7700999002',
+            'is_active' => true,
+        ])->id;
+        $ownCompanyId = Contractor::query()->create([
+            'tenant_id' => $tenantA->id,
+            'type' => 'both',
+            'name' => 'Contract own',
+            'inn' => '7700999003',
+            'is_active' => true,
+            'is_own_company' => true,
+        ])->id;
+
+        $contractId = \App\Models\Contract::query()->create([
+            'tenant_id' => $tenantA->id,
+            'contractor_id' => $contractorId,
+            'own_company_id' => $ownCompanyId,
+            'party' => 'customer',
+            'kind' => 'framework',
+            'number' => 'ISO-1',
+            'numbering' => 'ours',
+            'status' => 'active',
+        ])->id;
+
+        TenantContext::set($tenantB);
+        $this->assertNull(\App\Models\Contract::query()->find($contractId));
+
+        TenantContext::bypass(false);
+    }
+
     public function test_login_page_resolves_default_tenant(): void
     {
         TenantContext::bypass(true);
