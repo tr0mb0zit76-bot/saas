@@ -15,6 +15,7 @@ use App\Services\LeadPrintFormDraftService;
 use App\Services\OrderPrintFormDraftService;
 use App\Services\PrintForm\PrintFormBasicTermsService;
 use App\Services\PrintForm\PrintFormPlaceholderGuide;
+use App\Services\PrintForm\PrintFormTemplateWriter;
 use App\Services\PrintForm\TenantPrintPlaceholderAliasService;
 use App\Services\PrintFormDraftResponseBuilder;
 use App\Services\PrintFormTemplateOrderEligibility;
@@ -49,6 +50,7 @@ class SettingsTemplateController extends Controller
         private readonly PrintFormBasicTermsService $basicTermsService,
         private readonly PrintFormPlaceholderGuide $placeholderGuide,
         private readonly TenantPrintPlaceholderAliasService $placeholderAliasService,
+        private readonly PrintFormTemplateWriter $templateWriter,
     ) {}
 
     public function index(Request $request): Response
@@ -304,35 +306,17 @@ class SettingsTemplateController extends Controller
     {
         $validated = $request->validated();
 
-        $template = PrintFormTemplate::query()->create([
-            'code' => $validated['code'],
-            'name' => $validated['name'],
-            'entity_type' => $validated['entity_type'],
-            'document_type' => $validated['document_type'],
-            'document_group' => $validated['document_group'],
-            'party' => $validated['party'],
-            'source_type' => $validated['source_type'],
-            'contractor_id' => $validated['contractor_id'] ?? null,
-            'own_company_id' => $validated['own_company_id'] ?? null,
-            'transport_scope' => $validated['transport_scope'] ?? PrintFormTemplateTransportScope::ANY,
-            'is_default' => (bool) ($validated['is_default'] ?? false),
-            'requires_internal_signature' => (bool) ($validated['requires_internal_signature'] ?? true),
-            'requires_counterparty_signature' => (bool) ($validated['requires_counterparty_signature'] ?? false),
-            'is_active' => (bool) ($validated['is_active'] ?? true),
-            'version' => 1,
-            'vue_component' => $validated['source_type'] === 'system' ? 'SystemPrintFormTemplate' : 'ExternalDocxTemplate',
-            'pdf_view' => null,
-            'settings' => [
+        $template = $this->templateWriter->create(
+            $validated,
+            [
                 'variables' => [],
                 'variable_mapping' => $this->normalizeVariableMappings($validated['variable_mappings'] ?? []),
                 'image_overlays' => $this->normalizeImageOverlaySettings($validated),
                 'pipeline_status' => 'uploaded',
             ],
-            'created_by' => $request->user()?->id,
-            'updated_by' => $request->user()?->id,
-        ]);
-
-        $this->persistSourceFile($template, $request->file('source_file'));
+            $request->file('source_file'),
+            $request->user()?->id,
+        );
         // v5: read uploads from the request (not only validated bag).
         $this->persistImageOverlayFiles(
             $template,
@@ -378,7 +362,7 @@ class SettingsTemplateController extends Controller
         $this->syncVariableMappings($printFormTemplate, $validated['variable_mappings'] ?? []);
         $this->syncImageOverlaySettings($printFormTemplate, $validated);
 
-        $this->persistSourceFile($printFormTemplate, $request->file('source_file'));
+        $this->templateWriter->persistSourceFile($printFormTemplate, $request->file('source_file'));
         // v5: read uploads from the request (not only validated bag).
         $this->persistImageOverlayFiles(
             $printFormTemplate,
@@ -557,44 +541,6 @@ class SettingsTemplateController extends Controller
         $printFormTemplate->delete();
 
         return to_route('settings.templates.index');
-    }
-
-    private function persistSourceFile(PrintFormTemplate $template, mixed $uploadedFile): void
-    {
-        if ($uploadedFile === null) {
-            return;
-        }
-
-        $hadSourceFile = filled($template->file_path) && filled($template->file_disk);
-
-        if ($hadSourceFile) {
-            Storage::disk($template->file_disk)->delete($template->file_path);
-        }
-
-        $currentVersion = max(1, (int) $template->version);
-        $nextVersion = $hadSourceFile ? $currentVersion + 1 : $currentVersion;
-
-        $extension = $uploadedFile->getClientOriginalExtension() ?: 'docx';
-        $fileName = Str::slug($template->code).'-v'.$nextVersion.'.'.$extension;
-        $path = $uploadedFile->storeAs('print-form-templates/'.$template->id, $fileName, 'local');
-
-        $settings = is_array($template->settings) ? $template->settings : [];
-        $settings['pipeline_status'] = 'uploaded';
-
-        $variables = $this->placeholderExtractor->extractFromDisk('local', $path);
-        $settings['variables'] = $variables;
-        $settings['variable_mapping'] = $this->filterVariableMapping($settings['variable_mapping'] ?? [], $variables);
-        $settings['variable_count'] = count($variables);
-        $settings['parsed_at'] = now()->toIso8601String();
-        $settings['pipeline_status'] = $variables === [] ? 'uploaded_without_placeholders' : 'placeholders_ready';
-
-        $template->forceFill([
-            'file_disk' => 'local',
-            'file_path' => $path,
-            'original_filename' => $uploadedFile->getClientOriginalName(),
-            'settings' => $settings,
-            'version' => $nextVersion,
-        ])->save();
     }
 
     /**

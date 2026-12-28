@@ -524,19 +524,29 @@
                                                 {{ option.label }}
                                             </option>
                                         </select>
+                                        <div class="text-xs text-zinc-500 dark:text-zinc-400">Слот печати: внутренняя форма, заказчик или перевозчик</div>
                                     </div>
-                                    <div v-if="form.source_type === 'external_docx'" class="space-y-2">
+                                    <div class="space-y-2">
                                         <label class="text-sm font-medium">Контрагент</label>
-                                        <select v-model="form.contractor_id" :class="crmFieldFluid">
-                                            <option :value="null">Выберите контрагента</option>
+                                        <select
+                                            v-model="form.contractor_id"
+                                            :class="crmFieldFluid"
+                                            :disabled="form.source_type !== 'external_docx'"
+                                        >
+                                            <option :value="null">{{ form.source_type === 'external_docx' ? 'Выберите контрагента' : 'Системный шаблон без владельца' }}</option>
                                             <option v-for="option in contractorOptions" :key="option.id" :value="option.id">
                                                 {{ option.name }}
                                             </option>
                                         </select>
                                         <div class="flex items-center gap-2">
-                                            <span class="text-xs text-zinc-500 dark:text-zinc-400">Обязательно для DOCX контрагента</span>
+                                            <span class="text-xs text-zinc-500 dark:text-zinc-400">
+                                                {{ form.source_type === 'external_docx'
+                                                    ? 'Обязательно для DOCX контрагента'
+                                                    : 'Чтобы закрепить форму за контрагентом, выберите источник «DOCX контрагента»' }}
+                                            </span>
                                             <ServiceHint>
-                                                <p>Шаблон применяется только к выбранному контрагенту.</p>
+                                                <p v-if="form.source_type === 'external_docx'">Шаблон применяется только к выбранному контрагенту.</p>
+                                                <p v-else>Системный шаблон общий для CRM и не принадлежит контрагенту.</p>
                                             </ServiceHint>
                                         </div>
                                         <div v-if="form.errors.contractor_id" class="text-sm text-rose-600">{{ form.errors.contractor_id }}</div>

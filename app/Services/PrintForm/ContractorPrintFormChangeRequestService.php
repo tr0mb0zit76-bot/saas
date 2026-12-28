@@ -11,8 +11,10 @@ use App\Models\User;
 use App\Services\CabinetNotifier;
 use App\Services\Notifications\NotificationRecipientResolver;
 use App\Support\PrintFormBasicTermsTableCloner;
+use App\Support\PrintFormTemplateTransportScope;
 use App\Support\RoleAccess;
 use App\Support\TaskNumberGenerator;
+use App\Support\TenantContext;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
@@ -277,6 +279,10 @@ final class ContractorPrintFormChangeRequestService
                 'mode' => $profile['carrier'],
             ],
             'external_templates' => $this->externalTemplatesForContractor((int) $contractor->id),
+            'can_upload_template' => $this->canUploadTemplate($user, $contractor),
+            'template_party_options' => PrintFormTemplate::partyOptions(),
+            'own_company_options' => $this->ownCompanyOptions(),
+            'transport_scope_options' => PrintFormTemplate::transportScopeOptions(),
             'pending_change' => $this->pendingPayloadForContractor((int) $contractor->id),
         ];
     }
@@ -306,6 +312,42 @@ final class ContractorPrintFormChangeRequestService
         ];
     }
 
+    private function canUploadTemplate(?User $user, Contractor $contractor): bool
+    {
+        if ($user === null || $contractor->isOwnCompanyProfile()) {
+            return false;
+        }
+
+        if (! RoleAccess::canAccessSettingsSystem($user)) {
+            return false;
+        }
+
+        $tenant = TenantContext::get();
+
+        return $tenant !== null && $tenant->featureEnabled('print');
+    }
+
+    /**
+     * @return list<array{id: int, name: string}>
+     */
+    private function ownCompanyOptions(): array
+    {
+        if (! Schema::hasTable('contractors') || ! Schema::hasColumn('contractors', 'is_own_company')) {
+            return [];
+        }
+
+        return Contractor::query()
+            ->where('is_own_company', true)
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn (Contractor $company): array => [
+                'id' => (int) $company->id,
+                'name' => (string) $company->name,
+            ])
+            ->values()
+            ->all();
+    }
+
     /**
      * @return list<array<string, mixed>>
      */
@@ -320,15 +362,20 @@ final class ContractorPrintFormChangeRequestService
             ->where('source_type', 'external_docx')
             ->where('is_active', true)
             ->orderBy('name')
-            ->get(['id', 'code', 'name', 'party', 'document_type', 'updated_at'])
+            ->get(['id', 'code', 'name', 'party', 'document_type', 'own_company_id', 'transport_scope', 'original_filename', 'updated_at'])
             ->map(fn (PrintFormTemplate $template): array => [
                 'id' => $template->id,
                 'code' => $template->code,
                 'name' => $template->name,
                 'party' => $template->party,
+                'party_label' => collect(PrintFormTemplate::partyOptions())->firstWhere('value', $template->party)['label'] ?? $template->party,
                 'document_type' => $template->document_type,
+                'own_company_id' => $template->own_company_id,
+                'transport_scope' => $template->transport_scope ?? PrintFormTemplateTransportScope::ANY,
+                'transport_scope_label' => PrintFormTemplateTransportScope::label($template->transport_scope),
+                'original_filename' => $template->original_filename,
                 'updated_at' => $template->updated_at?->toIso8601String(),
-                'settings_url' => route('settings.templates.index', [], false),
+                'settings_url' => route('settings.templates.index', ['edit' => $template->id], false),
             ])
             ->values()
             ->all();

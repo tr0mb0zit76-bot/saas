@@ -3,19 +3,75 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ResolveContractorPrintFormChangeRequest;
+use App\Http\Requests\StoreContractorPrintFormTemplateRequest;
 use App\Http\Requests\SubmitContractorPrintFormChangeRequest;
 use App\Http\Requests\UpdateContractorPrintFormBasicTermsRequest;
 use App\Models\Contractor;
 use App\Models\ContractorPrintFormChangeRequest;
 use App\Models\PrintFormBasicTerm;
 use App\Services\PrintForm\ContractorPrintFormChangeRequestService;
+use App\Services\PrintForm\PrintFormTemplateWriter;
+use App\Support\PrintFormImageOverlayPlaceholders;
 use Illuminate\Http\RedirectResponse;
 
 class ContractorPrintFormController extends Controller
 {
     public function __construct(
         private readonly ContractorPrintFormChangeRequestService $changeRequests,
+        private readonly PrintFormTemplateWriter $templateWriter,
     ) {}
+
+    public function storeTemplate(StoreContractorPrintFormTemplateRequest $request, Contractor $contractor): RedirectResponse
+    {
+        abort_if($contractor->isOwnCompanyProfile(), 403);
+
+        $validated = $request->validated();
+        $template = $this->templateWriter->create(
+            $validated,
+            [
+                'variables' => [],
+                'variable_mapping' => [],
+                'image_overlays' => [
+                    'apply_crm_overlay_offsets' => true,
+                    'internal_signature' => [
+                        'placeholder' => PrintFormImageOverlayPlaceholders::DEFAULT_SIGNATURE,
+                        'width_mm' => 42.0,
+                        'height_mm' => 18.0,
+                        'offset_x_mm' => 0.0,
+                        'offset_y_mm' => 0.0,
+                        'path' => null,
+                        'disk' => null,
+                        'original_filename' => null,
+                    ],
+                    'internal_stamp' => [
+                        'placeholder' => PrintFormImageOverlayPlaceholders::DEFAULT_STAMP,
+                        'width_mm' => 40.0,
+                        'height_mm' => 40.0,
+                        'offset_x_mm' => 0.0,
+                        'offset_y_mm' => 0.0,
+                        'path' => null,
+                        'disk' => null,
+                        'original_filename' => null,
+                    ],
+                ],
+                'pipeline_status' => 'uploaded',
+            ],
+            $request->file('source_file'),
+            $request->user()?->id,
+        );
+
+        $printParty = $template->party === PrintFormBasicTerm::PARTY_CARRIER
+            ? PrintFormBasicTerm::PARTY_CARRIER
+            : PrintFormBasicTerm::PARTY_CUSTOMER;
+
+        return redirect()
+            ->route('contractors.show', [
+                'contractor' => $contractor->id,
+                'tab' => 'cooperation',
+                'print_party' => $printParty,
+            ])
+            ->with('success', 'Печатная форма контрагента сохранена.');
+    }
 
     public function updateBasicTerms(UpdateContractorPrintFormBasicTermsRequest $request, Contractor $contractor): RedirectResponse
     {

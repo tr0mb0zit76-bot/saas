@@ -74,8 +74,41 @@ const placeholderHelp = computed(() => {
 const pendingChange = computed(() => props.editor?.pending_change ?? null);
 const canDirectManage = computed(() => Boolean(props.editor?.can_direct_manage));
 const canApprove = computed(() => Boolean(props.editor?.can_approve));
+const canUploadTemplate = computed(() => Boolean(props.editor?.can_upload_template));
 const externalTemplates = computed(() => props.editor?.external_templates ?? []);
+const templatePartyOptions = computed(() => props.editor?.template_party_options ?? []);
+const ownCompanyOptions = computed(() => props.editor?.own_company_options ?? []);
+const transportScopeOptions = computed(() => props.editor?.transport_scope_options ?? []);
 const isPendingForActiveParty = computed(() => pendingChange.value?.party === activeParty.value && pendingChange.value?.status === 'pending_approval');
+
+const uploadForm = useForm({
+    name: '',
+    party: 'customer',
+    own_company_id: null,
+    transport_scope: 'any',
+    source_file: null,
+});
+const uploadFileInput = ref(null);
+
+function onSourceFileChange(event) {
+    uploadForm.source_file = event.target.files?.[0] ?? null;
+}
+
+function uploadTemplate() {
+    uploadForm.post(route('contractors.print-form.templates.store', props.contractorId), {
+        forceFormData: true,
+        preserveScroll: true,
+        onSuccess: () => {
+            uploadForm.reset();
+            uploadForm.party = 'customer';
+            uploadForm.transport_scope = 'any';
+            uploadForm.source_file = null;
+            if (uploadFileInput.value) {
+                uploadFileInput.value.value = '';
+            }
+        },
+    });
+}
 
 watch(
     () => props.editor,
@@ -234,20 +267,91 @@ defineExpose({
             </div>
         </div>
 
-        <div v-if="externalTemplates.length" class="rounded-xl border border-violet-200 bg-violet-50/60 px-4 py-3 text-sm dark:border-violet-900/50 dark:bg-violet-950/20">
-            <div class="font-medium text-violet-950 dark:text-violet-100">Внешние DOCX-шаблоны</div>
-            <ul class="mt-2 space-y-1 text-xs text-violet-900 dark:text-violet-200">
+        <div class="rounded-xl border border-violet-200 bg-violet-50/60 px-4 py-3 text-sm dark:border-violet-900/50 dark:bg-violet-950/20">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+                <div class="font-medium text-violet-950 dark:text-violet-100">Внешние DOCX-шаблоны</div>
+                <Link
+                    :href="route('settings.templates.index')"
+                    class="inline-flex items-center gap-1 text-xs font-medium text-violet-800 underline underline-offset-2 dark:text-violet-200"
+                >
+                    Настройки шаблонов
+                    <ExternalLink class="h-3 w-3" />
+                </Link>
+            </div>
+            <ul v-if="externalTemplates.length" class="mt-2 space-y-1 text-xs text-violet-900 dark:text-violet-200">
                 <li v-for="template in externalTemplates" :key="template.id">
-                    {{ template.name }} <span class="opacity-70">({{ template.code }})</span>
+                    {{ template.name }}
+                    <span class="opacity-70">({{ template.code }})</span>
+                    <span v-if="template.party_label" class="opacity-70"> · {{ template.party_label }}</span>
+                    <span v-if="template.transport_scope_label" class="opacity-70"> · {{ template.transport_scope_label }}</span>
                 </li>
             </ul>
-            <Link
-                :href="route('settings.templates.index')"
-                class="mt-2 inline-flex items-center gap-1 text-xs font-medium text-violet-800 underline underline-offset-2 dark:text-violet-200"
+            <p v-else class="mt-2 text-xs text-violet-900/80 dark:text-violet-200/80">
+                К этому контрагенту пока не привязана нестандартная форма.
+            </p>
+
+            <form
+                v-if="canUploadTemplate"
+                class="mt-3 grid gap-3 border-t border-violet-200 pt-3 dark:border-violet-900/50 md:grid-cols-2"
+                @submit.prevent="uploadTemplate"
             >
-                Настройки шаблонов
-                <ExternalLink class="h-3 w-3" />
-            </Link>
+                <div class="space-y-1 md:col-span-2">
+                    <label class="text-xs font-medium text-violet-950 dark:text-violet-100">Название</label>
+                    <input
+                        v-model="uploadForm.name"
+                        type="text"
+                        :class="`${crmFieldFluid} text-sm`"
+                        placeholder="Форма контрагента"
+                    />
+                    <div v-if="uploadForm.errors.name" class="text-xs text-rose-600">{{ uploadForm.errors.name }}</div>
+                </div>
+                <div class="space-y-1">
+                    <label class="text-xs font-medium text-violet-950 dark:text-violet-100">Сторона</label>
+                    <select v-model="uploadForm.party" :class="`${crmFieldFluid} text-sm`">
+                        <option v-for="option in templatePartyOptions" :key="option.value" :value="option.value">
+                            {{ option.label }}
+                        </option>
+                    </select>
+                    <div class="text-[11px] text-violet-900/70 dark:text-violet-200/70">Слот печати заказа</div>
+                    <div v-if="uploadForm.errors.party" class="text-xs text-rose-600">{{ uploadForm.errors.party }}</div>
+                </div>
+                <div class="space-y-1">
+                    <label class="text-xs font-medium text-violet-950 dark:text-violet-100">Своя компания</label>
+                    <select v-model="uploadForm.own_company_id" :class="`${crmFieldFluid} text-sm`">
+                        <option :value="null">Любая</option>
+                        <option v-for="option in ownCompanyOptions" :key="option.id" :value="option.id">
+                            {{ option.name }}
+                        </option>
+                    </select>
+                    <div v-if="uploadForm.errors.own_company_id" class="text-xs text-rose-600">{{ uploadForm.errors.own_company_id }}</div>
+                </div>
+                <div class="space-y-1">
+                    <label class="text-xs font-medium text-violet-950 dark:text-violet-100">Тип перевозки</label>
+                    <select v-model="uploadForm.transport_scope" :class="`${crmFieldFluid} text-sm`">
+                        <option v-for="option in transportScopeOptions" :key="option.value" :value="option.value">
+                            {{ option.label }}
+                        </option>
+                    </select>
+                    <div v-if="uploadForm.errors.transport_scope" class="text-xs text-rose-600">{{ uploadForm.errors.transport_scope }}</div>
+                </div>
+                <div class="space-y-1">
+                    <label class="text-xs font-medium text-violet-950 dark:text-violet-100">DOCX</label>
+                    <input
+                        ref="uploadFileInput"
+                        type="file"
+                        accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                        :class="`${crmFieldFluid} text-sm`"
+                        @change="onSourceFileChange"
+                    />
+                    <div v-if="uploadForm.errors.source_file" class="text-xs text-rose-600">{{ uploadForm.errors.source_file }}</div>
+                    <div v-if="uploadForm.errors.contractor_id" class="text-xs text-rose-600">{{ uploadForm.errors.contractor_id }}</div>
+                </div>
+                <div class="md:col-span-2">
+                    <button type="submit" :class="crmBtnCreate" :disabled="uploadForm.processing">
+                        Загрузить форму
+                    </button>
+                </div>
+            </form>
         </div>
 
         <div v-if="!editor.enabled" class="text-sm text-zinc-500">
