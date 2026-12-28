@@ -429,6 +429,7 @@ function blankForm() {
         signer_authority_basis_en: '',
         non_resident_corr_bank_name: '',
         non_resident_corr_bank_swift: '',
+        non_resident_corr_bank_bik: '',
         non_resident_corr_settlement_account: '',
         non_resident_corr_bank_account: '',
         cnaps_code: '',
@@ -455,6 +456,7 @@ function blankBankAccount(overrides = {}) {
         iban: '',
         non_resident_corr_bank_name: '',
         non_resident_corr_bank_swift: '',
+        non_resident_corr_bank_bik: '',
         non_resident_corr_settlement_account: '',
         non_resident_corr_bank_account: '',
         is_primary: false,
@@ -479,6 +481,40 @@ function normalizeBankAccountNumber(value, countryCode) {
     return raw.replace(/\s+/g, '');
 }
 
+// ponytail: the settlement account moved out of the correspondent block keeps its old storage key,
+// so saved values and the rs_banka_korresp print macro survive. Merge the keys if print no longer needs it.
+const splitSettlementAccountIds = new Set();
+
+function hasSplitSettlementAccount(account) {
+    return splitSettlementAccountIds.has(account?.id);
+}
+
+function bankSettlementAccount(account) {
+    const main = String(account?.account_number ?? '');
+    if (hasSplitSettlementAccount(account)) {
+        return main;
+    }
+
+    return main || String(account?.non_resident_corr_settlement_account ?? '');
+}
+
+function setBankSettlementAccount(account, value) {
+    const main = String(account.account_number ?? '');
+    const legacy = String(account.non_resident_corr_settlement_account ?? '');
+    const next = normalizeBankAccountNumber(value, account.country_code);
+
+    if (hasSplitSettlementAccount(account) || legacy === '') {
+        account.account_number = next;
+        return;
+    }
+
+    account.non_resident_corr_settlement_account = String(value ?? '').replace(/\s+/g, '');
+    if (main !== '') {
+        account.account_number = next;
+        account.non_resident_corr_settlement_account = next;
+    }
+}
+
 function normalizeBankAccount(row, index = 0) {
     const isPrimary = Boolean(row?.is_primary);
     const normalized = blankBankAccount({
@@ -494,6 +530,7 @@ function normalizeBankAccount(row, index = 0) {
         iban: String(row?.iban ?? '').toUpperCase().replace(/\s+/g, ''),
         non_resident_corr_bank_name: String(row?.non_resident_corr_bank_name ?? '').trim(),
         non_resident_corr_bank_swift: String(row?.non_resident_corr_bank_swift ?? '').toUpperCase().replace(/\s+/g, ''),
+        non_resident_corr_bank_bik: String(row?.non_resident_corr_bank_bik ?? '').replace(/\D/g, ''),
         non_resident_corr_settlement_account: String(row?.non_resident_corr_settlement_account ?? '').replace(/\s+/g, ''),
         non_resident_corr_bank_account: String(row?.non_resident_corr_bank_account ?? '').trim(),
         is_primary: isPrimary,
@@ -512,6 +549,7 @@ function bankAccountHasMeaningfulData(row) {
         || String(row?.iban ?? '').trim()
         || String(row?.non_resident_corr_bank_name ?? '').trim()
         || String(row?.non_resident_corr_bank_swift ?? '').trim()
+        || String(row?.non_resident_corr_bank_bik ?? '').trim()
         || String(row?.non_resident_corr_settlement_account ?? '').trim()
         || String(row?.non_resident_corr_bank_account ?? '').trim()
     );
@@ -520,6 +558,7 @@ function bankAccountHasMeaningfulData(row) {
 const CORRESPONDENT_FIELDS = [
     'non_resident_corr_bank_name',
     'non_resident_corr_bank_swift',
+    'non_resident_corr_bank_bik',
     'non_resident_corr_settlement_account',
     'non_resident_corr_bank_account',
 ];
@@ -590,6 +629,14 @@ function contractorToForm(contractor) {
             : (bankAccountHasMeaningfulData(legacyBankAccount) ? [legacyBankAccount] : []),
         contractor,
     );
+    const bankAccounts = normalizeBankAccounts(bankAccountsSource);
+    splitSettlementAccountIds.clear();
+    for (const account of bankAccounts) {
+        if (account.account_number && account.non_resident_corr_settlement_account
+            && account.account_number !== account.non_resident_corr_settlement_account) {
+            splitSettlementAccountIds.add(account.id);
+        }
+    }
 
     return {
         type: contractor.type ?? 'customer',
@@ -622,7 +669,7 @@ function contractorToForm(contractor) {
         bik: contractor.bik ?? '',
         account_number: contractor.account_number ?? '',
         correspondent_account: contractor.correspondent_account ?? '',
-        bank_accounts: normalizeBankAccounts(bankAccountsSource),
+        bank_accounts: bankAccounts,
         ati_id: contractor.ati_id ?? '',
         specializations: Array.isArray(contractor.specializations) ? contractor.specializations : [],
         activity_types: Array.isArray(contractor.activity_types) ? contractor.activity_types : [],
@@ -661,6 +708,7 @@ function contractorToForm(contractor) {
         signer_authority_basis_en: contractor.signer_authority_basis_en ?? '',
         non_resident_corr_bank_name: contractor.non_resident_corr_bank_name ?? '',
         non_resident_corr_bank_swift: contractor.non_resident_corr_bank_swift ?? '',
+        non_resident_corr_bank_bik: contractor.non_resident_corr_bank_bik ?? '',
         non_resident_corr_settlement_account: contractor.non_resident_corr_settlement_account ?? '',
         non_resident_corr_bank_account: contractor.non_resident_corr_bank_account ?? '',
         cnaps_code: contractor.cnaps_code ?? '',
@@ -1824,7 +1872,7 @@ function bankAccountSummaryTitle(account, index) {
 
 function bankAccountSummarySubtitle(account) {
     const bank = String(account?.bank_name ?? '').trim();
-    const number = String(account?.account_number ?? '').trim();
+    const number = bankSettlementAccount(account).trim();
     const currency = String(account?.currency ?? '').trim();
     const parts = [bank || 'Банк не указан'];
     if (number !== '') {
@@ -3636,9 +3684,30 @@ function goToPage(pageNumber) {
                                                 <input v-model="account.swift" type="text" maxlength="11" class="w-full uppercase border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-50" />
                                             </div>
                                         </div>
-                                        <div class="space-y-2">
-                                            <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Банк</label>
-                                            <input v-model="account.bank_name" type="text" :class="crmFieldFluid" />
+                                        <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+                                            <div class="space-y-2">
+                                                <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Банк</label>
+                                                <input v-model="account.bank_name" type="text" :class="crmFieldFluid" />
+                                            </div>
+                                            <div class="space-y-2">
+                                                <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Расчётный счёт</label>
+                                                <input
+                                                    :value="bankSettlementAccount(account)"
+                                                    type="text"
+                                                    :class="crmFieldFluid"
+                                                    @input="setBankSettlementAccount(account, $event.target.value); $event.target.value = bankSettlementAccount(account)"
+                                                />
+                                            </div>
+                                        </div>
+                                        <div v-if="hasSplitSettlementAccount(account)" class="space-y-2">
+                                            <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Расчётный счёт (дополнительный)</label>
+                                            <input
+                                                v-model="account.non_resident_corr_settlement_account"
+                                                type="text"
+                                                maxlength="34"
+                                                :class="crmFieldFluid"
+                                                @input="account.non_resident_corr_settlement_account = String(account.non_resident_corr_settlement_account || '').replace(/\s+/g, '')"
+                                            />
                                         </div>
                                         <div v-if="String(account.country_code || 'RU').toUpperCase() === 'RU'" class="grid grid-cols-1 gap-3 md:grid-cols-2">
                                             <div class="space-y-2">
@@ -3653,17 +3722,8 @@ function goToPage(pageNumber) {
                                             </div>
                                         </div>
                                         <div v-if="!['RU', 'CN'].includes(String(account.country_code || 'RU').toUpperCase())" class="space-y-2">
-                                            <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">IBAN</label>
-                                            <input v-model="account.iban" type="text" class="w-full uppercase border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-50" @input="account.iban = String(account.iban || '').toUpperCase().replace(/\\s+/g, '')" />
-                                        </div>
-                                        <div v-if="String(account.country_code || 'RU').toUpperCase() !== 'KZ'" class="space-y-2">
-                                            <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">{{ String(account.country_code || 'RU').toUpperCase() === 'RU' ? 'Расчётный счёт' : 'Номер счёта' }}</label>
-                                            <input
-                                                v-model="account.account_number"
-                                                type="text"
-                                                :class="crmFieldFluid"
-                                                @input="account.account_number = normalizeBankAccountNumber(account.account_number, account.country_code)"
-                                            />
+                                            <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">IBAN (международный номер счёта)</label>
+                                            <input v-model="account.iban" type="text" class="w-full uppercase border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-50" @input="account.iban = String(account.iban || '').toUpperCase().replace(/\s+/g, '')" />
                                         </div>
                                         <div v-if="String(account.country_code || 'RU').toUpperCase() === 'CN'" class="space-y-2">
                                             <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">CNAPS CODE</label>
@@ -3685,7 +3745,7 @@ function goToPage(pageNumber) {
                                             </div>
                                             <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
                                                 <div class="space-y-2">
-                                                    <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">SWIFT / BIC</label>
+                                                    <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">SWIFT</label>
                                                     <input
                                                         v-model="account.non_resident_corr_bank_swift"
                                                         type="text"
@@ -3695,13 +3755,14 @@ function goToPage(pageNumber) {
                                                     />
                                                 </div>
                                                 <div class="space-y-2">
-                                                    <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Расчётный счёт</label>
+                                                    <label class="text-sm font-medium text-zinc-900 dark:text-zinc-100">БИК</label>
                                                     <input
-                                                        v-model="account.non_resident_corr_settlement_account"
+                                                        v-model="account.non_resident_corr_bank_bik"
                                                         type="text"
-                                                        maxlength="34"
+                                                        maxlength="9"
+                                                        inputmode="numeric"
                                                         :class="crmFieldFluid"
-                                                        @input="account.non_resident_corr_settlement_account = String(account.non_resident_corr_settlement_account || '').replace(/\s+/g, '')"
+                                                        @input="account.non_resident_corr_bank_bik = String(account.non_resident_corr_bank_bik || '').replace(/\D/g, '')"
                                                     />
                                                 </div>
                                             </div>
@@ -3710,6 +3771,7 @@ function goToPage(pageNumber) {
                                                 <input v-model="account.non_resident_corr_bank_account" type="text" :class="crmFieldFluid" />
                                             </div>
                                             <p v-if="form.errors[`bank_accounts.${bankIndex}.non_resident_corr_bank_swift`]" class="text-xs text-rose-600">{{ form.errors[`bank_accounts.${bankIndex}.non_resident_corr_bank_swift`] }}</p>
+                                            <p v-if="form.errors[`bank_accounts.${bankIndex}.non_resident_corr_bank_bik`]" class="text-xs text-rose-600">{{ form.errors[`bank_accounts.${bankIndex}.non_resident_corr_bank_bik`] }}</p>
                                         </div>
                                                                             </div>
 </div>

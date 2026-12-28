@@ -98,6 +98,7 @@ class Contractor extends Model
         'signer_authority_basis_en',
         'non_resident_corr_bank_name',
         'non_resident_corr_bank_swift',
+        'non_resident_corr_bank_bik',
         'non_resident_corr_settlement_account',
         'non_resident_corr_bank_account',
         'cnaps_code',
@@ -497,6 +498,7 @@ class Contractor extends Model
      *     is_non_resident: string,
      *     non_resident_corr_bank_name: ?string,
      *     non_resident_corr_bank_swift: ?string,
+     *     non_resident_corr_bank_bik: ?string,
      *     non_resident_corr_settlement_account: ?string,
      *     non_resident_corr_bank_account: ?string,
      *     cnaps_code: ?string
@@ -520,6 +522,7 @@ class Contractor extends Model
             'is_non_resident' => $this->is_non_resident ? 'Да' : 'Нет',
             'non_resident_corr_bank_name' => $pick('non_resident_corr_bank_name'),
             'non_resident_corr_bank_swift' => $pick('non_resident_corr_bank_swift'),
+            'non_resident_corr_bank_bik' => $pick('non_resident_corr_bank_bik'),
             'non_resident_corr_settlement_account' => $pick('non_resident_corr_settlement_account'),
             'non_resident_corr_bank_account' => $pick('non_resident_corr_bank_account'),
             'cnaps_code' => blank($this->cnaps_code) ? null : trim((string) $this->cnaps_code),

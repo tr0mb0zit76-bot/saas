@@ -95,6 +95,7 @@ final class ContractorIdentity
         return [
             'non_resident_corr_bank_name',
             'non_resident_corr_bank_swift',
+            'non_resident_corr_bank_bik',
             'non_resident_corr_settlement_account',
             'non_resident_corr_bank_account',
         ];
@@ -112,11 +113,31 @@ final class ContractorIdentity
             return strtoupper(preg_replace('/\s+/u', '', $raw) ?? '');
         }
 
-        if ($field === 'non_resident_corr_settlement_account') {
+        if ($field === 'non_resident_corr_bank_bik' || $field === 'non_resident_corr_settlement_account') {
             return preg_replace('/\s+/u', '', $raw) ?? '';
         }
 
         return $raw;
+    }
+
+    /**
+     * The correspondent SWIFT field used to hold either SWIFT or a Russian БИК.
+     * Move a 9-digit БИК into its own field; any other value stays in SWIFT.
+     *
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
+     */
+    public static function splitCorrespondentSwiftAndBik(array $values): array
+    {
+        $swift = self::normalizeCorrespondentValue('non_resident_corr_bank_swift', $values['non_resident_corr_bank_swift'] ?? null);
+        $bik = self::normalizeCorrespondentValue('non_resident_corr_bank_bik', $values['non_resident_corr_bank_bik'] ?? null);
+
+        if ($bik === null && $swift !== null && preg_match('/^\d{9}$/', $swift) === 1) {
+            $values['non_resident_corr_bank_bik'] = $swift;
+            $values['non_resident_corr_bank_swift'] = null;
+        }
+
+        return $values;
     }
 
     /**

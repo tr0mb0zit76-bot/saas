@@ -292,10 +292,10 @@ defineExpose({
 
             <form
                 v-if="canUploadTemplate"
-                class="mt-3 grid gap-3 border-t border-violet-200 pt-3 dark:border-violet-900/50 md:grid-cols-2"
+                class="mt-2 grid grid-cols-1 items-start gap-x-3 gap-y-2 border-t border-violet-200 pt-2 dark:border-violet-900/50 md:grid-cols-3"
                 @submit.prevent="uploadTemplate"
             >
-                <div class="space-y-1 md:col-span-2">
+                <div class="min-w-0 space-y-1">
                     <label class="text-xs font-medium text-violet-950 dark:text-violet-100">Название</label>
                     <input
                         v-model="uploadForm.name"
@@ -305,7 +305,7 @@ defineExpose({
                     />
                     <div v-if="uploadForm.errors.name" class="text-xs text-rose-600">{{ uploadForm.errors.name }}</div>
                 </div>
-                <div class="space-y-1">
+                <div class="min-w-0 space-y-1">
                     <label class="text-xs font-medium text-violet-950 dark:text-violet-100">Сторона</label>
                     <select v-model="uploadForm.party" :class="`${crmFieldFluid} text-sm`">
                         <option v-for="option in templatePartyOptions" :key="option.value" :value="option.value">
@@ -315,7 +315,7 @@ defineExpose({
                     <div class="text-[11px] text-violet-900/70 dark:text-violet-200/70">Слот печати заказа</div>
                     <div v-if="uploadForm.errors.party" class="text-xs text-rose-600">{{ uploadForm.errors.party }}</div>
                 </div>
-                <div class="space-y-1">
+                <div class="min-w-0 space-y-1">
                     <label class="text-xs font-medium text-violet-950 dark:text-violet-100">Своя компания</label>
                     <select v-model="uploadForm.own_company_id" :class="`${crmFieldFluid} text-sm`">
                         <option :value="null">Любая</option>
@@ -325,7 +325,7 @@ defineExpose({
                     </select>
                     <div v-if="uploadForm.errors.own_company_id" class="text-xs text-rose-600">{{ uploadForm.errors.own_company_id }}</div>
                 </div>
-                <div class="space-y-1">
+                <div class="min-w-0 space-y-1">
                     <label class="text-xs font-medium text-violet-950 dark:text-violet-100">Тип перевозки</label>
                     <select v-model="uploadForm.transport_scope" :class="`${crmFieldFluid} text-sm`">
                         <option v-for="option in transportScopeOptions" :key="option.value" :value="option.value">
@@ -334,22 +334,22 @@ defineExpose({
                     </select>
                     <div v-if="uploadForm.errors.transport_scope" class="text-xs text-rose-600">{{ uploadForm.errors.transport_scope }}</div>
                 </div>
-                <div class="space-y-1">
+                <div class="min-w-0 space-y-1 md:col-span-2">
                     <label class="text-xs font-medium text-violet-950 dark:text-violet-100">DOCX</label>
-                    <input
-                        ref="uploadFileInput"
-                        type="file"
-                        accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                        :class="`${crmFieldFluid} text-sm`"
-                        @change="onSourceFileChange"
-                    />
+                    <div class="flex flex-wrap items-center gap-2">
+                        <input
+                            ref="uploadFileInput"
+                            type="file"
+                            accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                            :class="`${crmFieldFluid} min-w-0 flex-1 basis-48 text-sm`"
+                            @change="onSourceFileChange"
+                        />
+                        <button type="submit" :class="`${crmBtnCreate} shrink-0 whitespace-nowrap`" :disabled="uploadForm.processing">
+                            Загрузить форму
+                        </button>
+                    </div>
                     <div v-if="uploadForm.errors.source_file" class="text-xs text-rose-600">{{ uploadForm.errors.source_file }}</div>
                     <div v-if="uploadForm.errors.contractor_id" class="text-xs text-rose-600">{{ uploadForm.errors.contractor_id }}</div>
-                </div>
-                <div class="md:col-span-2">
-                    <button type="submit" :class="crmBtnCreate" :disabled="uploadForm.processing">
-                        Загрузить форму
-                    </button>
                 </div>
             </form>
         </div>

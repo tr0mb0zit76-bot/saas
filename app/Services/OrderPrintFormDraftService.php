@@ -1807,6 +1807,7 @@ class OrderPrintFormDraftService
             'is_non_resident' => 'Нет',
             'non_resident_corr_bank_name' => null,
             'non_resident_corr_bank_swift' => null,
+            'non_resident_corr_bank_bik' => null,
             'non_resident_corr_settlement_account' => null,
             'non_resident_corr_bank_account' => null,
             'cnaps_code' => null,

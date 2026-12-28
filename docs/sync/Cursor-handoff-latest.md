@@ -1,8 +1,16 @@
 # Cursor handoff — Traklo Pro SaaS
 
-**Обновлено:** 2026-12-24 (Europe/Samara) · **Фаза:** номера договоров для печати · **Checkout branch:** `cursor/contract-numbers-print-e77e` · **База:** prod tip `1067473` на `cursor/fix-fleet-card-open-6ec6` · **Prod domain:** traklo.pro
+**Обновлено:** 2026-12-28 (Europe/Samara) · **Фаза:** карточка контрагента · **Checkout branch:** `cursor/contractor-bank-upload-2a9f` · **База:** prod tip `bf0f888` на `cursor/deploy-pr19-20-27-3a02` · **Prod domain:** traklo.pro
 
-## Current — договоры и основание печати (2026-12-24)
+## Current — банковские поля и загрузка формы (2026-12-28)
+
+- «Расчётный счёт» перенесён из блока банка-корреспондента к основному банку. Ранее сохранённые значения остаются в `non_resident_corr_settlement_account`, новые пишутся в `account_number`.
+- У банка-корреспондента SWIFT и БИК разделены: миграция `2026_12_28_120000_split_correspondent_bank_swift_and_bik` переносит 9-значный БИК в `non_resident_corr_bank_bik`.
+- Загрузка DOCX-формы на вкладке «Условия сотрудничества» сжата до двух строк.
+
+**Ранее:** 2026-12-24 (Europe/Samara) · **Фаза:** номера договоров для печати · **Checkout branch:** `cursor/contract-numbers-print-e77e` · **База:** prod tip `1067473` на `cursor/fix-fleet-card-open-6ec6`
+
+## Договоры и основание печати (2026-12-24)
 
 - Отдельная таблица `contracts` с `tenant_id`, сроком `valid_from`/`valid_to` и списком на карточке контрагента. На заказе ссылки `customer_contract_id` / `carrier_contract_id`; у разделённых перевозчиков id договора лежит в слоте исполнителя.
 - Номера заявок клиента и перевозчика сохраняются в уже существующих колонках заказа и не подменяют договор.

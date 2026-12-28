@@ -419,6 +419,83 @@ class ContractorNonResidentInnTest extends TestCase
         ]);
     }
 
+    public function test_correspondent_swift_and_bik_are_split_without_losing_values(): void
+    {
+        $admin = $this->createAdminUser();
+        $tenantId = (int) Tenant::query()->where('slug', 'demo')->value('id');
+
+        $account = [
+            'id' => 'bank-kz',
+            'label' => 'Основной',
+            'country_code' => 'KZ',
+            'currency' => 'USD',
+            'bank_name' => 'Halyk Bank',
+            'swift' => 'HSBKKZKX',
+            'iban' => 'KZ86125KZT5004100100',
+            'non_resident_corr_bank_name' => 'Сбербанк',
+            'non_resident_corr_bank_swift' => '044525225',
+            'non_resident_corr_settlement_account' => '30101810400000000225',
+            'non_resident_corr_bank_account' => 'KZ0099887766',
+            'is_primary' => true,
+        ];
+
+        $contractorId = DB::table('contractors')->insertGetId([
+            'tenant_id' => $tenantId ?: null,
+            'type' => 'customer',
+            'name' => 'ТОО Разделение БИК',
+            'inn' => '123456789077',
+            'registration_country' => 'KZ',
+            'is_non_resident' => true,
+            'is_active' => true,
+            'is_own_company' => false,
+            'non_resident_corr_bank_name' => 'Сбербанк',
+            'non_resident_corr_bank_swift' => '044525225',
+            'non_resident_corr_settlement_account' => '30101810400000000225',
+            'bank_accounts' => json_encode([
+                $account,
+                [...$account, 'id' => 'bank-2', 'is_primary' => false, 'non_resident_corr_bank_swift' => 'SABRRUMM'],
+                [...$account, 'id' => 'bank-3', 'is_primary' => false, 'non_resident_corr_bank_swift' => 'SABRRUMMXXX'],
+                [...$account, 'id' => 'bank-4', 'is_primary' => false, 'non_resident_corr_bank_swift' => 'ABC123'],
+            ], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $migration = require database_path('migrations/2026_12_28_120000_split_correspondent_bank_swift_and_bik.php');
+        $migration->up();
+
+        $accounts = json_decode((string) DB::table('contractors')->where('id', $contractorId)->value('bank_accounts'), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame('044525225', $accounts[0]['non_resident_corr_bank_bik']);
+        $this->assertNull($accounts[0]['non_resident_corr_bank_swift']);
+        $this->assertSame('30101810400000000225', $accounts[0]['non_resident_corr_settlement_account']);
+        $this->assertSame('SABRRUMM', $accounts[1]['non_resident_corr_bank_swift']);
+        $this->assertSame('SABRRUMMXXX', $accounts[2]['non_resident_corr_bank_swift']);
+        $this->assertSame('ABC123', $accounts[3]['non_resident_corr_bank_swift']);
+        $this->assertDatabaseHas('contractors', [
+            'id' => $contractorId,
+            'non_resident_corr_bank_swift' => null,
+            'non_resident_corr_bank_bik' => '044525225',
+        ]);
+
+        $accounts[0]['non_resident_corr_bank_swift'] = 'SABRRUMM';
+        $this->actingAs($admin)->patch(route('contractors.update', $contractorId), [
+            'type' => 'customer',
+            'name' => 'ТОО Разделение БИК',
+            'inn' => '123456789077',
+            'registration_country' => 'KZ',
+            'is_active' => true,
+            'is_own_company' => false,
+            'stop_on_limit' => false,
+            'bank_accounts' => $accounts,
+        ])->assertSessionDoesntHaveErrors();
+
+        $contractor = Contractor::query()->findOrFail($contractorId);
+        $this->assertSame('SABRRUMM', $contractor->bank_accounts[0]['non_resident_corr_bank_swift']);
+        $this->assertSame('044525225', $contractor->bank_accounts[0]['non_resident_corr_bank_bik']);
+        $this->assertSame('30101810400000000225', $contractor->bank_accounts[0]['non_resident_corr_settlement_account']);
+        $this->assertSame('044525225', $contractor->nonResidentPrintPayload()['non_resident_corr_bank_bik']);
+    }
+
     /**
      * @param  list<string>  $areas
      */
