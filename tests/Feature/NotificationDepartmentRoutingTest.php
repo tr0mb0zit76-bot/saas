@@ -5,11 +5,19 @@ namespace Tests\Feature;
 use App\Models\Contractor;
 use App\Models\ContractorRiskAssessment;
 use App\Models\Department;
+use App\Models\Order;
+use App\Models\Role;
+use App\Models\Task;
+use App\Models\Tenant;
 use App\Models\User;
 use App\Notifications\CabinetInAppNotification;
 use App\Services\CabinetNotifier;
 use App\Services\Contractor\ContractorLimitApprovalService;
+use App\Services\Notifications\NotificationRecipientResolver;
+use App\Support\RoleAccess;
+use App\Support\TenantContext;
 use App\Support\UserDepartmentSync;
+use Illuminate\Support\Facades\Artisan;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -55,6 +63,89 @@ class NotificationDepartmentRoutingTest extends TestCase
 
         $this->assertSame(1, $supervisorA->fresh()->unreadNotifications()->count());
         $this->assertSame(0, $supervisorB->fresh()->unreadNotifications()->count());
+    }
+
+    #[Test]
+    public function approval_without_department_approver_falls_back_to_admins_and_supervisors(): void
+    {
+        $manager = $this->userWithRoles(['manager']);
+        $admin = $this->userWithRoles(['admin']);
+        $supervisor = $this->userWithRoles(['manager', 'supervisor']);
+        $this->userWithRoles(['manager']);
+
+        $resolver = app(NotificationRecipientResolver::class);
+
+        $this->assertEqualsCanonicalizing(
+            [$admin->id, $supervisor->id],
+            $resolver->approvalRecipientsForUser($manager, $manager)->pluck('id')->all(),
+        );
+
+        $order = new Order(['manager_id' => $manager->id]);
+        $this->assertEqualsCanonicalizing(
+            [$admin->id, $supervisor->id],
+            $resolver->approvalRecipientsForOrder($order, $manager)->pluck('id')->all(),
+        );
+
+        $signer = User::factory()->create(['has_signing_authority' => true]);
+        $this->assertSame(
+            [$signer->id],
+            $resolver->approvalRecipientsForOrder($order, $manager)->pluck('id')->all(),
+        );
+    }
+
+    #[Test]
+    public function sla_escalation_runs_per_tenant_without_tenant_context(): void
+    {
+        $tenantA = TenantContext::get();
+        $adminA = $this->userWithRoles(['manager', 'admin']);
+        $taskA = $this->overdueTask($this->userWithRoles(['manager']));
+
+        $tenantB = Tenant::query()->create(['slug' => 'sla-b', 'name' => 'SLA B', 'status' => 'active', 'plan' => 'start']);
+        [$adminB, $taskB] = TenantContext::runAs($tenantB, fn (): array => [
+            $this->userWithRoles(['supervisor']),
+            $this->overdueTask($this->userWithRoles(['manager'])),
+        ]);
+
+        TenantContext::clear();
+        Artisan::call('tasks:escalate-breached-sla');
+
+        foreach ([[$tenantA, $adminA, $taskA], [$tenantB, $adminB, $taskB]] as [$tenant, $admin, $task]) {
+            TenantContext::runAs($tenant, function () use ($admin, $task): void {
+                $notifications = $admin->fresh()->unreadNotifications()->get();
+
+                $this->assertCount(1, $notifications);
+                $this->assertSame('task_sla_breached', $notifications[0]->data['kind']);
+                $this->assertSame($task->id, $notifications[0]->data['payload']['task_id']);
+                $this->assertNotNull($task->fresh()->sla_escalated_at);
+            });
+        }
+    }
+
+    /**
+     * @param  list<string>  $names
+     */
+    private function userWithRoles(array $names): User
+    {
+        $user = User::factory()->create(['is_active' => true]);
+        RoleAccess::syncUserRoles($user, array_map(
+            fn (string $name): int => Role::query()->firstOrCreate(['name' => $name], ['display_name' => $name])->id,
+            $names,
+        ));
+
+        return $user;
+    }
+
+    private function overdueTask(User $responsible): Task
+    {
+        return Task::query()->create([
+            'number' => 'TSK-SLA-'.$responsible->id,
+            'title' => 'SLA',
+            'status' => 'new',
+            'priority' => 'high',
+            'responsible_id' => $responsible->id,
+            'created_by' => $responsible->id,
+            'sla_deadline_at' => now()->subHour(),
+        ]);
     }
 
     #[Test]

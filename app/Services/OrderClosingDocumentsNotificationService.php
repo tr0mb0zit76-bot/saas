@@ -137,7 +137,7 @@ class OrderClosingDocumentsNotificationService
                 Schema::hasColumn('users', 'is_active'),
                 fn ($query) => $query->where('is_active', true),
             )
-            ->whereHas('role', fn ($query) => $query->where('name', 'clerk'))
+            ->withAnyRoleName(['clerk'])
             ->get();
     }
 

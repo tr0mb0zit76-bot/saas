@@ -315,6 +315,24 @@ class User extends Authenticatable
     }
 
     /**
+     * Users holding any of the roles, primary or additional.
+     *
+     * @param  list<string>  $names
+     */
+    public function scopeWithAnyRoleName(Builder $query, array $names): Builder
+    {
+        $byName = fn (Builder $role) => $role->whereIn('roles.name', $names);
+
+        return $query->where(function (Builder $inner) use ($byName): void {
+            $inner->whereHas('role', $byName);
+
+            if (Schema::hasTable('role_user')) {
+                $inner->orWhereHas('roles', $byName);
+            }
+        });
+    }
+
+    /**
      * CRM staff seats only — excludes Traklo counterparty portal accounts.
      * Same filter as settings.users.index / plan seat limits.
      */

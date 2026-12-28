@@ -4,8 +4,10 @@ namespace App\Console\Commands;
 
 use App\Models\Task;
 use App\Models\TaskEvent;
+use App\Models\Tenant;
 use App\Services\CabinetNotifier;
 use App\Services\TaskSlaService;
+use App\Support\TenantContext;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -32,6 +34,20 @@ class TasksEscalateBreachedSlaCommand extends Command
             return self::SUCCESS;
         }
 
+        $count = 0;
+
+        // The scheduler runs without a tenant; TenantScope would otherwise hide every task.
+        foreach (Tenant::query()->whereIn('status', ['active', 'trial'])->orderBy('id')->get() as $tenant) {
+            $count += TenantContext::runAs($tenant, fn (): int => $this->escalateForCurrentTenant());
+        }
+
+        $this->info("Обработано задач: {$count}");
+
+        return self::SUCCESS;
+    }
+
+    private function escalateForCurrentTenant(): int
+    {
         $tasks = Task::query()
             ->where('status', '!=', 'done')
             ->whereNotNull('sla_deadline_at')
@@ -65,8 +81,6 @@ class TasksEscalateBreachedSlaCommand extends Command
             $count++;
         }
 
-        $this->info("Обработано задач: {$count}");
-
-        return self::SUCCESS;
+        return $count;
     }
 }
