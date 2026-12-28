@@ -6,6 +6,7 @@
 
 - «Расчётный счёт» перенесён из блока банка-корреспондента к основному банку. Ранее сохранённые значения остаются в `non_resident_corr_settlement_account`, новые пишутся в `account_number`.
 - У банка-корреспондента SWIFT и БИК разделены: миграция `2026_12_28_120000_split_correspondent_bank_swift_and_bik` переносит 9-значный БИК в `non_resident_corr_bank_bik`.
+- Печать: `rs_banka_korresp` берёт номер счёта, если старый ключ пуст; `swift_korresp` берёт БИК корреспондента, если SWIFT пуст.
 - Загрузка DOCX-формы на вкладке «Условия сотрудничества» сжата до двух строк.
 
 **Ранее:** 2026-12-24 (Europe/Samara) · **Фаза:** номера договоров для печати · **Checkout branch:** `cursor/contract-numbers-print-e77e` · **База:** prod tip `1067473` на `cursor/fix-fleet-card-open-6ec6`

@@ -518,12 +518,19 @@ class Contractor extends Model
             return blank($this->{$field}) ? null : trim((string) $this->{$field});
         };
 
+        $bik = $pick('non_resident_corr_bank_bik');
+        $primaryAccount = $this->resolvePrimaryBankAccountRow();
+        $accountNumber = $primaryAccount !== null
+            ? $this->extractBankRowDetails($primaryAccount)['account_number']
+            : (blank($this->account_number) ? null : trim((string) $this->account_number));
+
+        // Existing templates read swift_korresp and rs_banka_korresp, so keep filling them.
         return [
             'is_non_resident' => $this->is_non_resident ? 'Да' : 'Нет',
             'non_resident_corr_bank_name' => $pick('non_resident_corr_bank_name'),
-            'non_resident_corr_bank_swift' => $pick('non_resident_corr_bank_swift'),
-            'non_resident_corr_bank_bik' => $pick('non_resident_corr_bank_bik'),
-            'non_resident_corr_settlement_account' => $pick('non_resident_corr_settlement_account'),
+            'non_resident_corr_bank_swift' => $pick('non_resident_corr_bank_swift') ?? $bik,
+            'non_resident_corr_bank_bik' => $bik,
+            'non_resident_corr_settlement_account' => $pick('non_resident_corr_settlement_account') ?? $accountNumber,
             'non_resident_corr_bank_account' => $pick('non_resident_corr_bank_account'),
             'cnaps_code' => blank($this->cnaps_code) ? null : trim((string) $this->cnaps_code),
         ];

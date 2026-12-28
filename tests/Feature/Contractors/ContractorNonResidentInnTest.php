@@ -477,6 +477,10 @@ class ContractorNonResidentInnTest extends TestCase
             'non_resident_corr_bank_bik' => '044525225',
         ]);
 
+        $printPayload = Contractor::query()->findOrFail($contractorId)->nonResidentPrintPayload();
+        $this->assertSame('044525225', $printPayload['non_resident_corr_bank_swift']);
+        $this->assertSame('30101810400000000225', $printPayload['non_resident_corr_settlement_account']);
+
         $accounts[0]['non_resident_corr_bank_swift'] = 'SABRRUMM';
         $this->actingAs($admin)->patch(route('contractors.update', $contractorId), [
             'type' => 'customer',
@@ -494,6 +498,30 @@ class ContractorNonResidentInnTest extends TestCase
         $this->assertSame('044525225', $contractor->bank_accounts[0]['non_resident_corr_bank_bik']);
         $this->assertSame('30101810400000000225', $contractor->bank_accounts[0]['non_resident_corr_settlement_account']);
         $this->assertSame('044525225', $contractor->nonResidentPrintPayload()['non_resident_corr_bank_bik']);
+        $this->assertSame('SABRRUMM', $contractor->nonResidentPrintPayload()['non_resident_corr_bank_swift']);
+    }
+
+    public function test_print_payload_falls_back_to_the_account_settlement_number(): void
+    {
+        $contractor = new Contractor([
+            'bank_accounts' => [
+                ['id' => 'second', 'account_number' => '11111111111111111111', 'is_primary' => false],
+                [
+                    'id' => 'primary',
+                    'country_code' => 'KZ',
+                    'account_number' => '40702810900000000001',
+                    'non_resident_corr_bank_bik' => '044525700',
+                    'is_primary' => true,
+                ],
+            ],
+        ]);
+
+        $payload = $contractor->nonResidentPrintPayload();
+        $this->assertSame('40702810900000000001', $payload['non_resident_corr_settlement_account']);
+        $this->assertSame('044525700', $payload['non_resident_corr_bank_swift']);
+
+        $legacyOnly = new Contractor(['account_number' => '40702810900000000002']);
+        $this->assertSame('40702810900000000002', $legacyOnly->nonResidentPrintPayload()['non_resident_corr_settlement_account']);
     }
 
     /**
