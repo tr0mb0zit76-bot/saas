@@ -270,8 +270,6 @@ class OrderDocumentWorkflowController extends Controller
             OrderDocumentWorkflowStatus::FINALIZED,
         ], true);
 
-        // v5 (38f7c1ec): HTML PNG только пока нет авторитетного generated_pdf_path.
-        // Не гасим HTML из‑за pdf_preview_available — промежуточный Gotenberg PDF часто без VML.
         $hasAuthoritativeWorkflowPdf = $workflowShowsPrintImages
             && filled($orderDocument->generated_pdf_path);
 
@@ -279,8 +277,9 @@ class OrderDocumentWorkflowController extends Controller
         $applyCrmOverlayOffsets = $template instanceof PrintFormTemplate
             && $template->shouldApplyCrmOverlayOffsets();
 
-        // Черновик createFromTemplate без overlays + VML-gap: HTML пока нет финального PDF.
-        $useHtmlOverlayFallback = ! $hasAuthoritativeWorkflowPdf;
+        // PDF в iframe уже содержит подпись/печать (docxContentsForBrowserPreview), HTML-слой их дублирует.
+        // HTML PNG — только когда PDF-предпросмотр недоступен.
+        $useHtmlOverlayFallback = ! $hasAuthoritativeWorkflowPdf && ! $previewMeta['pdf_preview_available'];
 
         $overlayCacheBuster = (int) ($template?->updated_at?->getTimestamp() ?? time());
         $signatureOverlayImageUrl = null;
@@ -633,7 +632,7 @@ class OrderDocumentWorkflowController extends Controller
             return $this->inlinePdfResponse($pdfContents, $order, $orderDocument);
         }
 
-        // HTML-слой на previewDraft рисует PNG; PDF burn здесь давал бы двойные печати (v5 38f7c1ec).
+        // Подпись/печать вшиваются в DOCX; дополнительный PDF burn давал бы двойные печати.
         $previewDocx = $this->workflowService->docxContentsForBrowserPreview($order, $orderDocument);
         $docxContents = (string) $previewDocx['contents'];
         $pdfContents = $this->draftResponseBuilder->previewPdfFromDocxContent(

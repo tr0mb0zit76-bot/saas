@@ -7,7 +7,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * Полный HTTP-тест с БД в этом проекте упирается в несовместимость части миграций с sqlite :memory: из phpunit.xml.
  * Здесь зафиксировано намерение: предпросмотр в заказе без позиционирования печати/подписи; POST из заказа запрещён.
- * HTML-слой PNG — для любого зрителя документа, пока нет финального PDF и файлы overlays есть на диске.
+ * HTML-слой PNG — для любого зрителя документа, пока нет PDF-предпросмотра и файлы overlays есть на диске.
  */
 class OrderDocumentWorkflowControllerOverlayTest extends TestCase
 {

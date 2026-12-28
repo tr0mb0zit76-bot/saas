@@ -394,19 +394,18 @@ class SettingsTemplateController extends Controller
         $settings = is_array($printFormTemplate->settings) ? $printFormTemplate->settings : [];
 
         $previewMeta = DocumentPreview::inertiaMeta();
-        // v5 (38f7c1ec): HTML PNG поверх iframe, пока нет авторитетного workflow PDF.
-        // У settings его нет — Gotenberg часто не рисует VML в промежуточном PDF. Не гасим HTML
-        // из‑за pdf_preview_available (tip 7215a02): burn в PDF не заменяет этот слой.
+        // generate-order-draft вшивает подпись/печать в DOCX; HTML PNG — только без PDF-предпросмотра.
+        $useHtmlOverlayFallback = ! $previewMeta['pdf_preview_available'];
         $cacheBuster = $this->draftPreviewCacheBuster($printFormTemplate);
         $signatureOverlayImageUrl = null;
         $stampOverlayImageUrl = null;
-        if ($this->overlayAssetExists($printFormTemplate, 'internal_signature')) {
+        if ($useHtmlOverlayFallback && $this->overlayAssetExists($printFormTemplate, 'internal_signature')) {
             $signatureOverlayImageUrl = route('settings.templates.overlay-asset', [
                 'printFormTemplate' => $printFormTemplate->id,
                 'overlayKey' => 'internal_signature',
             ]).'?v='.$cacheBuster;
         }
-        if ($this->overlayAssetExists($printFormTemplate, 'internal_stamp')) {
+        if ($useHtmlOverlayFallback && $this->overlayAssetExists($printFormTemplate, 'internal_stamp')) {
             $stampOverlayImageUrl = route('settings.templates.overlay-asset', [
                 'printFormTemplate' => $printFormTemplate->id,
                 'overlayKey' => 'internal_stamp',

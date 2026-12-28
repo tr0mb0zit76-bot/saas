@@ -2,7 +2,12 @@
 
 **Обновлено:** 2026-12-24 (Europe/Samara) · **Фаза:** номера договоров для печати · **Checkout branch:** `cursor/contract-numbers-print-e77e` · **База:** prod tip `1067473` на `cursor/fix-fleet-card-open-6ec6` · **Prod domain:** traklo.pro
 
-## Current — договоры и основание печати (2026-12-24)
+## Current — дубль подписи и печати в предпросмотре (2026-12-28)
+
+- Ветка `cursor/fix-duplicate-stamp-preview-fa6f` от prod tip `bf0f888` на `cursor/deploy-pr19-20-27-3a02`.
+- PDF предпросмотра уже содержит подпись и печать. HTML-слой поверх него включается только без PDF-предпросмотра: `OrderDocumentWorkflowController::previewDraft` и `SettingsTemplateController::previewOrderBrowser`.
+
+## Договоры и основание печати (2026-12-24)
 
 - Отдельная таблица `contracts` с `tenant_id`, сроком `valid_from`/`valid_to` и списком на карточке контрагента. На заказе ссылки `customer_contract_id` / `carrier_contract_id`; у разделённых перевозчиков id договора лежит в слоте исполнителя.
 - Номера заявок клиента и перевозчика сохраняются в уже существующих колонках заказа и не подменяют договор.
