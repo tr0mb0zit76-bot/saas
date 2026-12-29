@@ -205,9 +205,9 @@ class ContentPacksAndPrintVerificationTest extends SaasTestCase
         TenantContext::set($tenantB);
         $countB = SalesBookArticle::query()->count();
 
-        // class A = user+admin+playbook packs; class B = user+admin guides only
+        // class A = user+admin+playbook packs; class B = crm-user-guide only (ADR-021)
         $this->assertSame(28, $countA);
-        $this->assertSame(25, $countB);
+        $this->assertSame(15, $countB);
         $this->assertGreaterThan($countB, $countA);
 
         TenantContext::bypass(true);

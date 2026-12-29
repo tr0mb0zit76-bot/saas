@@ -43,7 +43,6 @@ final class SalesBookContentPackInstaller
     {
         return [
             self::PACK_CRM_USER_GUIDE,
-            self::PACK_ADMIN_GUIDE,
         ];
     }
 

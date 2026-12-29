@@ -156,7 +156,7 @@ class TenantConnectorIsolationTest extends SaasTestCase
         TenantContext::bypass(false);
 
         TenantContext::set($tenant);
-        (new RunTenantConnectorJob($tenant->id, $bound['id']))->handle(app(TenantConnectorService::class));
+        app()->call([new RunTenantConnectorJob($tenant->id, $bound['id']), 'handle']);
         $this->assertTrue(true);
 
         $tenant->update(['plan' => 'start', 'settings' => array_merge(
@@ -169,7 +169,7 @@ class TenantConnectorIsolationTest extends SaasTestCase
 
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('feature:integrations is off');
-        (new RunTenantConnectorJob($tenant->id, $bound['id']))->handle(app(TenantConnectorService::class));
+        app()->call([new RunTenantConnectorJob($tenant->id, $bound['id']), 'handle']);
     }
 
     public function test_platform_ops_bind_connector_ui(): void

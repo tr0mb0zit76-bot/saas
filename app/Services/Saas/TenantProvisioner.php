@@ -143,40 +143,42 @@ final class TenantProvisioner
 
     public function syncSubscription(Tenant $tenant): TenantSubscription
     {
-        $existing = TenantSubscription::query()->where('tenant_id', $tenant->id)->first();
+        return TenantContext::runWithoutScope(function () use ($tenant): TenantSubscription {
+            $existing = TenantSubscription::query()->where('tenant_id', $tenant->id)->first();
 
-        $trialEndsAt = $tenant->trial_ends_at;
+            $trialEndsAt = $tenant->trial_ends_at;
 
-        if ($tenant->status === 'trial' && $trialEndsAt === null) {
-            $trialEndsAt = now()->addDays((int) config('saas.trial_days', 14));
-            $tenant->forceFill(['trial_ends_at' => $trialEndsAt])->save();
-        }
+            if ($tenant->status === 'trial' && $trialEndsAt === null) {
+                $trialEndsAt = now()->addDays((int) config('saas.trial_days', 14));
+                $tenant->forceFill(['trial_ends_at' => $trialEndsAt])->save();
+            }
 
-        $subscriptionStatus = match ($tenant->status) {
-            'active' => 'active',
-            'trial' => 'trial',
-            'suspended' => 'suspended',
-            default => 'trial',
-        };
+            $subscriptionStatus = match ($tenant->status) {
+                'active' => 'active',
+                'trial' => 'trial',
+                'suspended' => 'suspended',
+                default => 'trial',
+            };
 
-        $billingStart = $existing?->billing_period_start;
-        $billingEnd = $existing?->billing_period_end;
+            $billingStart = $existing?->billing_period_start;
+            $billingEnd = $existing?->billing_period_end;
 
-        if ($subscriptionStatus === 'active' && $billingStart === null) {
-            $billingStart = now()->toDateString();
-            $billingEnd = now()->addMonth()->toDateString();
-        }
+            if ($subscriptionStatus === 'active' && $billingStart === null) {
+                $billingStart = now()->toDateString();
+                $billingEnd = now()->addMonth()->toDateString();
+            }
 
-        return TenantSubscription::query()->updateOrCreate(
-            ['tenant_id' => $tenant->id],
-            [
-                'status' => $subscriptionStatus,
-                'plan' => $tenant->planKey(),
-                'trial_ends_at' => $trialEndsAt,
-                'billing_period_start' => $billingStart,
-                'billing_period_end' => $billingEnd,
-                'suspended_at' => $tenant->status === 'suspended' ? ($existing?->suspended_at ?? now()) : null,
-            ],
-        );
+            return TenantSubscription::query()->updateOrCreate(
+                ['tenant_id' => $tenant->id],
+                [
+                    'status' => $subscriptionStatus,
+                    'plan' => $tenant->planKey(),
+                    'trial_ends_at' => $trialEndsAt,
+                    'billing_period_start' => $billingStart,
+                    'billing_period_end' => $billingEnd,
+                    'suspended_at' => $tenant->status === 'suspended' ? ($existing?->suspended_at ?? now()) : null,
+                ],
+            );
+        });
     }
 }

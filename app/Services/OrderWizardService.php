@@ -146,7 +146,7 @@ class OrderWizardService
         $existingMetadata = is_array($existingOrder?->metadata) ? $existingOrder->metadata : null;
         $orderOwnerId = $this->resolveOrderOwnerIdFromValidated($validated, $user, $isCreating, $existingOrder);
         $dispatcherId = $this->resolveDispatcherIdFromValidated($validated, $isCreating, $existingOrder);
-        $financialTerm = Arr::get($validated, 'financial_term', []);
+        $financialTerm = $this->financialTermFromValidated($validated);
         $contractorCosts = Arr::get($financialTerm, 'contractors_costs', []);
         $performers = $this->resolvedPerformers($validated);
         $routePoints = collect(
@@ -1689,6 +1689,19 @@ class OrderWizardService
         }
 
         return $out;
+    }
+
+    /**
+     * Arr::get returns null when financial_term is present and null.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function financialTermFromValidated(array $validated): array
+    {
+        $financialTerm = Arr::get($validated, 'financial_term', []);
+
+        return is_array($financialTerm) ? $financialTerm : [];
     }
 
     /**

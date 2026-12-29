@@ -64,6 +64,8 @@ class TenantAuditLogTest extends SaasTestCase
             'trial_ends_at' => null,
         ])->assertRedirect(route('platform.tenants.index'));
 
+        TenantContext::bypass(true);
+
         $log = TenantAuditLog::query()
             ->where('tenant_id', $tenant->id)
             ->where('action', 'tenant.updated')
@@ -74,6 +76,8 @@ class TenantAuditLogTest extends SaasTestCase
         $this->assertSame('Before Name', $log->old_values['name'] ?? null);
         $this->assertSame('After Name', $log->new_values['name'] ?? null);
         $this->assertSame('pro', $log->new_values['plan'] ?? null);
+
+        TenantContext::bypass(false);
     }
 
     public function test_audit_logger_redacts_sensitive_values(): void
@@ -88,12 +92,16 @@ class TenantAuditLogTest extends SaasTestCase
             ['token' => 'secret-new', 'name' => 'ok'],
         );
 
+        TenantContext::bypass(true);
+
         $log = TenantAuditLog::query()->where('action', 'test.redact')->first();
 
         $this->assertNotNull($log);
         $this->assertSame('[redacted]', $log->old_values['password'] ?? null);
         $this->assertSame('[redacted]', $log->new_values['token'] ?? null);
         $this->assertSame('ok', $log->new_values['name'] ?? null);
+
+        TenantContext::bypass(false);
     }
 
     public function test_platform_admin_can_view_audit_log_page(): void

@@ -2,6 +2,7 @@
 
 require_once __DIR__.'/temp-dir.php';
 
+ensure_application_storage_directories(dirname(__DIR__));
 configure_phpword_temp_dir(dirname(__DIR__));
 
 use App\Http\Middleware\AbortCrmOnPlatformHost;

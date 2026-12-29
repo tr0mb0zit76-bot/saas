@@ -149,14 +149,10 @@ class TenantUsageLimiterTest extends SaasTestCase
         app(TenantProvisioner::class)->provision($tenant);
 
         $adminRole = Role::query()->where('tenant_id', $tenant->id)->where('name', 'admin')->first();
-        $customerRole = Role::query()->create([
-            'tenant_id' => $tenant->id,
-            'name' => 'counterparty_customer',
-            'display_name' => 'Клиент Traklo',
-            'permissions' => [],
-            'visibility_areas' => ['counterparty_orders'],
-            'visibility_scopes' => [],
-        ]);
+        $customerRole = Role::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('name', 'counterparty_customer')
+            ->firstOrFail();
 
         // Start plan limit is 5 staff seats — fill with 4 staff + many externals.
         for ($i = 0; $i < 4; $i++) {

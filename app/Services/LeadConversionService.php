@@ -6,9 +6,11 @@ use App\Models\Lead;
 use App\Models\LeadOffer;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\CarrierMatching\CarrierMatchingService;
 use App\Support\LeadPerformerPayloadNormalizer;
 use App\Support\LeadToOrderFinanceMapper;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class LeadConversionService
 {
@@ -21,6 +23,12 @@ class LeadConversionService
     {
         return DB::transaction(function () use ($lead, $user, $ownCompanyId): Order {
             $lead->loadMissing('cargoItems', 'routePoints', 'offers');
+
+            if (! CarrierMatchingService::quoteAllowsOrderConversion($lead)) {
+                throw ValidationException::withMessages([
+                    'quote_status' => 'Конвертация доступна после согласования оферты.',
+                ]);
+            }
 
             $existingOrder = $lead->orders()->latest('id')->first();
 
