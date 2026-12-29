@@ -1,6 +1,14 @@
 # Cursor handoff — Traklo Pro SaaS
 
-**Обновлено:** 2026-12-24 (Europe/Samara) · **Фаза:** номера договоров для печати · **Checkout branch:** `cursor/contract-numbers-print-e77e` · **База:** prod tip `1067473` на `cursor/fix-fleet-card-open-6ec6` · **Prod domain:** traklo.pro
+**Обновлено:** 2026-12-28 (Europe/Samara) · **Фаза:** уведомления в колокольчике · **Checkout branch:** `cursor/fix-bell-notifications-5f60` · **База:** prod tip `bf0f888` на `cursor/deploy-pr19-20-27-3a02` · **Prod domain:** traklo.pro
+
+## Current — уведомления в колокольчике (2026-12-28)
+
+- Если у подразделения нет согласующего, `NotificationRecipientResolver` уведомляет администраторов и руководителей. Для документов заказа это срабатывает, только когда нет и подписантов. Отключается `NOTIFICATIONS_APPROVAL_INCLUDE_ADMINS=false`.
+- `tasks:escalate-breached-sla` обходит арендаторов через `TenantContext::runAs`. Раньше планировщик работал без контекста арендатора и не видел задач.
+- Получатели по ролям ищутся через `User::withAnyRoleName`, с учётом дополнительных ролей из `role_user`.
+
+**Ранее:** 2026-12-24 (Europe/Samara) · **Фаза:** номера договоров для печати · **Checkout branch:** `cursor/contract-numbers-print-e77e` · **База:** prod tip `1067473` на `cursor/fix-fleet-card-open-6ec6` · **Prod domain:** traklo.pro
 
 ## Current — дубль подписи и печати в предпросмотре (2026-12-28)
 

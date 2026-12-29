@@ -270,7 +270,7 @@ class CabinetNotifier
                 $task->responsible_id !== null,
                 fn ($query) => $query->where('id', '!=', $task->responsible_id)
             )
-            ->whereHas('role', fn ($q) => $q->whereIn('name', ['admin', 'supervisor']))
+            ->withAnyRoleName(['admin', 'supervisor'])
             ->get();
 
         if ($recipients->isEmpty()) {

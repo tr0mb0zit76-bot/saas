@@ -32,7 +32,7 @@ class NotificationRecipientResolver
             ? $this->primaryDepartmentIdForUser($contextUser)
             : $this->primaryDepartmentIdForUser($requester);
 
-        $recipients = $this->approvalRecipientsForDepartment($departmentId, $requester);
+        $recipients = $this->departmentApprovers($departmentId, $requester);
 
         $signingRecipients = User::query()
             ->where('is_active', true)
@@ -42,10 +42,12 @@ class NotificationRecipientResolver
             ->filter(fn (User $user): bool => $user->canSignDocumentsForOwnCompany($order->own_company_id))
             ->values();
 
-        return $recipients
+        $recipients = $recipients
             ->merge($signingRecipients)
             ->unique('id')
             ->values();
+
+        return $recipients->isNotEmpty() ? $recipients : $this->fallbackApprovalRecipients($requester);
     }
 
     /**
@@ -53,8 +55,18 @@ class NotificationRecipientResolver
      */
     public function approvalRecipientsForDepartment(?int $departmentId, ?User $exclude = null): EloquentCollection
     {
+        $recipients = $this->departmentApprovers($departmentId, $exclude);
+
+        return $recipients->isNotEmpty() ? $recipients : $this->fallbackApprovalRecipients($exclude);
+    }
+
+    /**
+     * @return EloquentCollection<int, User>
+     */
+    private function departmentApprovers(?int $departmentId, ?User $exclude): EloquentCollection
+    {
         if (! Schema::hasTable('department_user') || $departmentId === null || $departmentId <= 0) {
-            return $this->fallbackApprovalRecipients($exclude);
+            return new EloquentCollection;
         }
 
         $query = User::query()
@@ -69,13 +81,7 @@ class NotificationRecipientResolver
             $query->where('id', '!=', $exclude->id);
         }
 
-        $recipients = $query->get();
-
-        if ($recipients->isNotEmpty()) {
-            return $recipients;
-        }
-
-        return $this->fallbackApprovalRecipients($exclude);
+        return $query->get();
     }
 
     public function primaryDepartmentIdForUser(User $user): ?int
@@ -114,13 +120,14 @@ class NotificationRecipientResolver
      */
     private function fallbackApprovalRecipients(?User $exclude): EloquentCollection
     {
-        if (! (bool) config('notifications.approval_include_admins', false)) {
+        if (! (bool) config('notifications.approval_include_admins', true)) {
             return new EloquentCollection;
         }
 
         $query = User::query()
             ->where('is_active', true)
-            ->whereHas('role', fn ($builder) => $builder->where('name', 'admin'));
+            ->crmStaff()
+            ->withAnyRoleName(['admin', 'supervisor']);
 
         if ($exclude !== null) {
             $query->where('id', '!=', $exclude->id);
