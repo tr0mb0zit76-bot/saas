@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\ConfirmContractorRiskAssessmentRequest;
 use App\Http\Requests\StoreContractorRequest;
 use App\Http\Requests\UpdateContractorRequest;
+use App\Models\Contract;
 use App\Models\Contractor;
 use App\Models\ContractorActivityType;
 use App\Models\ContractorDocument;
@@ -797,13 +798,13 @@ class ContractorController extends Controller
                     )->values()
                     : collect(),
                 'contracts' => Schema::hasTable('contracts')
-                    ? \App\Models\Contract::query()
+                    ? Contract::query()
                         ->where('contractor_id', $selectedContractor->id)
                         ->orderByDesc('is_default')
                         ->orderByDesc('contract_date')
                         ->orderByDesc('id')
                         ->get()
-                        ->map(fn (\App\Models\Contract $contract): array => [
+                        ->map(fn (Contract $contract): array => [
                             'id' => $contract->id,
                             'own_company_id' => $contract->own_company_id,
                             'party' => $contract->party,

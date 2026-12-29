@@ -54,7 +54,7 @@ return new class extends Migration
 
                 try {
                     DB::statement('ALTER TABLE `'.$table.'` DROP FOREIGN KEY `'.$name.'`');
-                } catch (\Throwable) {
+                } catch (Throwable) {
                     //
                 }
             }

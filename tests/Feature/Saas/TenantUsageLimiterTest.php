@@ -8,7 +8,6 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Saas\TenantProvisioner;
 use App\Services\Saas\TenantUsageLimiter;
-use App\Support\RoleAccess;
 use App\Support\TenantContext;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;

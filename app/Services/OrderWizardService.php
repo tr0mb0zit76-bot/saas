@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Cargo;
+use App\Models\Contract;
 use App\Models\Contractor;
 use App\Models\LegContractorAssignment;
 use App\Models\LegCost;
@@ -1224,7 +1225,7 @@ class OrderWizardService
             return null;
         }
 
-        $contract = \App\Models\Contract::query()->find($id);
+        $contract = Contract::query()->find($id);
         if ($contract === null || (int) $contract->contractor_id !== $contractorId || $contract->party !== $party) {
             return null;
         }

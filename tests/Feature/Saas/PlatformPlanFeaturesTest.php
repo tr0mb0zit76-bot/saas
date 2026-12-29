@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Support\PlatformHost;
 use App\Support\RoleAccess;
 use App\Support\TenantContext;
+use Database\Seeders\SubscriptionPlanSeeder;
 use Illuminate\Support\Facades\Hash;
 use Tests\SaasTestCase;
 
@@ -25,7 +26,7 @@ class PlatformPlanFeaturesTest extends SaasTestCase
             'saas.platform_admin_emails' => ['platform-admin@saas.local'],
         ]);
 
-        $this->seed(\Database\Seeders\SubscriptionPlanSeeder::class);
+        $this->seed(SubscriptionPlanSeeder::class);
 
         TenantContext::bypass(true);
 
@@ -199,7 +200,7 @@ class PlatformPlanFeaturesTest extends SaasTestCase
             ],
         ]);
 
-        $this->seed(\Database\Seeders\SubscriptionPlanSeeder::class);
+        $this->seed(SubscriptionPlanSeeder::class);
 
         $plan = SubscriptionPlan::query()->where('key', 'start')->first();
 

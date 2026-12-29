@@ -2,9 +2,11 @@
 
 namespace Tests\Unit\Services;
 
+use App\Models\Tenant;
 use App\Services\DocumentStorageService;
 use App\Support\TenantContext;
 use App\Support\TenantStorage;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\SaasTestCase;
 
@@ -21,7 +23,7 @@ class DocumentStorageServiceTenantTest extends SaasTestCase
 
         $this->bindDemoTenant();
 
-        $file = \Illuminate\Http\UploadedFile::fake()->create('test.pdf', 100, 'application/pdf');
+        $file = UploadedFile::fake()->create('test.pdf', 100, 'application/pdf');
 
         $result = app(DocumentStorageService::class)->storeOrderUpload($file, 99);
 
@@ -66,7 +68,7 @@ class DocumentStorageServiceTenantTest extends SaasTestCase
     private function bindDemoTenant(): void
     {
         TenantContext::bypass(true);
-        $tenant = \App\Models\Tenant::query()->create([
+        $tenant = Tenant::query()->create([
             'slug' => 'doc-'.uniqid(),
             'name' => 'Doc tenant',
             'status' => 'active',

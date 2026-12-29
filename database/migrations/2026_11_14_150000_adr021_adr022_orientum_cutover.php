@@ -38,7 +38,7 @@ return new class extends Migration
         if ($tenant->featureEnabled('integrations')) {
             try {
                 app(TenantConnectorService::class)->cloneFromTemplate($tenant, 'aa_one_c_bp');
-            } catch (\Throwable) {
+            } catch (Throwable) {
                 // Template/env may be incomplete in lab — packs + verification still applied.
             }
         }

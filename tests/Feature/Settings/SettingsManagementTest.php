@@ -391,7 +391,7 @@ class SettingsManagementTest extends TestCase
 
     public function test_motivation_salary_employee_picker_excludes_counterparty_contacts(): void
     {
-        if (! \Illuminate\Support\Facades\Schema::hasColumn('users', 'is_external')) {
+        if (! Schema::hasColumn('users', 'is_external')) {
             $this->markTestSkipped('users.is_external migration is not applied.');
         }
 

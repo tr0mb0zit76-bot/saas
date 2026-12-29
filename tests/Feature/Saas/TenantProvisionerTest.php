@@ -4,7 +4,6 @@ namespace Tests\Feature\Saas;
 
 use App\Models\Role;
 use App\Models\Tenant;
-use App\Services\Saas\TenantBillingService;
 use App\Services\Saas\TenantProvisioner;
 use App\Support\TenantContext;
 use Tests\SaasTestCase;

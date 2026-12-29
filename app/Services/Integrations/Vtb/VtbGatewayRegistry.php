@@ -4,6 +4,7 @@ namespace App\Services\Integrations\Vtb;
 
 use App\Models\IntegrationVtbGateway;
 use App\Models\Tenant;
+use App\Support\TenantContext;
 use Illuminate\Support\Str;
 
 final class VtbGatewayRegistry
@@ -36,7 +37,7 @@ final class VtbGatewayRegistry
         $hash = $this->hashToken($plaintextToken);
 
         // Lookup happens before TenantContext is known — bypass scope for token hash only.
-        return \App\Support\TenantContext::runWithoutScope(
+        return TenantContext::runWithoutScope(
             fn (): ?IntegrationVtbGateway => IntegrationVtbGateway::query()
                 ->where('token_hash', $hash)
                 ->first(),

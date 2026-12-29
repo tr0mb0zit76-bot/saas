@@ -8,6 +8,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\Commercial\LeadProposalPdfService;
 use Database\Seeders\ProposalHtmlTemplateVariableSeeder;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Mockery;
@@ -165,7 +166,7 @@ class LeadProposalHtmlTemplateTest extends TestCase
             '<html><body><h1>Hello KP</h1></body></html>',
         ]);
 
-        $file = \Illuminate\Http\UploadedFile::fake()->createWithContent('offer.eml', $eml);
+        $file = UploadedFile::fake()->createWithContent('offer.eml', $eml);
 
         $response = $this->actingAs($user)
             ->postJson(route('modules.proposal-templates.import-eml'), [
@@ -190,7 +191,7 @@ class LeadProposalHtmlTemplateTest extends TestCase
         );
 
         $user = User::factory()->create(['role_id' => $role->id]);
-        $file = \Illuminate\Http\UploadedFile::fake()->createWithContent('note.txt', "Subject: x\n\nbody");
+        $file = UploadedFile::fake()->createWithContent('note.txt', "Subject: x\n\nbody");
 
         $response = $this->actingAs($user)
             ->postJson(route('modules.proposal-templates.import-eml'), [
@@ -222,7 +223,7 @@ class LeadProposalHtmlTemplateTest extends TestCase
             '',
             "Plain body line\nSecond",
         ]);
-        $file = \Illuminate\Http\UploadedFile::fake()->createWithContent('plain.eml', $eml);
+        $file = UploadedFile::fake()->createWithContent('plain.eml', $eml);
 
         $response = $this->actingAs($user)
             ->from(route('modules.proposal-templates.index'))

@@ -6,7 +6,6 @@ use App\Mail\TenantWelcomeMail;
 use App\Models\Role;
 use App\Models\Tenant;
 use App\Models\User;
-use App\Services\Saas\TenantAuditLogger;
 use App\Support\TenantContext;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;

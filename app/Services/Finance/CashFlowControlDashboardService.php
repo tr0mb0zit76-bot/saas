@@ -258,7 +258,7 @@ class CashFlowControlDashboardService
             $rows->pluck('own_company_id')->filter()->map(fn ($id): int => (int) $id)->unique()->values()->all()
         );
 
-        $groups = $rows->groupBy(function (object $row) use ($companyNames): string {
+        $groups = $rows->groupBy(function (object $row): string {
             $ownId = isset($row->own_company_id) ? (int) $row->own_company_id : 0;
             if ($ownId > 0) {
                 return 'own_company:'.$ownId;

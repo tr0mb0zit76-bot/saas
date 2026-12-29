@@ -42,8 +42,8 @@ class ReconnectOnPreparedStatementError
     private function isPreparedStatementError(QueryException $e): bool
     {
         $message = $e->getMessage();
-        
-        return str_contains($message, '1615') || 
+
+        return str_contains($message, '1615') ||
                str_contains($message, 'Prepared statement needs to be re-prepared') ||
                str_contains($message, 'HY000') && str_contains($message, 'prepared statement');
     }

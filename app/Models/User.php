@@ -18,12 +18,11 @@ use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
+    use BelongsToTenant;
     use HasApiTokens;
 
     /** @use HasFactory<UserFactory> */
     use HasFactory;
-
-    use BelongsToTenant;
 
     use Notifiable;
 

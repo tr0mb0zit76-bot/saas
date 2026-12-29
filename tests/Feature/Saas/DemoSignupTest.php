@@ -2,9 +2,8 @@
 
 namespace Tests\Feature\Saas;
 
-use App\Services\Saas\DemoSignupService;
-use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Saas\DemoSignupService;
 use App\Support\TenantContext;
 use Illuminate\Support\Facades\Mail;
 use Tests\SaasTestCase;

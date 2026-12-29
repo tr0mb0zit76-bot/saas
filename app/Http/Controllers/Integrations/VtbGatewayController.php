@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Integrations;
 
 use App\Http\Controllers\Controller;
 use App\Models\IntegrationGatewayJob;
+use App\Models\IntegrationSyncRun;
+use App\Models\IntegrationVtbGateway;
 use App\Models\Tenant;
 use App\Services\Integrations\Vtb\VtbBankAdapter;
 use App\Services\Integrations\Vtb\VtbGatewayJobService;
@@ -155,11 +157,11 @@ class VtbGatewayController extends Controller
                     $result['sync_run_id'] = $syncRunId;
                     $ingest = $this->adapter->applyIngest($tenant, (string) $gateway->connector_id, $result);
                 } elseif ($job->type === IntegrationGatewayJob::TYPE_AUTH_PING && $syncRunId !== null) {
-                    \App\Models\IntegrationSyncRun::query()
+                    IntegrationSyncRun::query()
                         ->whereKey($syncRunId)
                         ->where('tenant_id', $tenant->id)
                         ->update([
-                            'status' => \App\Models\IntegrationSyncRun::STATUS_SUCCEEDED,
+                            'status' => IntegrationSyncRun::STATUS_SUCCEEDED,
                             'finished_at' => now(),
                             'meta' => [
                                 'kind' => 'auth_ping',
@@ -216,7 +218,7 @@ class VtbGatewayController extends Controller
         });
     }
 
-    private function authenticateGateway(Request $request): \App\Models\IntegrationVtbGateway
+    private function authenticateGateway(Request $request): IntegrationVtbGateway
     {
         $token = $request->bearerToken() ?: (string) $request->header('X-Vtb-Gateway-Token', '');
         if ($token === '') {

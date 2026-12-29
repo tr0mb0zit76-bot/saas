@@ -23,17 +23,18 @@ use App\Models\LeadAttachment;
 use App\Models\LeadOffer;
 use App\Models\PrintFormTemplate;
 use App\Models\ProposalHtmlTemplate;
+use App\Models\SalaryCoefficient;
 use App\Models\Task;
 use App\Services\ActivityLedgerService;
+use App\Services\CarrierMatching\CarrierMatchingService;
 use App\Services\Commercial\LeadAttentionQueueService;
 use App\Services\Commercial\LeadCloseOutcomeService;
 use App\Services\Commercial\LeadProposalHtmlRenderer;
 use App\Services\Commercial\LeadProposalPdfService;
 use App\Services\Contractor\ContractorPortraitService;
 use App\Services\DaDataService;
-use App\Services\CarrierMatching\CarrierMatchingService;
-use App\Services\LeadCarrierOfferStatsRecorder;
 use App\Services\LeadBusinessProcessService;
+use App\Services\LeadCarrierOfferStatsRecorder;
 use App\Services\LeadConversionService;
 use App\Services\LeadLinkedTaskService;
 use App\Services\LeadPrintFormDraftService;
@@ -868,7 +869,7 @@ class LeadController extends Controller
             return ['kpi_deduction_disabled' => false];
         }
 
-        $personal = \App\Models\SalaryCoefficient::getForManagerOnDate($userId, now()->toDateString());
+        $personal = SalaryCoefficient::getForManagerOnDate($userId, now()->toDateString());
 
         return [
             'kpi_deduction_disabled' => (bool) ($personal?->kpi_deduction_disabled ?? false),
@@ -953,7 +954,6 @@ class LeadController extends Controller
             $usersQuery->where('users.is_active', true);
         }
 
-        
         // Company staff only — never counterparty portal contacts.
         if (Schema::hasColumn('users', 'is_external')) {
             $usersQuery->where(function ($query): void {

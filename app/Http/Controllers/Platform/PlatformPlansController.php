@@ -17,6 +17,7 @@ class PlatformPlansController extends Controller
     public function __construct(
         private readonly TenantAuditLogger $auditLogger,
     ) {}
+
     public function index(): Response
     {
         return Inertia::render('Platform/Plans/Index', [

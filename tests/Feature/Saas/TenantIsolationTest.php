@@ -2,13 +2,12 @@
 
 namespace Tests\Feature\Saas;
 
+use App\Models\Contract;
 use App\Models\Contractor;
-use App\Models\Lead;
 use App\Models\Order;
 use App\Models\Tenant;
-use App\Models\User;
-use App\Support\RoleAccess;
 use App\Support\TenantContext;
+use Illuminate\Support\Facades\Schema;
 use Tests\SaasTestCase;
 
 class TenantIsolationTest extends SaasTestCase
@@ -91,7 +90,7 @@ class TenantIsolationTest extends SaasTestCase
 
     public function test_contracts_are_isolated_between_tenants(): void
     {
-        if (! \Illuminate\Support\Facades\Schema::hasTable('contracts')) {
+        if (! Schema::hasTable('contracts')) {
             $this->markTestSkipped('contracts table is missing');
         }
 
@@ -129,7 +128,7 @@ class TenantIsolationTest extends SaasTestCase
             'is_own_company' => true,
         ])->id;
 
-        $contractId = \App\Models\Contract::query()->create([
+        $contractId = Contract::query()->create([
             'tenant_id' => $tenantA->id,
             'contractor_id' => $contractorId,
             'own_company_id' => $ownCompanyId,
@@ -141,7 +140,7 @@ class TenantIsolationTest extends SaasTestCase
         ])->id;
 
         TenantContext::set($tenantB);
-        $this->assertNull(\App\Models\Contract::query()->find($contractId));
+        $this->assertNull(Contract::query()->find($contractId));
 
         TenantContext::bypass(false);
     }

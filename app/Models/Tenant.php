@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Schema;
 
 class Tenant extends Model
 {
@@ -106,7 +107,7 @@ class Tenant extends Model
 
     public function ownCompanyContractor(): ?Contractor
     {
-        if (! \Illuminate\Support\Facades\Schema::hasColumn('contractors', 'is_own_company')) {
+        if (! Schema::hasColumn('contractors', 'is_own_company')) {
             return null;
         }
 

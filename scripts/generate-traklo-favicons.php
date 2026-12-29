@@ -13,7 +13,6 @@ declare(strict_types=1);
  *   php scripts/generate-traklo-favicons.php --from-96
  *   Keeps favicon-96x96.png, rebuilds 16/32/48 + PWA sizes + real favicon.ico.
  */
-
 $from96 = in_array('--from-96', $argv, true);
 
 $outDir = __DIR__.'/../public/assets/favicon';
@@ -28,7 +27,7 @@ if (! is_file($srcPath)) {
 }
 
 /** @return array{0:int,1:int,2:int,3:int} */
-function tightContentBounds(\GdImage $im): array
+function tightContentBounds(GdImage $im): array
 {
     $w = imagesx($im);
     $h = imagesy($im);
@@ -75,7 +74,7 @@ function tightContentBounds(\GdImage $im): array
     ];
 }
 
-function cropToSquare(\GdImage $src, array $bounds): \GdImage
+function cropToSquare(GdImage $src, array $bounds): GdImage
 {
     [$x1, $y1, $x2, $y2] = $bounds;
     $cw = $x2 - $x1 + 1;
@@ -93,7 +92,7 @@ function cropToSquare(\GdImage $src, array $bounds): \GdImage
     return $dst;
 }
 
-function resizeSquare(\GdImage $src, int $targetSize): \GdImage
+function resizeSquare(GdImage $src, int $targetSize): GdImage
 {
     $side = imagesx($src);
     $dst = imagecreatetruecolor($targetSize, $targetSize);
@@ -106,7 +105,7 @@ function resizeSquare(\GdImage $src, int $targetSize): \GdImage
     return $dst;
 }
 
-function savePng(\GdImage $im, string $path): void
+function savePng(GdImage $im, string $path): void
 {
     imagepng($im, $path, 6);
 }

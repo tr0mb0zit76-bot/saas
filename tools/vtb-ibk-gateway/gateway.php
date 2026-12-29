@@ -670,6 +670,7 @@ XML;
             $bic = trim((string) ($accountRow['BranchBIC'] ?? ''));
             if ($account === '' || $branch === '') {
                 $hardErrors[] = 'У счёта нет номера или BranchID (KBOPID), запрос не подписан.';
+
                 continue;
             }
 
@@ -849,6 +850,7 @@ XML;
                 } else {
                     $xml .= " <Field FieldName=\"{$name}\" DataType=\"{$type}\" NULL=\"true\"/>\r\n";
                 }
+
                 continue;
             }
             if ($type === 'STRING') {
@@ -1144,7 +1146,7 @@ XML;
      */
     private function repeatingElements(string $innerXml): array
     {
-        $dom = new DOMDocument();
+        $dom = new DOMDocument;
         $loaded = $dom->loadXML('<?xml version="1.0" encoding="UTF-8"?><root>'.$innerXml.'</root>', LIBXML_NONET);
         if ($loaded === false) {
             return [];
@@ -1487,10 +1489,6 @@ XML;
     }
 }
 
-/**
- * @param  mixed  $target
- * @param  mixed  $default
- */
 function data_get(mixed $target, string $path, mixed $default = null): mixed
 {
     $segments = explode('.', $path);
@@ -1498,6 +1496,7 @@ function data_get(mixed $target, string $path, mixed $default = null): mixed
     foreach ($segments as $segment) {
         if (is_array($value) && array_key_exists($segment, $value)) {
             $value = $value[$segment];
+
             continue;
         }
 

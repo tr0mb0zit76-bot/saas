@@ -3,13 +3,14 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class ProfileTest extends TestCase
 {
     public function test_ui_preferences_can_be_updated(): void
     {
-        if (! \Illuminate\Support\Facades\Schema::hasColumn('users', 'ui_preferences')) {
+        if (! Schema::hasColumn('users', 'ui_preferences')) {
             $this->markTestSkipped('Колонка users.ui_preferences недоступна.');
         }
 
@@ -33,7 +34,7 @@ class ProfileTest extends TestCase
 
     public function test_ui_preferences_sharp_button_radius_can_be_saved(): void
     {
-        if (! \Illuminate\Support\Facades\Schema::hasColumn('users', 'ui_preferences')) {
+        if (! Schema::hasColumn('users', 'ui_preferences')) {
             $this->markTestSkipped('Колонка users.ui_preferences недоступна.');
         }
 
@@ -56,7 +57,7 @@ class ProfileTest extends TestCase
 
     public function test_ui_preferences_theme_colors_can_be_updated_and_cleared(): void
     {
-        if (! \Illuminate\Support\Facades\Schema::hasColumn('users', 'ui_preferences')) {
+        if (! Schema::hasColumn('users', 'ui_preferences')) {
             $this->markTestSkipped('Колонка users.ui_preferences недоступна.');
         }
 
