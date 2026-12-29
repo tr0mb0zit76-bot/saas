@@ -1,6 +1,38 @@
 # Cursor handoff — Traklo Pro SaaS
 
-**Обновлено:** 2026-12-24 (Europe/Samara) · **Фаза:** номера договоров для печати · **Checkout branch:** `cursor/contract-numbers-print-e77e` · **База:** prod tip `1067473` на `cursor/fix-fleet-card-open-6ec6` · **Prod domain:** traklo.pro
+**Обновлено:** 2026-12-29 (Europe/Samara) · **ОТДАЙ** с ноутбука `tr0mbHonor` · **Checkout:** `C:\OSPanel\home\saas\saas.local` · **Ветка после handoff-коммита:** снова `cursor/deploy-pr19-20-27-3a02` @ `bf0f888` · **Prod tip:** `bf0f888` на `cursor/deploy-pr19-20-27-3a02` · **Prod domain:** traklo.pro
+
+## Current — ОТДАЙ ноутбук → дом ЗАБРАТЬ (2026-12-29)
+
+- Машина: `tr0mbHonor`. Один checkout: `C:\OSPanel\home\saas\saas.local`. Новые OSPanel/git worktree не создавались. v5 и CRM в этот handoff не входят.
+- До ОТДАЙ checkout стоял на `cursor/fix-fleet-card-open-6ec6` @ `0bd87fe`. Дерево было чистым по tracked-файлам. Untracked smoke (cookies, HTML-дампы, временные скрипты) не коммитились.
+- `0bd87fe` — предок prod tip. Checkout переведён fast-forward на `cursor/deploy-pr19-20-27-3a02` @ `bf0f8888aaee724cbc97a57c320b31ece57ddcbb`.
+- На проде уже есть: #19 «Разнести готовые», #20 сохранение сайдбара, #27 баннер follow-up, #58 номера договоров, #59 загрузка DOCX. PR могут оставаться open; повторный выкат этих tip не нужен.
+- Отдельного git checkout Orientum нет. Orientum — тенант SaaS (`orientum.traklo.pro`).
+- Не мержить и не деплоить без отдельного запроса. HiveMind sqlite не трогать.
+
+### Open PR, которых нет на проде `bf0f888`
+
+| PR | Ветка | Tip | Что |
+| --- | --- | --- | --- |
+| [#60](https://github.com/tr0mb0zit76-bot/saas/pull/60) | `cursor/contractor-bank-upload-2a9f` | `ceaa5ff` | Карточка контрагента: расчётный счёт / IBAN, SWIFT и БИК корреспондента, компактная загрузка формы |
+| [#61](https://github.com/tr0mb0zit76-bot/saas/pull/61) | `cursor/fix-duplicate-stamp-preview-fa6f` | `e1a5284` | Убрать дубль подписи и печати в предпросмотре |
+| [#62](https://github.com/tr0mb0zit76-bot/saas/pull/62) | `cursor/fix-bell-notifications-5f60` | `50a04ba` | Доставлять согласования и SLA в колокольчик |
+
+Handoff docs: ветка `cursor/otdat-handoff-laptop-2026-12-29` (только этот файл). PR не открывался.
+
+### Дом ЗАБРАТЬ
+
+1. Дождаться синка Yandex Disk `Exchange/saas/`.
+2. `cd C:\OSPanel\home\saas\saas.local` → `git fetch origin`.
+3. `git checkout cursor/deploy-pr19-20-27-3a02` && `git pull --ff-only` → `bf0f888`.
+4. Прочитать этот handoff: репозиторий на ветке `cursor/otdat-handoff-laptop-2026-12-29` или `Exchange/saas/Cursor-handoff-latest.md`.
+5. `pwsh -File scripts/sync-docs-to-yandex.ps1 -ExchangeRoot "C:\Sync\Yandex.Disk\Exchange"`.
+6. Не создавать worktree; не брать v5/CRM; не мержить #60–#62 и не деплоить, пока нет запроса.
+
+---
+
+**Ранее:** 2026-12-24 (Europe/Samara) · **Фаза:** номера договоров для печати · **Checkout branch:** `cursor/contract-numbers-print-e77e` · **База:** prod tip `1067473` на `cursor/fix-fleet-card-open-6ec6` · **Prod domain:** traklo.pro
 
 ## Current — договоры и основание печати (2026-12-24)
 
