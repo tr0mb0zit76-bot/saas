@@ -506,9 +506,13 @@ const {
                                     </select>
                                 </label>
                                 <span
-                                    class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 text-zinc-400 dark:border-zinc-700 dark:text-zinc-500"
-                                    :class="routePointsDragEnabled() ? 'cursor-grab' : 'cursor-not-allowed opacity-50'"
+                                    class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-sm leading-none"
+                                    :class="routePointsDragEnabled()
+                                        ? 'cursor-grab border-zinc-200 text-zinc-500 dark:border-zinc-700 dark:text-zinc-400'
+                                        : 'cursor-not-allowed border-dashed border-zinc-400 bg-zinc-50 text-zinc-600 dark:border-zinc-500 dark:bg-zinc-900 dark:text-zinc-300'"
                                     :title="routePointsDragEnabled() ? 'Перетащить этап' : 'Порядок этапов фиксирован по плечам — перетаскивание отключено'"
+                                    :aria-disabled="routePointsDragEnabled() ? 'false' : 'true'"
+                                    :aria-label="routePointsDragEnabled() ? 'Перетащить этап' : 'Порядок этапов фиксирован по плечам — перетаскивание отключено'"
                                 >
                                     ⋮⋮
                                 </span>
