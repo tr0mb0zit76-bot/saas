@@ -245,6 +245,9 @@ const {
                     <p v-if="form.errors.compensation_owner_percent" class="text-xs text-rose-500">{{ form.errors.compensation_owner_percent }}</p>
                 </div>
 
+            </div>
+
+            <div class="space-y-4">
                 <div v-if="form.performers.length > 1" class="space-y-3 rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800">
                     <div>
                         <h2 class="text-base font-semibold">Клиентская заявка</h2>
@@ -257,7 +260,28 @@ const {
                             class="flex cursor-pointer gap-3 rounded-2xl border border-zinc-200 p-4 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800/70"
                             :class="form.financial_term.client_request_mode === option.value ? 'border-zinc-900 bg-zinc-50 dark:border-zinc-200 dark:bg-zinc-800/70' : ''"
                         >
-                            <input v-model="form.financial_term.client_request_mode" type="radio" :value="option.value" class="mt-1 rounded border-zinc-300" />
+                            <input
+                                v-model="form.financial_term.client_request_mode"
+                                type="radio"
+                                :value="option.value"
+                                class="peer sr-only"
+                            />
+                            <span
+                                class="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border border-zinc-300 bg-white text-white peer-focus-visible:ring-2 peer-focus-visible:ring-zinc-400 dark:border-zinc-600 dark:bg-zinc-950"
+                                :class="form.financial_term.client_request_mode === option.value ? 'border-zinc-900 bg-zinc-900 dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900' : ''"
+                                aria-hidden="true"
+                            >
+                                <svg
+                                    v-if="form.financial_term.client_request_mode === option.value"
+                                    viewBox="0 0 16 16"
+                                    class="h-3 w-3"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="2.2"
+                                >
+                                    <path d="M3.5 8.5 6.5 11.5 12.5 4.5" stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                            </span>
                             <span class="space-y-1">
                                 <span class="block text-sm font-medium">{{ option.label }}</span>
                                 <span class="block text-xs text-zinc-500">{{ option.description }}</span>
@@ -265,11 +289,11 @@ const {
                         </label>
                     </div>
                 </div>
-            </div>
 
-            <div class="space-y-2">
-                <label class="text-sm font-medium">Особые отметки</label>
-                <textarea v-model="form.special_notes" rows="6" :class="crmFieldFluid" />
+                <div class="space-y-2">
+                    <label class="text-sm font-medium">Особые отметки</label>
+                    <textarea v-model="form.special_notes" rows="6" :class="crmFieldFluid" />
+                </div>
             </div>
         </div>
 

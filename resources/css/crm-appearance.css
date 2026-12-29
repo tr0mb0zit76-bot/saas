@@ -199,10 +199,10 @@ html[data-crm-workspace-skin='traklo'][data-crm-tab-style='underline'] .crm-tab-
 }
 
 /* Legacy Tailwind-поля в модалке контрагента и др. — углы из настроек CRM */
-.crm-modal-entity-shell input:not([type='checkbox']):not([type='color']):not([type='file']):not(.crm-checkbox):not(.crm-field),
+.crm-modal-entity-shell input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='file']):not(.crm-checkbox):not(.crm-field),
 .crm-modal-entity-shell select:not(.crm-field),
 .crm-modal-entity-shell textarea:not(.crm-field),
-.crm-modal-form-shell input:not([type='checkbox']):not([type='color']):not([type='file']):not(.crm-checkbox):not(.crm-field),
+.crm-modal-form-shell input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='file']):not(.crm-checkbox):not(.crm-field),
 .crm-modal-form-shell select:not(.crm-field),
 .crm-modal-form-shell textarea:not(.crm-field) {
     border-radius: var(--crm-radius-control);

@@ -1077,6 +1077,16 @@ function routePointsWithIndicesForLeg(stage) {
     return result.sort((left, right) => Number(left.point.sequence ?? 0) - Number(right.point.sequence ?? 0));
 }
 
+function isFirstRoutePointOfTypeInLeg(item, type) {
+    const first = routePointsWithIndicesForLeg(item.point.stage).find((entry) => entry.point.type === type);
+
+    return first?.globalIndex === item.globalIndex;
+}
+
+function legHasRoutePointOfType(stage, type) {
+    return routePointsWithIndicesForLeg(stage).some((entry) => entry.point.type === type);
+}
+
 function routePointsDragEnabled() {
     return form.performers.length <= 1;
 }
@@ -1593,6 +1603,8 @@ function wizardRouteLoadingHasActualDate() {
         routePointCombinedContact,
         setRoutePointCombinedContact,
         routePointsWithIndicesForLeg,
+        isFirstRoutePointOfTypeInLeg,
+        legHasRoutePointOfType,
         routePointsDragEnabled,
         handleRoutePointDragStart,
         handleRoutePointDragOver,
