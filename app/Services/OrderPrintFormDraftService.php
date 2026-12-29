@@ -1799,6 +1799,7 @@ class OrderPrintFormDraftService
             : [
                 'bank_name' => null,
                 'bik' => null,
+                'swift' => null,
                 'account_number' => null,
                 'correspondent_account' => null,
             ];
@@ -1807,6 +1808,7 @@ class OrderPrintFormDraftService
             'is_non_resident' => 'Нет',
             'non_resident_corr_bank_name' => null,
             'non_resident_corr_bank_swift' => null,
+            'non_resident_corr_bank_bik' => null,
             'non_resident_corr_settlement_account' => null,
             'non_resident_corr_bank_account' => null,
             'cnaps_code' => null,
@@ -1826,6 +1828,7 @@ class OrderPrintFormDraftService
             'contact_person' => $contractor?->contact_person,
             'bank_name' => $this->firstFilledValue([$contractor?->bank_name, $acct['bank_name']]),
             'bik' => $this->firstFilledValue([$contractor?->bik, $acct['bik']]),
+            'swift' => $acct['swift'],
             'account_number' => $this->firstFilledValue([$contractor?->account_number, $acct['account_number']]),
             'correspondent_account' => $this->firstFilledValue([$contractor?->correspondent_account, $acct['correspondent_account']]),
             'signer_name_nominative' => $contractor?->signer_name_nominative,

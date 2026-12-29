@@ -83,7 +83,7 @@ class StoreContractorRequest extends FormRequest
             }
         }
 
-        foreach (['non_resident_corr_bank_name', 'non_resident_corr_bank_swift', 'non_resident_corr_settlement_account', 'non_resident_corr_bank_account', 'cnaps_code'] as $key) {
+        foreach (['non_resident_corr_bank_name', 'non_resident_corr_bank_swift', 'non_resident_corr_bank_bik', 'non_resident_corr_settlement_account', 'non_resident_corr_bank_account', 'cnaps_code'] as $key) {
             if (! $this->has($key)) {
                 continue;
             }
@@ -106,7 +106,7 @@ class StoreContractorRequest extends FormRequest
                 continue;
             }
 
-            if ($key === 'non_resident_corr_settlement_account') {
+            if ($key === 'non_resident_corr_bank_bik' || $key === 'non_resident_corr_settlement_account') {
                 $this->merge([$key => preg_replace('/\s+/u', '', (string) $value)]);
 
                 continue;
@@ -344,7 +344,7 @@ class StoreContractorRequest extends FormRequest
             'edo_number' => ['nullable', 'string', 'max:255'],
             'bank_name' => ['nullable', 'string', 'max:255'],
             'bik' => ['nullable', 'string', 'max:9'],
-            'account_number' => ['nullable', 'string', 'max:20'],
+            'account_number' => ['nullable', 'string', 'max:34'],
             'correspondent_account' => ['nullable', 'string', 'max:20'],
             'bank_accounts' => ['nullable', 'array', 'max:20'],
             'bank_accounts.*.id' => ['nullable', 'string', 'max:100'],
@@ -360,6 +360,7 @@ class StoreContractorRequest extends FormRequest
             'bank_accounts.*.is_primary' => ['nullable', 'boolean'],
             'bank_accounts.*.non_resident_corr_bank_name' => ['nullable', 'string', 'max:255'],
             'bank_accounts.*.non_resident_corr_bank_swift' => ['nullable', 'string', 'max:11', 'regex:/^[A-Za-z0-9]*$/u'],
+            'bank_accounts.*.non_resident_corr_bank_bik' => ['nullable', 'digits:9'],
             'bank_accounts.*.non_resident_corr_settlement_account' => ['nullable', 'string', 'max:34'],
             'bank_accounts.*.non_resident_corr_bank_account' => ['nullable', 'string', 'max:64'],
             'ati_id' => ['nullable', 'string', 'max:50'],
@@ -413,6 +414,7 @@ class StoreContractorRequest extends FormRequest
             'signer_authority_basis_en' => ['nullable', 'string', 'max:255'],
             'non_resident_corr_bank_name' => ['nullable', 'string', 'max:255'],
             'non_resident_corr_bank_swift' => ['nullable', 'string', 'max:11', 'regex:/^[A-Za-z0-9]*$/u'],
+            'non_resident_corr_bank_bik' => ['nullable', 'digits:9'],
             'non_resident_corr_settlement_account' => ['nullable', 'string', 'max:34'],
             'non_resident_corr_bank_account' => ['nullable', 'string', 'max:64'],
             'cnaps_code' => ['nullable', 'string', 'max:20', 'regex:/^[0-9]*$/u'],

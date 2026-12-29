@@ -126,7 +126,9 @@ final class ContractorPartnerCardSnapshot
                 continue;
             }
 
-            $account = self::stringOrEmpty($row['account_number'] ?? null);
+            $account = self::stringOrEmpty($row['account_number'] ?? null)
+                ?: self::stringOrEmpty($row['iban'] ?? null)
+                ?: self::stringOrEmpty($row['non_resident_corr_settlement_account'] ?? null);
 
             if ($account !== '') {
                 return $account;

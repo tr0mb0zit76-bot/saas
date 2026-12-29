@@ -282,6 +282,7 @@ class LeadPrintFormDraftService
         $acct = $contractor instanceof Contractor ? $contractor->bankDetailsFromAccountsFallback() : [
             'bank_name' => null,
             'bik' => null,
+            'swift' => null,
             'account_number' => null,
             'correspondent_account' => null,
         ];
@@ -290,6 +291,7 @@ class LeadPrintFormDraftService
             'is_non_resident' => 'Нет',
             'non_resident_corr_bank_name' => null,
             'non_resident_corr_bank_swift' => null,
+            'non_resident_corr_bank_bik' => null,
             'non_resident_corr_settlement_account' => null,
             'non_resident_corr_bank_account' => null,
             'cnaps_code' => null,
@@ -309,6 +311,7 @@ class LeadPrintFormDraftService
             'contact_person' => $contractor?->contact_person,
             'bank_name' => $this->firstNonEmptyString([$contractor?->bank_name, $acct['bank_name']]),
             'bik' => $this->firstNonEmptyString([$contractor?->bik, $acct['bik']]),
+            'swift' => $acct['swift'],
             'account_number' => $this->firstNonEmptyString([$contractor?->account_number, $acct['account_number']]),
             'correspondent_account' => $this->firstNonEmptyString([$contractor?->correspondent_account, $acct['correspondent_account']]),
             'signer_name_nominative' => $contractor?->signer_name_nominative,

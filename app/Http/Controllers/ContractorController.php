@@ -926,6 +926,7 @@ class ContractorController extends Controller
             'default_carrier_norms_penalties',
             'non_resident_corr_bank_name',
             'non_resident_corr_bank_swift',
+            'non_resident_corr_bank_bik',
             'non_resident_corr_settlement_account',
             'non_resident_corr_bank_account',
             'cnaps_code',
@@ -1107,6 +1108,7 @@ class ContractorController extends Controller
             'signer_authority_basis_en',
             'non_resident_corr_bank_name',
             'non_resident_corr_bank_swift',
+            'non_resident_corr_bank_bik',
             'non_resident_corr_settlement_account',
             'non_resident_corr_bank_account',
             'cnaps_code',
@@ -1211,6 +1213,7 @@ class ContractorController extends Controller
             'is_primary' => (bool) ($row['is_primary'] ?? false),
             'non_resident_corr_bank_name' => ContractorIdentity::normalizeCorrespondentValue('non_resident_corr_bank_name', $row['non_resident_corr_bank_name'] ?? null),
             'non_resident_corr_bank_swift' => ContractorIdentity::normalizeCorrespondentValue('non_resident_corr_bank_swift', $row['non_resident_corr_bank_swift'] ?? null),
+            'non_resident_corr_bank_bik' => ContractorIdentity::normalizeCorrespondentValue('non_resident_corr_bank_bik', $row['non_resident_corr_bank_bik'] ?? null),
             'non_resident_corr_settlement_account' => ContractorIdentity::normalizeCorrespondentValue('non_resident_corr_settlement_account', $row['non_resident_corr_settlement_account'] ?? null),
             'non_resident_corr_bank_account' => ContractorIdentity::normalizeCorrespondentValue('non_resident_corr_bank_account', $row['non_resident_corr_bank_account'] ?? null),
         ];
@@ -1229,6 +1232,7 @@ class ContractorController extends Controller
             || filled($row['iban'] ?? null)
             || filled($row['non_resident_corr_bank_name'] ?? null)
             || filled($row['non_resident_corr_bank_swift'] ?? null)
+            || filled($row['non_resident_corr_bank_bik'] ?? null)
             || filled($row['non_resident_corr_settlement_account'] ?? null)
             || filled($row['non_resident_corr_bank_account'] ?? null);
     }

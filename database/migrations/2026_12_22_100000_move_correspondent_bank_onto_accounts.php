@@ -13,7 +13,14 @@ return new class extends Migration
             return;
         }
 
-        foreach (ContractorIdentity::correspondentFields() as $field) {
+        $fields = [
+            'non_resident_corr_bank_name',
+            'non_resident_corr_bank_swift',
+            'non_resident_corr_settlement_account',
+            'non_resident_corr_bank_account',
+        ];
+
+        foreach ($fields as $field) {
             if (! Schema::hasColumn('contractors', $field)) {
                 return;
             }
@@ -21,8 +28,8 @@ return new class extends Migration
 
         DB::table('contractors')
             ->orderBy('id')
-            ->select(array_merge(['id', 'bank_accounts'], ContractorIdentity::correspondentFields()))
-            ->chunkById(100, function ($rows): void {
+            ->select(array_merge(['id', 'bank_accounts'], $fields))
+            ->chunkById(100, function ($rows) use ($fields): void {
                 foreach ($rows as $row) {
                     $accounts = json_decode((string) ($row->bank_accounts ?? '[]'), true);
                     $accounts = is_array($accounts) ? $accounts : [];
@@ -32,7 +39,7 @@ return new class extends Migration
                     }
 
                     $legacy = [];
-                    foreach (ContractorIdentity::correspondentFields() as $field) {
+                    foreach ($fields as $field) {
                         $legacy[$field] = $row->{$field} ?? null;
                     }
 
