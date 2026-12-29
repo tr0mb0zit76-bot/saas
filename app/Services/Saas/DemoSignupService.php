@@ -3,7 +3,7 @@
 namespace App\Services\Saas;
 
 use App\Models\Tenant;
-use App\Services\Saas\TenantOnboardingService;
+use App\Models\User;
 use App\Support\TenantContext;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -17,7 +17,7 @@ final class DemoSignupService
     ) {}
 
     /**
-     * @return array{tenant: Tenant, user: \App\Models\User, password: string}
+     * @return array{tenant: Tenant, user: User, password: string}
      */
     public function register(string $companyName, string $adminName, string $adminEmail): array
     {

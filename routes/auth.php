@@ -8,6 +8,7 @@ use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\VerifyEmailController;
+use App\Http\Controllers\DemoSignupController;
 use App\Http\Controllers\Mobile\MobileDeviceController;
 use Illuminate\Support\Facades\Route;
 
@@ -17,9 +18,9 @@ Route::middleware('guest')->group(function () {
 
     Route::post('login', [AuthenticatedSessionController::class, 'store']);
 
-    Route::get('demo/signup', [\App\Http\Controllers\DemoSignupController::class, 'create'])
+    Route::get('demo/signup', [DemoSignupController::class, 'create'])
         ->name('demo.signup');
-    Route::post('demo/signup', [\App\Http\Controllers\DemoSignupController::class, 'store'])
+    Route::post('demo/signup', [DemoSignupController::class, 'store'])
         ->middleware('throttle:3,60')
         ->name('demo.signup.store');
 

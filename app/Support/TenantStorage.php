@@ -99,7 +99,7 @@ final class TenantStorage
      */
     public static function provisionFor(Tenant $tenant): void
     {
-        TenantContext::runAs($tenant, function () use ($tenant): void {
+        TenantContext::runAs($tenant, function (): void {
             $marker = self::path('.tenant-provisioned');
             if (! self::disk()->exists($marker)) {
                 self::disk()->put($marker, (string) now()->toIso8601String());

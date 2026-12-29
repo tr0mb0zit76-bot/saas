@@ -3,9 +3,11 @@
 require __DIR__.'/../vendor/autoload.php';
 
 $app = require __DIR__.'/../bootstrap/app.php';
-$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+$app->make(Kernel::class)->bootstrap();
 
 use App\Models\User;
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
 echo 'DB: '.config('database.connections.mysql.database').PHP_EOL;
@@ -22,7 +24,7 @@ foreach ([
         'HTTP_X_FORWARDED_PROTO' => 'https',
     ],
 ] as $label => $server) {
-    $request = Illuminate\Http\Request::create('http://platform.saas.local/login', 'GET', [], [], [], $server);
+    $request = Request::create('http://platform.saas.local/login', 'GET', [], [], [], $server);
     $response = $kernel->handle($request);
     $secureFlags = 0;
     foreach ($response->headers->getCookies() as $cookie) {
@@ -40,6 +42,7 @@ $platformAdmin = User::withoutGlobalScopes()->where('email', 'platform-admin@saa
 foreach (['admin@saas.local' => $user, 'platform-admin@saas.local' => $platformAdmin] as $email => $row) {
     if ($row === null) {
         echo "$email: NOT FOUND\n";
+
         continue;
     }
     echo "$email: id={$row->id} active=".(int) $row->is_active.PHP_EOL;

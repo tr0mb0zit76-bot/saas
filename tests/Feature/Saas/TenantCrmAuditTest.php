@@ -9,6 +9,7 @@ use App\Models\Tenant;
 use App\Models\TenantAuditLog;
 use App\Models\User;
 use App\Services\Finance\PaymentSchedulePaymentLedgerService;
+use App\Services\Finance\PaymentSchedulePaymentReversalService;
 use App\Services\OrderStatusService;
 use App\Support\RoleAccess;
 use App\Support\TenantContext;
@@ -272,7 +273,7 @@ class TenantCrmAuditTest extends SaasTestCase
             $admin->id,
         );
 
-        app(\App\Services\Finance\PaymentSchedulePaymentReversalService::class)->reverseEvent(
+        app(PaymentSchedulePaymentReversalService::class)->reverseEvent(
             $event,
             $admin,
             'test reversal',

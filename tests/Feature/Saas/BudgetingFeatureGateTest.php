@@ -9,6 +9,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Support\RoleAccess;
 use App\Support\TenantContext;
+use Database\Seeders\SaasDemoSeeder;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\SaasTestCase;
@@ -99,7 +100,7 @@ class BudgetingFeatureGateTest extends SaasTestCase
 
         TenantContext::bypass(false);
 
-        $this->seed(\Database\Seeders\SaasDemoSeeder::class);
+        $this->seed(SaasDemoSeeder::class);
 
         $demo = Tenant::query()->where('slug', 'demo')->firstOrFail();
         $this->assertSame('enterprise', $demo->planKey());

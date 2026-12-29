@@ -9,7 +9,6 @@ declare(strict_types=1);
  *   php scripts/prepare-orientum-sales-book.php
  *   php scripts/prepare-orientum-sales-book.php --src=storage/app/aa-sales-book-export --out=storage/app/orientum-sales-book-import --published-only
  */
-
 $root = dirname(__DIR__);
 $src = $root.'/storage/app/aa-sales-book-export';
 $out = $root.'/storage/app/orientum-sales-book-import';
@@ -86,6 +85,7 @@ foreach ($entries as $entry) {
     $status = strtolower((string) ($entry['status'] ?? ''));
     if ($publishedOnly && $status !== '' && $status !== 'published') {
         $skippedDrafts++;
+
         continue;
     }
 
@@ -169,4 +169,4 @@ if (is_dir($assetsSrc)) {
     }
 }
 
-echo "prepared=".count($outManifest)." skipped_drafts={$skippedDrafts} brand_touched={$brandHits} assets={$assetsCopied} out={$out}\n";
+echo 'prepared='.count($outManifest)." skipped_drafts={$skippedDrafts} brand_touched={$brandHits} assets={$assetsCopied} out={$out}\n";

@@ -9,6 +9,7 @@ use App\Models\Role;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Integrations\Vtb\VtbBankAdapter;
+use App\Services\Integrations\Vtb\VtbGatewayJobService;
 use App\Services\Integrations\Vtb\VtbGatewayRegistry;
 use App\Services\Saas\TenantConnectorService;
 use App\Support\RoleAccess;
@@ -136,7 +137,7 @@ class VtbGatewayApiTest extends SaasTestCase
             ]);
             $runId = $run->id;
 
-            $poll = app(\App\Services\Integrations\Vtb\VtbGatewayJobService::class)->poll(
+            $poll = app(VtbGatewayJobService::class)->poll(
                 app(VtbGatewayRegistry::class)->findByToken($this->tokenA),
                 $this->tenantA,
                 ['cust_id' => '12345', 'login' => 'dbo-user', 'password' => 'dbo-pass'],

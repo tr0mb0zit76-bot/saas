@@ -61,7 +61,7 @@ class EmlHtmlBodyParserTest extends TestCase
     #[Test]
     public function it_decodes_quoted_printable_html_and_extracts_css(): void
     {
-        $html = "<html><head><style>p{color:red;}</style></head><body><p>Quoted=20HTML</p></body></html>";
+        $html = '<html><head><style>p{color:red;}</style></head><body><p>Quoted=20HTML</p></body></html>';
         // Use real QP for space as =20 in body via encoding
         $qpBody = quoted_printable_encode('<html><head><style>p{color:red;}</style></head><body><p>Quoted HTML</p></body></html>');
 

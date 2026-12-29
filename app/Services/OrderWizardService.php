@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Cargo;
+use App\Models\Contract;
 use App\Models\Contractor;
 use App\Models\LegContractorAssignment;
 use App\Models\LegCost;
@@ -145,7 +146,7 @@ class OrderWizardService
         $existingMetadata = is_array($existingOrder?->metadata) ? $existingOrder->metadata : null;
         $orderOwnerId = $this->resolveOrderOwnerIdFromValidated($validated, $user, $isCreating, $existingOrder);
         $dispatcherId = $this->resolveDispatcherIdFromValidated($validated, $isCreating, $existingOrder);
-        $financialTerm = Arr::get($validated, 'financial_term', []);
+        $financialTerm = $this->financialTermFromValidated($validated);
         $contractorCosts = Arr::get($financialTerm, 'contractors_costs', []);
         $performers = $this->resolvedPerformers($validated);
         $routePoints = collect(
@@ -1224,7 +1225,7 @@ class OrderWizardService
             return null;
         }
 
-        $contract = \App\Models\Contract::query()->find($id);
+        $contract = Contract::query()->find($id);
         if ($contract === null || (int) $contract->contractor_id !== $contractorId || $contract->party !== $party) {
             return null;
         }
@@ -1688,6 +1689,19 @@ class OrderWizardService
         }
 
         return $out;
+    }
+
+    /**
+     * Arr::get returns null when financial_term is present and null.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function financialTermFromValidated(array $validated): array
+    {
+        $financialTerm = Arr::get($validated, 'financial_term', []);
+
+        return is_array($financialTerm) ? $financialTerm : [];
     }
 
     /**

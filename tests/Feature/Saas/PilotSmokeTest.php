@@ -181,10 +181,13 @@ class PilotSmokeTest extends SaasTestCase
             ->assertSee('tenant.created', false)
             ->assertSee('tenant.demo_signup', false);
 
+        // Platform audit rows are cross-tenant. After the request, scope is fail-closed.
+        TenantContext::bypass(true);
         $this->assertGreaterThanOrEqual(
             2,
             TenantAuditLog::query()->whereIn('action', ['tenant.created', 'tenant.demo_signup', 'tenant.invoice_paid'])->count(),
         );
+        TenantContext::bypass(false);
 
         // 7. Feature override grants mail on Start
         TenantContext::bypass(true);

@@ -15,7 +15,9 @@ use App\Support\OrderPrintFormContext;
 use App\Support\PrintFormVerificationCode;
 use App\Support\TenantContext;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 class OrderPrintDocumentWorkflowService
@@ -888,7 +890,7 @@ class OrderPrintDocumentWorkflowService
         $values = $party === 'carrier' ? $blocks['carrier_contract'] : $blocks['customer_contract'];
 
         $attributes = [];
-        if (\Illuminate\Support\Facades\Schema::hasColumn('order_documents', 'snapshot_payload')) {
+        if (Schema::hasColumn('order_documents', 'snapshot_payload')) {
             $attributes['snapshot_payload'] = [
                 'party' => $party,
                 'number' => $values['number'] ?? null,
@@ -916,7 +918,7 @@ class OrderPrintDocumentWorkflowService
         }
 
         try {
-            return \Illuminate\Support\Carbon::createFromFormat('d.m.Y', $date)->toDateString();
+            return Carbon::createFromFormat('d.m.Y', $date)->toDateString();
         } catch (\Throwable) {
             return null;
         }

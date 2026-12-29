@@ -66,7 +66,7 @@ class ManagementAccountingImportController extends Controller
                 'type' => 'warning',
                 'message' => 'Эта выписка уже загружена — открыта существующая для правки.',
             ]);
-        } catch (\InvalidArgumentException|\RuntimeException $exception) {
+        } catch (InvalidArgumentException|\RuntimeException $exception) {
             return back()->withErrors([
                 'statement_file' => $exception->getMessage(),
             ])->withInput();

@@ -3,15 +3,17 @@
 namespace Tests\Feature\Saas;
 
 use App\Models\Role;
+use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
 use App\Models\TenantUsageLog;
 use App\Models\User;
-use App\Services\Saas\TenantUsageMeter;
 use App\Support\RoleAccess;
 use App\Support\TenantContext;
+use App\Support\TenantStorage;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 use Tests\SaasTestCase;
 
 class TenantUsageMeterTest extends SaasTestCase
@@ -83,7 +85,7 @@ class TenantUsageMeterTest extends SaasTestCase
             'plan' => 'start',
         ]);
 
-        \App\Models\SubscriptionPlan::query()->updateOrCreate(
+        SubscriptionPlan::query()->updateOrCreate(
             ['key' => 'start'],
             [
                 'label' => 'Start',
@@ -97,8 +99,8 @@ class TenantUsageMeterTest extends SaasTestCase
         TenantContext::bypass(false);
         TenantContext::set($tenant->fresh());
 
-        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        $this->expectException(ValidationException::class);
 
-        \App\Support\TenantStorage::put('test/large.bin', str_repeat('x', 1024));
+        TenantStorage::put('test/large.bin', str_repeat('x', 1024));
     }
 }

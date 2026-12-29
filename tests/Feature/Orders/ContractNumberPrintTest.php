@@ -7,10 +7,12 @@ use App\Models\Order;
 use App\Models\OrderDocument;
 use App\Models\User;
 use App\Services\ContractPrintResolver;
+use App\Services\DocumentStorageService;
 use App\Services\OrderPrintFormDraftService;
 use App\Support\OrderDocumentWorkflowStatus;
 use App\Support\OrderPrintFormContext;
 use App\Support\PrintFormPlaceholderPathResolver;
+use App\Support\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -237,7 +239,7 @@ class ContractNumberPrintTest extends TestCase
             'own_company_id' => $ownCompanyId,
             'carrier_id' => $carrierId,
             'customer_contract_id' => $contract->id,
-            'tenant_id' => \App\Support\TenantContext::id(),
+            'tenant_id' => TenantContext::id(),
         ]);
 
         $docx = $this->makeDocxPath([
@@ -265,7 +267,7 @@ class ContractNumberPrintTest extends TestCase
             'settings' => json_encode(['variables' => ['osnovanie', 'nomer_dogovora', 'nomer_zayavki']], JSON_THROW_ON_ERROR),
             'created_by' => $admin->id,
             'updated_by' => $admin->id,
-            'tenant_id' => \App\Support\TenantContext::id(),
+            'tenant_id' => TenantContext::id(),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -281,7 +283,7 @@ class ContractNumberPrintTest extends TestCase
         $this->assertSame('2026-08-01', optional($document->document_date)?->toDateString());
         $this->assertSame('Договор № Д-55 от 01.08.2026', data_get($document->snapshot_payload, 'basis'));
 
-        $storage = app(\App\Services\DocumentStorageService::class);
+        $storage = app(DocumentStorageService::class);
         $driver = (string) data_get($document->metadata, 'storage_driver');
         $original = $storage->get((string) $document->file_path, $driver);
         $this->assertNotSame('', $original);
@@ -311,7 +313,7 @@ class ContractNumberPrintTest extends TestCase
      */
     private function seedParties(): array
     {
-        $tenantId = \App\Support\TenantContext::id();
+        $tenantId = TenantContext::id();
         $clientId = DB::table('contractors')->insertGetId([
             'tenant_id' => $tenantId,
             'type' => 'customer',
@@ -355,7 +357,7 @@ class ContractNumberPrintTest extends TestCase
 
     private function createAdminUser(): User
     {
-        $tenantId = \App\Support\TenantContext::id();
+        $tenantId = TenantContext::id();
         $roleId = DB::table('roles')->insertGetId([
             'tenant_id' => $tenantId,
             'name' => 'admin',

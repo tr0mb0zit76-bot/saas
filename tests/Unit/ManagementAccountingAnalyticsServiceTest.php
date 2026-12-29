@@ -6,6 +6,7 @@ use App\Models\BudgetOpexArticle;
 use App\Models\ManagementExpenseCategory;
 use App\Models\PaymentSchedulePaymentEvent;
 use App\Services\ManagementAccounting\ManagementAccountingAnalyticsService;
+use Carbon\CarbonImmutable;
 use Tests\TestCase;
 
 class ManagementAccountingAnalyticsServiceTest extends TestCase
@@ -262,8 +263,8 @@ class ManagementAccountingAnalyticsServiceTest extends TestCase
         $this->assertSame('2026-01-02', $result['period_to']);
         $this->assertSame(
             ManagementAccountingAnalyticsService::CUSTOM_PERIOD_MAX_DAYS,
-            (int) \Carbon\CarbonImmutable::parse($result['period_from'])
-                ->diffInDays(\Carbon\CarbonImmutable::parse($result['period_to'])),
+            (int) CarbonImmutable::parse($result['period_from'])
+                ->diffInDays(CarbonImmutable::parse($result['period_to'])),
         );
     }
 }

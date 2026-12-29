@@ -16,11 +16,12 @@ use App\Models\SalesBookArticle;
 use App\Models\Tenant;
 use App\Services\SalesBookParentChildLinksService;
 use App\Support\TenantContext;
+use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Storage;
 
 require __DIR__.'/../vendor/autoload.php';
 $app = require __DIR__.'/../bootstrap/app.php';
-$kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
+$kernel = $app->make(Kernel::class);
 $kernel->bootstrap();
 
 $tenantSlug = 'orientum';
@@ -90,6 +91,7 @@ TenantContext::runAs($tenant, function () use ($entries, $src, $dryRun, &$create
             if ($title !== '') {
                 $idByTitle[$title] = $article?->id ?? -1 * (count($idByTitle) + 1);
             }
+
             continue;
         }
 
@@ -167,6 +169,7 @@ if (is_dir($assetsDir)) {
         }
         if ($dryRun) {
             $assetsCopied++;
+
             continue;
         }
         $binary = file_get_contents($from);

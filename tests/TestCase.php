@@ -10,12 +10,12 @@ use App\Models\Order;
 use App\Models\Tenant;
 use App\Support\TenantContext;
 use Illuminate\Contracts\Console\Kernel;
-use Tighten\Ziggy\BladeRouteGenerator;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Tighten\Ziggy\BladeRouteGenerator;
 
 abstract class TestCase extends BaseTestCase
 {

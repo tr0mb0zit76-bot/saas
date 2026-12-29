@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Support\RoleAccess;
 use App\Support\TenantContext;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\SaasTestCase;
 
@@ -127,7 +128,7 @@ class TenantSettingsIntegrationsTest extends SaasTestCase
     {
         [$tenant, $admin] = $this->makeTenantAdmin(withIntegrations: true);
 
-        $connectorId = (string) \Illuminate\Support\Str::uuid();
+        $connectorId = (string) Str::uuid();
         $tenant->settings = array_merge($tenant->settings ?? [], [
             'integrations' => [[
                 'id' => $connectorId,

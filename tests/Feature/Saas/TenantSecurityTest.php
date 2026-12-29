@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Saas;
 
+use App\Models\Role;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\RoleAccess;
@@ -36,7 +37,7 @@ class TenantSecurityTest extends SaasTestCase
             'plan' => 'start',
         ]);
 
-        $roleId = \App\Models\Role::query()->firstOrCreate(
+        $roleId = Role::query()->firstOrCreate(
             ['name' => 'manager', 'tenant_id' => $tenantA->id],
             [
                 'display_name' => 'Manager',

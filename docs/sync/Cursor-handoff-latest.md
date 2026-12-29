@@ -1,6 +1,14 @@
 # Cursor handoff — Traklo Pro SaaS
 
-**Обновлено:** 2026-12-28 (Europe/Samara) · **Фаза:** карточка контрагента · **Checkout branch:** `cursor/contractor-bank-upload-2a9f` · **База:** prod tip `bf0f888` на `cursor/deploy-pr19-20-27-3a02` · **Prod domain:** traklo.pro
+**Обновлено:** 2026-12-29 (Europe/Samara) · **Фаза:** CI SaaS PHPUnit на PR #64 · **Checkout branch:** `cursor/pint-style-fix-88f3` · **База:** `main` `07af061` · **Prod domain:** traklo.pro
+
+## Current — SaaS PHPUnit root-cause fixes (2026-12-29)
+
+- PR #64 (`cursor/pint-style-fix-88f3`) keeps the Pint formatting and adds fixes for the 72 SaaS PHPUnit failures that already existed on `main`. Do not merge until CI is green. Merge to `main` deploys production.
+- Fresh checkouts create `storage/framework/views` (and sibling runtime dirs) on boot and in CI. Git still tracks only `storage/.gitignore`.
+- Other fixes: null `financial_term` on order save, quote gate before lead conversion, class B sales book is `crm-user-guide` only, platform billing reads subscriptions without tenant scope, connector job test resolves both `handle()` dependencies, audit reads use platform bypass, usage-limit test reuses the provisioned `counterparty_customer` role.
+
+**Ранее:** 2026-12-28 (Europe/Samara) · **Фаза:** карточка контрагента · **Checkout branch:** `cursor/contractor-bank-upload-2a9f` · **База:** prod tip `bf0f888` на `cursor/deploy-pr19-20-27-3a02` · **Prod domain:** traklo.pro
 
 ## Current — банковские поля и загрузка формы (2026-12-28)
 

@@ -31,7 +31,7 @@ final class CompanyStaffDirectory
      */
     public static function idNameOptions(bool $activeOnly = true): array
     {
-        return static::query($activeOnly)
+        return self::query($activeOnly)
             ->orderBy('users.name')
             ->get(['users.id', 'users.name'])
             ->map(fn (User $user): array => [
@@ -49,7 +49,7 @@ final class CompanyStaffDirectory
      */
     public static function optionsWithRole(bool $activeOnly = true): array
     {
-        return static::query($activeOnly)
+        return self::query($activeOnly)
             ->leftJoin('roles', 'roles.id', '=', 'users.role_id')
             ->orderBy('users.name')
             ->get([

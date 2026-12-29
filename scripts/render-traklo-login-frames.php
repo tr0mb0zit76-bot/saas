@@ -31,6 +31,7 @@ $h = imagesy($src);
 function rgbAt(GdImage $im, int $x, int $y): array
 {
     $rgb = imagecolorat($im, $x, $y);
+
     return [($rgb >> 16) & 0xFF, ($rgb >> 8) & 0xFF, $rgb & 0xFF, ($rgb >> 24) & 0x7F];
 }
 
@@ -82,6 +83,7 @@ function truckMask(GdImage $im, array $bbox): array
             [$r, $g, $b, $a] = rgbAt($im, $x, $y);
             if ($a > 40) {
                 $mask[$y][$x] = 0.0;
+
                 continue;
             }
             if (isWhiteish($r, $g, $b)) {

@@ -38,7 +38,7 @@ class PublicOrderDocumentVerificationController extends Controller
             404
         );
 
-        return TenantContext::runAs($owner, function () use ($request, $document): Response {
+        return TenantContext::runAs($owner, function () use ($document): Response {
             $metadata = is_array($document->metadata) ? $document->metadata : [];
             $party = PrintVerificationPageScope::partyFromMetadata($metadata);
 

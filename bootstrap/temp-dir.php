@@ -37,6 +37,27 @@ function resolve_application_temp_dir(string $basePath): ?string
 }
 
 /**
+ * Laravel realpath() rejects a missing compiled-view directory.
+ * Fresh checkouts ignore storage contents, so create the runtime dirs on boot.
+ *
+ * @param  non-falsy-string  $basePath
+ */
+function ensure_application_storage_directories(string $basePath): void
+{
+    foreach ([
+        $basePath.'/storage/framework/views',
+        $basePath.'/storage/framework/cache',
+        $basePath.'/storage/framework/cache/data',
+        $basePath.'/storage/framework/sessions',
+        $basePath.'/storage/logs',
+    ] as $directory) {
+        if (! is_dir($directory)) {
+            @mkdir($directory, 0775, true);
+        }
+    }
+}
+
+/**
  * PhpWord: tempnam() и Settings::getTempDir(). Вызывать сразу после vendor/autoload (index.php, artisan).
  *
  * @param  non-falsy-string  $basePath  Корень проекта

@@ -21,6 +21,7 @@ use App\Support\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class PlatformTenantController extends Controller
 {
@@ -330,7 +331,7 @@ class PlatformTenantController extends Controller
 
         try {
             $result = $this->onboarding->resetAndResendWelcomeInvite($tenant);
-        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+        } catch (HttpException $e) {
             TenantContext::bypass(false);
 
             return to_route('platform.tenants.ops', $tenant)->with('flash', [

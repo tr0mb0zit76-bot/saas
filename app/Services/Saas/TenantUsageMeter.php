@@ -2,16 +2,16 @@
 
 namespace App\Services\Saas;
 
-use App\Models\Contractor;
 use App\Models\Order;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\TenantContext;
-use Illuminate\Support\Facades\Schema;
+use App\Support\TenantStorage;
+use Carbon\Carbon;
 
 final class TenantUsageMeter
 {
-    public function recordFor(Tenant $tenant, ?\Carbon\Carbon $asOf = null): void
+    public function recordFor(Tenant $tenant, ?Carbon $asOf = null): void
     {
         $asOf ??= now();
         $recordedOn = $asOf->toDateString();
@@ -38,7 +38,7 @@ final class TenantUsageMeter
     public function measureStorageBytes(Tenant $tenant): int
     {
         return TenantContext::runAs($tenant, function () use ($tenant): int {
-            $disk = \App\Support\TenantStorage::disk();
+            $disk = TenantStorage::disk();
             $prefix = 'tenants/'.$tenant->id;
 
             if (! $disk->exists($prefix)) {

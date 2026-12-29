@@ -121,7 +121,6 @@ class FinanceIndexController extends Controller
     }
 
     /**
-     * @param  User|null  $user
      * @return array<string, mixed>
      */
     private function instrumentsProps(?User $user): array

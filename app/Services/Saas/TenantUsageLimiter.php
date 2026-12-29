@@ -5,6 +5,7 @@ namespace App\Services\Saas;
 use App\Models\Order;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\TenantContext;
 use Illuminate\Validation\ValidationException;
 
 final class TenantUsageLimiter
@@ -84,6 +85,6 @@ final class TenantUsageLimiter
 
     private function resolveTenant(): ?Tenant
     {
-        return \App\Support\TenantContext::get();
+        return TenantContext::get();
     }
 }

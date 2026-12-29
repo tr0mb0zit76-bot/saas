@@ -66,11 +66,13 @@ for ($y = 0; $y < $th; $y++) {
         $b = $rgb & 0xFF;
         if ($a > 50) {
             imagesetpixel($truck, $x, $y, $transparent);
+
             continue;
         }
         // Keep white truck body + soft shadow greys; drop blue road/fill
         if (isBlueish($r, $g, $b) || ($b > $r && $b > 120 && $r < 180)) {
             imagesetpixel($truck, $x, $y, $transparent);
+
             continue;
         }
         if ($r > 160 && $g > 160 && $b > 160) {
