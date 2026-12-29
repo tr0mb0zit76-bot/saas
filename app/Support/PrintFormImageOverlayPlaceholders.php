@@ -3,6 +3,8 @@
 namespace App\Support;
 
 use App\Models\PrintFormTemplate;
+use Illuminate\Support\Facades\Storage;
+use ZipArchive;
 
 /**
  * Плейсhолдеры подписи/печати в DOCX (PhpWord setImageValue).
@@ -78,5 +80,86 @@ final class PrintFormImageOverlayPlaceholders
                 return is_string($path) && trim($path) !== '';
             },
         ));
+    }
+
+    /**
+     * Ключи overlay, чьи картинки действительно вставлены в DOCX через setImageValue.
+     *
+     * @return list<string>
+     */
+    public static function embeddedOverlayKeys(PrintFormTemplate $template, string $docxContents): array
+    {
+        $overlays = data_get($template->settings, 'image_overlays');
+        if (! is_array($overlays) || $docxContents === '') {
+            return [];
+        }
+
+        $tmp = ApplicationTempDirectory::tempFile('crm-overlay-check-');
+        file_put_contents($tmp, $docxContents);
+        $zip = new ZipArchive;
+        $embedded = [];
+
+        try {
+            if ($zip->open($tmp) !== true) {
+                return [];
+            }
+
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $part = (string) $zip->getNameIndex($i);
+                if (! preg_match('#^word/((?:document|header\d+|footer\d+)\.xml)$#', $part, $match)) {
+                    continue;
+                }
+
+                preg_match_all('/<v:imagedata\b[^>]*\br:id="([^"]+)"/', (string) $zip->getFromName($part), $ids);
+                if ($ids[1] === []) {
+                    continue;
+                }
+
+                $rels = (string) $zip->getFromName('word/_rels/'.$match[1].'.rels');
+                foreach (array_unique($ids[1]) as $id) {
+                    if (! preg_match('/<Relationship\b[^>]*\bId="'.preg_quote($id, '/').'"[^>]*>/', $rels, $rel)
+                        || ! preg_match('/\bTarget="([^"]+)"/', $rel[0], $target)) {
+                        continue;
+                    }
+
+                    $media = $zip->getFromName('word/'.ltrim($target[1], '/'));
+                    if (is_string($media) && $media !== '') {
+                        $embedded[md5($media)] = true;
+                    }
+                }
+            }
+
+            $zip->close();
+        } finally {
+            @unlink($tmp);
+        }
+
+        if ($embedded === []) {
+            return [];
+        }
+
+        $keys = [];
+        foreach (self::overlayKeys() as $key) {
+            $path = ltrim((string) data_get($overlays, $key.'.path', ''), '/');
+            if ($path === '') {
+                continue;
+            }
+
+            $disk = (string) data_get($overlays, $key.'.disk', 'local');
+            try {
+                $contents = Storage::disk($disk)->get($path);
+            } catch (\Throwable) {
+                $contents = null;
+            }
+            if ($contents === null && $disk === 'local' && is_file(storage_path('app/'.$path))) {
+                $contents = (string) file_get_contents(storage_path('app/'.$path));
+            }
+
+            if (is_string($contents) && isset($embedded[md5($contents)])) {
+                $keys[] = $key;
+            }
+        }
+
+        return $keys;
     }
 }

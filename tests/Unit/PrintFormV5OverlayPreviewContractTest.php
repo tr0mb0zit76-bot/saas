@@ -5,18 +5,17 @@ namespace Tests\Unit;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Lock the v5 stamp/signature preview contract that tip 7215a02 regressed.
+ * Lock the stamp/signature preview contract: HTML overlays only cover images missing from the PDF.
  */
 class PrintFormV5OverlayPreviewContractTest extends TestCase
 {
-    public function test_order_preview_html_not_gated_on_gotenberg(): void
+    public function test_order_preview_html_only_for_missing_embedded_overlays(): void
     {
         $path = dirname(__DIR__, 2).'/app/Http/Controllers/Orders/OrderDocumentWorkflowController.php';
         $contents = (string) file_get_contents($path);
 
-        $this->assertStringContainsString('$useHtmlOverlayFallback = ! $hasAuthoritativeWorkflowPdf;', $contents);
-        $this->assertStringNotContainsString(
-            '&& ! (bool) ($previewMeta[\'pdf_preview_available\'] ?? false)',
+        $this->assertStringContainsString(
+            'PrintFormImageOverlayPlaceholders::embeddedOverlayKeys($template, $docxContents)',
             $contents,
         );
         $this->assertStringContainsString('applyVmlOverlayPatch: false', $contents);

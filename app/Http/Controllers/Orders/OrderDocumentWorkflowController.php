@@ -22,6 +22,7 @@ use App\Support\OrderDocumentWorkflowStatus;
 use App\Support\OrderPrintFormContext;
 use App\Support\OrderPrintWorkflowLock;
 use App\Support\OrderViewAuthorization;
+use App\Support\PrintFormImageOverlayPlaceholders;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -270,8 +271,6 @@ class OrderDocumentWorkflowController extends Controller
             OrderDocumentWorkflowStatus::FINALIZED,
         ], true);
 
-        // v5 (38f7c1ec): HTML PNG только пока нет авторитетного generated_pdf_path.
-        // Не гасим HTML из‑за pdf_preview_available — промежуточный Gotenberg PDF часто без VML.
         $hasAuthoritativeWorkflowPdf = $workflowShowsPrintImages
             && filled($orderDocument->generated_pdf_path);
 
@@ -279,21 +278,30 @@ class OrderDocumentWorkflowController extends Controller
         $applyCrmOverlayOffsets = $template instanceof PrintFormTemplate
             && $template->shouldApplyCrmOverlayOffsets();
 
-        // Черновик createFromTemplate без overlays + VML-gap: HTML пока нет финального PDF.
         $useHtmlOverlayFallback = ! $hasAuthoritativeWorkflowPdf;
+        $embeddedOverlays = [];
+        if ($useHtmlOverlayFallback
+            && $previewMeta['pdf_preview_available']
+            && $this->workflowService->browserPreviewOverlayFingerprint($orderDocument) !== '') {
+            // HTML-слой рисует только те картинки, которых нет в PDF предпросмотра.
+            $embeddedOverlays = $this->embeddedBrowserPreviewOverlays($order, $orderDocument);
+            $useHtmlOverlayFallback = ! $this->shouldInlineStoredWorkflowPdfForBrowserPreview($orderDocument);
+        }
 
         $overlayCacheBuster = (int) ($template?->updated_at?->getTimestamp() ?? time());
         $signatureOverlayImageUrl = null;
         $stampOverlayImageUrl = null;
         if ($useHtmlOverlayFallback && $template instanceof PrintFormTemplate) {
-            if ($this->templateOverlayAssetExists($template, 'internal_signature')) {
+            if (! in_array('internal_signature', $embeddedOverlays, true)
+                && $this->templateOverlayAssetExists($template, 'internal_signature')) {
                 $signatureOverlayImageUrl = route('orders.documents.overlay-asset', [
                     $order,
                     $orderDocument,
                     'internal_signature',
                 ]).'?v='.$overlayCacheBuster;
             }
-            if ($this->templateOverlayAssetExists($template, 'internal_stamp')) {
+            if (! in_array('internal_stamp', $embeddedOverlays, true)
+                && $this->templateOverlayAssetExists($template, 'internal_stamp')) {
                 $stampOverlayImageUrl = route('orders.documents.overlay-asset', [
                     $order,
                     $orderDocument,
@@ -579,6 +587,32 @@ class OrderDocumentWorkflowController extends Controller
         return $this->documentStorage->resolveStoredDriver(is_string($driver) ? $driver : null);
     }
 
+    /**
+     * Готовит кэш PDF предпросмотра и возвращает ключи overlay, вшитые в этот PDF.
+     *
+     * @return list<string>
+     */
+    private function embeddedBrowserPreviewOverlays(Order $order, OrderDocument $orderDocument): array
+    {
+        $previewRequest = Request::create('/', 'GET', ['preview' => 1, 'preview_mode' => 'browser']);
+
+        try {
+            $response = $this->resolveCachedPdfPreviewResponse($previewRequest, $order, $orderDocument);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return [];
+        }
+
+        if ($response === null) {
+            return [];
+        }
+
+        $embedded = data_get($orderDocument->metadata, 'preview_pdf_embedded_overlays', []);
+
+        return is_array($embedded) ? array_values($embedded) : [];
+    }
+
     private function resolveCachedPdfPreviewResponse(
         Request $request,
         Order $order,
@@ -612,7 +646,8 @@ class OrderDocumentWorkflowController extends Controller
         $cacheMatchesCurrentDraft = $cachedSourceDocxPath !== ''
             && $cachedSourceDocxPath === $currentDocxPath
             && ($cachedSourceDocxSize < 0 || $currentDocxSize < 0 || $cachedSourceDocxSize === $currentDocxSize)
-            && $cachedOverlayFingerprint === $overlayFingerprint;
+            && $cachedOverlayFingerprint === $overlayFingerprint
+            && ($overlayFingerprint === '' || is_array($metadata['preview_pdf_embedded_overlays'] ?? null));
 
         if ($previewPath !== '' && ! $cacheMatchesCurrentDraft) {
             $this->documentStorage->delete($previewPath, $previewDriver);
@@ -623,6 +658,7 @@ class OrderDocumentWorkflowController extends Controller
                 $metadata['preview_pdf_source_docx_path'],
                 $metadata['preview_pdf_source_docx_size'],
                 $metadata['preview_pdf_overlay_fingerprint'],
+                $metadata['preview_pdf_embedded_overlays'],
             );
             $previewPath = '';
         }
@@ -633,7 +669,7 @@ class OrderDocumentWorkflowController extends Controller
             return $this->inlinePdfResponse($pdfContents, $order, $orderDocument);
         }
 
-        // HTML-слой на previewDraft рисует PNG; PDF burn здесь давал бы двойные печати (v5 38f7c1ec).
+        // Подпись/печать вшиваются в DOCX; дополнительный PDF burn давал бы двойные печати.
         $previewDocx = $this->workflowService->docxContentsForBrowserPreview($order, $orderDocument);
         $docxContents = (string) $previewDocx['contents'];
         $pdfContents = $this->draftResponseBuilder->previewPdfFromDocxContent(
@@ -680,6 +716,10 @@ class OrderDocumentWorkflowController extends Controller
         $metadata['preview_pdf_source_docx_path'] = $currentDocxPath;
         $metadata['preview_pdf_source_docx_size'] = $fingerprintSize;
         $metadata['preview_pdf_overlay_fingerprint'] = $overlayFingerprint;
+        $template = $overlayFingerprint !== '' ? PrintFormTemplate::query()->find($orderDocument->template_id) : null;
+        $metadata['preview_pdf_embedded_overlays'] = $template instanceof PrintFormTemplate
+            ? PrintFormImageOverlayPlaceholders::embeddedOverlayKeys($template, $docxContents)
+            : [];
         $orderDocument->update(['metadata' => $metadata]);
 
         if (in_array($orderDocument->workflow_status, [
