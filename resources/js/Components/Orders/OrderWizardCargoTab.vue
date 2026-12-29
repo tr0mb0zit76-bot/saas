@@ -70,12 +70,12 @@ const {
                     </button>
                 </div>
 
-                <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-12 lg:gap-x-2 lg:gap-y-2">
-                    <div class="space-y-1 lg:col-span-4">
+                <div class="grid grid-cols-2 items-end gap-2 sm:grid-cols-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(7.25rem,0.95fr)_minmax(8.25rem,1fr)_minmax(8rem,0.95fr)_4.25rem_minmax(5.75rem,0.8fr)_minmax(5rem,0.7fr)_minmax(4.75rem,0.65fr)]">
+                    <div class="min-w-0 space-y-1">
                         <label class="text-xs font-medium text-zinc-600 dark:text-zinc-400">Наименование</label>
                         <input v-model="item.name" list="cargo-title-suggestions" type="text" :class="['w-full rounded-lg border px-2 py-1.5 text-sm dark:bg-zinc-950', highlightRequiredField('cargo_name_' + index, item.name)]" />
                     </div>
-                    <div class="space-y-1 lg:col-span-2">
+                    <div class="min-w-0 space-y-1">
                         <label class="text-xs font-medium text-zinc-600 dark:text-zinc-400">Тип груза</label>
                         <select
                             v-model.number="item.cargo_type_id"
@@ -85,7 +85,7 @@ const {
                             <option v-for="option in cargoTypeOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
                         </select>
                     </div>
-                    <div class="space-y-1 lg:col-span-2">
+                    <div class="min-w-0 space-y-1">
                         <label class="text-xs font-medium text-zinc-600 dark:text-zinc-400">{{ item.weight_is_total ? 'Общий вес' : 'Вес места' }}</label>
                         <div class="flex gap-1.5">
                             <input
@@ -95,36 +95,40 @@ const {
                                 class="min-w-0 flex-1 rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950"
                                 @input="onCargoDecimalInput(item, 'weight_value', $event)"
                             />
-                            <select v-model="item.weight_unit" class="w-[4.25rem] shrink-0 rounded-lg border border-zinc-200 bg-white px-1.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950">
+                            <select v-model="item.weight_unit" class="w-[4.25rem] shrink-0 rounded-lg border border-zinc-200 bg-white px-1.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950" aria-label="Единица веса">
                                 <option value="kg">кг</option>
                                 <option value="t">т</option>
                             </select>
                         </div>
+                    </div>
+                    <div class="min-w-0 space-y-1">
+                        <label class="text-xs font-medium text-zinc-600 dark:text-zinc-400">Вес места / общий</label>
                         <select
-                            class="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-1.5 py-1 text-[11px] dark:border-zinc-700 dark:bg-zinc-950"
+                            class="w-full rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950"
                             :value="item.weight_is_total ? 'total' : 'per_place'"
+                            aria-label="Вес места или общий вес"
                             @change="item.weight_is_total = $event.target.value === 'total'"
                         >
                             <option value="total">Общий вес</option>
                             <option value="per_place">Вес места</option>
                         </select>
                     </div>
-                    <div class="space-y-1 lg:col-span-1">
+                    <div class="min-w-0 space-y-1">
                         <label class="text-xs font-medium text-zinc-600 dark:text-zinc-400">Мест</label>
                         <input v-model="item.package_count" type="number" min="0" step="1" :class="fieldFluid" />
                     </div>
-                    <div class="space-y-1 lg:col-span-1">
+                    <div class="min-w-0 space-y-1">
                         <label class="text-xs font-medium text-zinc-600 dark:text-zinc-400">Упаковка</label>
                         <select v-model="item.pack_type_id" :class="fieldFluid" @change="applyPackageTypeOption(item)">
                             <option :value="null">—</option>
                             <option v-for="option in packageTypeOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
                         </select>
                     </div>
-                    <div class="space-y-1 lg:col-span-1">
+                    <div class="min-w-0 space-y-1">
                         <label class="text-xs font-medium text-zinc-600 dark:text-zinc-400">ТН ВЭД</label>
                         <input v-model="item.hs_code" type="text" :class="fieldFluid" />
                     </div>
-                    <div class="space-y-1 lg:col-span-1">
+                    <div class="min-w-0 space-y-1">
                         <label class="text-xs font-medium text-zinc-600 dark:text-zinc-400">Класс опасн.</label>
                         <input v-model="item.dangerous_class" type="text" :class="fieldFluid" />
                     </div>

@@ -53,6 +53,8 @@ const {
     onPerformerActualDateInput,
     onSplitActualDateInput,
     routePointsWithIndicesForLeg,
+    isFirstRoutePointOfTypeInLeg,
+    legHasRoutePointOfType,
     routePointsDragEnabled,
     draggedRoutePointIndex,
     dragOverRoutePointIndex,
@@ -156,16 +158,28 @@ const {
                             </div>
                         </div>
 
-            <div class="grid gap-3 md:grid-cols-2">
-                <div class="space-y-1">
-                    <label class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Номер заявки перевозчика</label>
-                    <input v-model="form.order_carrier_number" type="text" :class="crmFieldFluid" />
-                </div>
-                <div class="space-y-1">
-                    <label class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Дата заявки перевозчика</label>
-                    <input v-model="form.order_carrier_date" type="date" :class="crmFieldFluid" />
-                </div>
-            </div>
+                        <div
+                            class="grid gap-3"
+                            :class="!isPerformerSplit(performer) ? 'md:grid-cols-3' : 'md:grid-cols-2'"
+                        >
+                            <div v-if="!isPerformerSplit(performer)" class="space-y-1">
+                                <label class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Договор с перевозчиком</label>
+                                <select v-model="performer.carrier_contract_id" :class="crmFieldFluid" :disabled="normalizeNullableNumber(performer.contractor_id) === null">
+                                    <option :value="null">Не выбран</option>
+                                    <option v-for="contract in carrierContractsFor(performer.contractor_id)" :key="contract.id" :value="contract.id">
+                                        {{ contract.label }}
+                                    </option>
+                                </select>
+                            </div>
+                            <div class="space-y-1">
+                                <label class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Номер заявки перевозчика</label>
+                                <input v-model="form.order_carrier_number" type="text" :class="crmFieldFluid" />
+                            </div>
+                            <div class="space-y-1">
+                                <label class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Дата заявки перевозчика</label>
+                                <input v-model="form.order_carrier_date" type="date" :class="crmFieldFluid" />
+                            </div>
+                        </div>
         
                         <template v-if="!isPerformerSplit(performer)">
                             <div class="grid min-w-0 w-full grid-cols-1 gap-2 sm:grid-cols-12 sm:gap-3">
@@ -266,15 +280,6 @@ const {
                                     </select>
                                 </div>
                             </div>
-                            <div class="space-y-1">
-                                <label class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Договор с перевозчиком</label>
-                                <select v-model="performer.carrier_contract_id" :class="crmFieldFluid" :disabled="normalizeNullableNumber(performer.contractor_id) === null">
-                                    <option :value="null">Не выбран</option>
-                                    <option v-for="contract in carrierContractsFor(performer.contractor_id)" :key="contract.id" :value="contract.id">
-                                        {{ contract.label }}
-                                    </option>
-                                </select>
-                            </div>
                             <p
                                 v-if="performer.carrier_portal_submission?.driver_full_name"
                                 class="text-xs text-emerald-600 dark:text-emerald-400"
@@ -313,7 +318,7 @@ const {
                                     </button>
                                 </div>
                                 <div class="grid min-w-0 w-full grid-cols-1 gap-2 sm:grid-cols-12 sm:gap-3">
-                                    <div class="space-y-1 sm:col-span-5">
+                                    <div class="space-y-1 sm:col-span-4">
                                         <div class="flex items-center justify-between gap-2">
                                             <label class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Перевозчик</label>
                                             <div class="flex items-center gap-2">
@@ -385,7 +390,7 @@ const {
                                             </div>
                                         </div>
                                     </div>
-                                    <div class="space-y-1 sm:col-span-3">
+                                    <div class="space-y-1 sm:col-span-2">
                                         <label class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Авто</label>
                                         <select
                                             v-model="slot.fleet_vehicle_id"
@@ -397,7 +402,7 @@ const {
                                             <option v-for="v in fleetVehicleOptionsForLeg(legIndex, slotIndex)" :key="v.id" :value="v.id">{{ v.label }}</option>
                                         </select>
                                     </div>
-                                    <div class="space-y-1 sm:col-span-4">
+                                    <div class="space-y-1 sm:col-span-3">
                                         <label class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Водитель</label>
                                         <select
                                             v-model="slot.fleet_driver_id"
@@ -409,15 +414,15 @@ const {
                                             <option v-for="d in fleetDriverOptionsForLeg(legIndex, slotIndex)" :key="d.id" :value="d.id">{{ d.label }}</option>
                                         </select>
                                     </div>
-                                </div>
-                                <div class="space-y-1">
-                                    <label class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Договор с перевозчиком</label>
-                                    <select v-model="slot.carrier_contract_id" :class="crmFieldFluid" :disabled="normalizeNullableNumber(slot.contractor_id) === null">
-                                        <option :value="null">Не выбран</option>
-                                        <option v-for="contract in carrierContractsFor(slot.contractor_id)" :key="contract.id" :value="contract.id">
-                                            {{ contract.label }}
-                                        </option>
-                                    </select>
+                                    <div class="space-y-1 sm:col-span-3">
+                                        <label class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Договор с перевозчиком</label>
+                                        <select v-model="slot.carrier_contract_id" :class="crmFieldFluid" :disabled="normalizeNullableNumber(slot.contractor_id) === null">
+                                            <option :value="null">Не выбран</option>
+                                            <option v-for="contract in carrierContractsFor(slot.contractor_id)" :key="contract.id" :value="contract.id">
+                                                {{ contract.label }}
+                                            </option>
+                                        </select>
+                                    </div>
                                 </div>
                                 <div class="flex flex-wrap gap-2 border-t border-zinc-200/80 pt-2 dark:border-zinc-700">
                                     <div class="w-[8.75rem] space-y-0.5">
@@ -440,8 +445,11 @@ const {
                             </button>
                         </template>
         
-                        <div class="grid gap-3 border-t border-zinc-100 pt-3 md:grid-cols-2 dark:border-zinc-800">
-                            <div class="space-y-1">
+                        <div
+                            v-if="!legHasRoutePointOfType(performer.stage, 'loading') || !legHasRoutePointOfType(performer.stage, 'unloading')"
+                            class="grid gap-3 border-t border-zinc-100 pt-3 md:grid-cols-2 dark:border-zinc-800"
+                        >
+                            <div v-if="!legHasRoutePointOfType(performer.stage, 'loading')" class="space-y-1">
                                 <label class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Особые условия на загрузке</label>
                                 <textarea
                                     v-model="performer.loading_special_conditions"
@@ -450,7 +458,7 @@ const {
                                     placeholder="Ограничения по времени, пропуска, техника на погрузке…"
                                 />
                             </div>
-                            <div class="space-y-1">
+                            <div v-if="!legHasRoutePointOfType(performer.stage, 'unloading')" class="space-y-1">
                                 <label class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Особые условия на выгрузке</label>
                                 <textarea
                                     v-model="performer.unloading_special_conditions"
@@ -476,17 +484,39 @@ const {
                         @drop.prevent="handleRoutePointDrop(item.globalIndex)"
                         @dragend="handleRoutePointDragEnd"
                     >
-                        <div class="flex items-center justify-between gap-3">
-                            <div class="min-w-0 text-base font-semibold text-zinc-900 dark:text-zinc-50">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="whitespace-nowrap text-base font-semibold text-zinc-900 dark:text-zinc-50">
                                 {{ routePointTitle(item.point, item.globalIndex) }}
                             </div>
-                            <span
-                                class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 text-zinc-400 dark:border-zinc-700 dark:text-zinc-500"
-                                :class="routePointsDragEnabled() ? 'cursor-grab' : 'cursor-not-allowed opacity-50'"
-                                :title="routePointsDragEnabled() ? 'Перетащить этап' : 'Порядок этапов фиксирован по плечам — перетаскивание отключено'"
-                            >
-                                ⋮⋮
-                            </span>
+                            <div class="ml-auto flex shrink-0 items-center gap-1.5">
+                                <label
+                                    v-if="form.performers.length > 1"
+                                    class="flex items-center gap-1"
+                                >
+                                    <span class="hidden whitespace-nowrap text-[11px] font-medium text-zinc-500 sm:inline">Отнести этап к плечу</span>
+                                    <select
+                                        v-model="item.point.stage"
+                                        class="h-8 max-w-[7.5rem] rounded-lg border border-zinc-200 bg-white px-2 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+                                        aria-label="Отнести этап к плечу"
+                                        @change="onRoutePointLegChanged"
+                                    >
+                                        <option v-for="p in form.performers" :key="p.stage" :value="p.stage">
+                                            {{ stageLabel(p.stage) }}
+                                        </option>
+                                    </select>
+                                </label>
+                                <span
+                                    class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-sm leading-none"
+                                    :class="routePointsDragEnabled()
+                                        ? 'cursor-grab border-zinc-200 text-zinc-500 dark:border-zinc-700 dark:text-zinc-400'
+                                        : 'cursor-not-allowed border-dashed border-zinc-400 bg-zinc-50 text-zinc-600 dark:border-zinc-500 dark:bg-zinc-900 dark:text-zinc-300'"
+                                    :title="routePointsDragEnabled() ? 'Перетащить этап' : 'Порядок этапов фиксирован по плечам — перетаскивание отключено'"
+                                    :aria-disabled="routePointsDragEnabled() ? 'false' : 'true'"
+                                    :aria-label="routePointsDragEnabled() ? 'Перетащить этап' : 'Порядок этапов фиксирован по плечам — перетаскивание отключено'"
+                                >
+                                    ⋮⋮
+                                </span>
+                            </div>
                         </div>
         
                         <template v-if="item.point.type === 'border_crossing'">
@@ -625,6 +655,15 @@ const {
                                 />
                             </div>
                         </div>
+                        <div v-if="item.point.type === 'loading' && isFirstRoutePointOfTypeInLeg(item, 'loading')" class="space-y-1">
+                            <label class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Особые условия на загрузке</label>
+                            <textarea
+                                v-model="performer.loading_special_conditions"
+                                rows="2"
+                                class="w-full resize-y rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                                placeholder="Ограничения по времени, пропуска, техника на погрузке…"
+                            />
+                        </div>
         
                         <div v-if="item.point.type === 'unloading'" class="grid gap-3 md:grid-cols-2">
                             <div class="space-y-2">
@@ -642,16 +681,14 @@ const {
                                 />
                             </div>
                         </div>
-        
-                        <div v-if="form.performers.length > 1" class="border-t border-zinc-100 pt-3 dark:border-zinc-800">
-                            <div class="space-y-2">
-                                <label class="text-sm font-medium text-zinc-500">Отнести этап к плечу</label>
-                                <select v-model="item.point.stage" class="w-full max-w-md rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950" @change="onRoutePointLegChanged">
-                                    <option v-for="p in form.performers" :key="p.stage" :value="p.stage">
-                                        {{ stageLabel(p.stage) }}
-                                    </option>
-                                </select>
-                            </div>
+                        <div v-if="item.point.type === 'unloading' && isFirstRoutePointOfTypeInLeg(item, 'unloading')" class="space-y-1">
+                            <label class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Особые условия на выгрузке</label>
+                            <textarea
+                                v-model="performer.unloading_special_conditions"
+                                rows="2"
+                                class="w-full resize-y rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                                placeholder="Окна выгрузки, документы на месте, контакт на воротах…"
+                            />
                         </div>
                     </div>
                 </div>

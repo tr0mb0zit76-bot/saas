@@ -922,13 +922,13 @@ html[data-crm-workspace-skin]:not([data-crm-workspace-skin='classic']) .crm-wiza
 /* Поля мастера / модалки без явного crm-field (legacy-классы Tailwind) */
 html[data-crm-workspace-skin]:not([data-crm-workspace-skin='classic']) .crm-wizard-shell select,
 html[data-crm-workspace-skin]:not([data-crm-workspace-skin='classic']) .crm-wizard-shell textarea,
-html[data-crm-workspace-skin]:not([data-crm-workspace-skin='classic']) .crm-wizard-shell input:not([type='checkbox']):not([type='color']):not([type='file']):not(.crm-checkbox),
+html[data-crm-workspace-skin]:not([data-crm-workspace-skin='classic']) .crm-wizard-shell input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='file']):not(.crm-checkbox),
 html[data-crm-workspace-skin]:not([data-crm-workspace-skin='classic']) .crm-modal-entity-shell select,
 html[data-crm-workspace-skin]:not([data-crm-workspace-skin='classic']) .crm-modal-entity-shell textarea,
-html[data-crm-workspace-skin]:not([data-crm-workspace-skin='classic']) .crm-modal-entity-shell input:not([type='checkbox']):not([type='color']):not([type='file']):not(.crm-checkbox),
+html[data-crm-workspace-skin]:not([data-crm-workspace-skin='classic']) .crm-modal-entity-shell input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='file']):not(.crm-checkbox),
 html[data-crm-workspace-skin]:not([data-crm-workspace-skin='classic']) .crm-modal-form-shell select,
 html[data-crm-workspace-skin]:not([data-crm-workspace-skin='classic']) .crm-modal-form-shell textarea,
-html[data-crm-workspace-skin]:not([data-crm-workspace-skin='classic']) .crm-modal-form-shell input:not([type='checkbox']):not([type='color']):not([type='file']):not(.crm-checkbox) {
+html[data-crm-workspace-skin]:not([data-crm-workspace-skin='classic']) .crm-modal-form-shell input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='file']):not(.crm-checkbox) {
     border-color: rgb(var(--crm-border)) !important;
     border-radius: var(--crm-radius-control, calc(var(--crm-radius-md) * 0.9)) !important;
     background: rgb(var(--crm-surface)) !important;
@@ -937,13 +937,13 @@ html[data-crm-workspace-skin]:not([data-crm-workspace-skin='classic']) .crm-moda
 
 html[data-crm-workspace-skin]:not([data-crm-workspace-skin='classic']) .crm-wizard-shell select:focus,
 html[data-crm-workspace-skin]:not([data-crm-workspace-skin='classic']) .crm-wizard-shell textarea:focus,
-html[data-crm-workspace-skin]:not([data-crm-workspace-skin='classic']) .crm-wizard-shell input:not([type='checkbox']):not([type='color']):not([type='file']):not(.crm-checkbox):focus,
+html[data-crm-workspace-skin]:not([data-crm-workspace-skin='classic']) .crm-wizard-shell input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='file']):not(.crm-checkbox):focus,
 html[data-crm-workspace-skin]:not([data-crm-workspace-skin='classic']) .crm-modal-entity-shell select:focus,
 html[data-crm-workspace-skin]:not([data-crm-workspace-skin='classic']) .crm-modal-entity-shell textarea:focus,
-html[data-crm-workspace-skin]:not([data-crm-workspace-skin='classic']) .crm-modal-entity-shell input:not([type='checkbox']):not([type='color']):not([type='file']):not(.crm-checkbox):focus,
+html[data-crm-workspace-skin]:not([data-crm-workspace-skin='classic']) .crm-modal-entity-shell input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='file']):not(.crm-checkbox):focus,
 html[data-crm-workspace-skin]:not([data-crm-workspace-skin='classic']) .crm-modal-form-shell select:focus,
 html[data-crm-workspace-skin]:not([data-crm-workspace-skin='classic']) .crm-modal-form-shell textarea:focus,
-html[data-crm-workspace-skin]:not([data-crm-workspace-skin='classic']) .crm-modal-form-shell input:not([type='checkbox']):not([type='color']):not([type='file']):not(.crm-checkbox):focus {
+html[data-crm-workspace-skin]:not([data-crm-workspace-skin='classic']) .crm-modal-form-shell input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='file']):not(.crm-checkbox):focus {
     border-color: rgb(var(--crm-accent)) !important;
     outline: none;
 }
